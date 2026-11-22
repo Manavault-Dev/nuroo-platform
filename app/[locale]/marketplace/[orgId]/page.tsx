@@ -25,6 +25,7 @@ import {
 import Link from 'next/link'
 import type { User as FirebaseUser } from 'firebase/auth'
 import { getIdToken, onAuthChange } from '@/lib/b2b/authClient'
+import { ClaimOrgModal, type ClaimContact } from './ClaimOrgModal'
 
 const API_URL = `${(process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:3101').replace(/\/+$/, '')}/v1`
 
@@ -96,7 +97,13 @@ function useUser() {
 }
 
 async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
-  const r = await fetch(`${API_URL}${path}`, options)
+  // Calls that carry a user's token must never be answered from the browser's
+  // URL-keyed HTTP cache (it would hand one user's response to the next).
+  const isAuthenticated = new Headers(options?.headers).has('Authorization')
+  const r = await fetch(
+    `${API_URL}${path}`,
+    isAuthenticated ? { cache: 'no-store', ...options } : options
+  )
   if (!r.ok) {
     const body = await r.json().catch(() => ({}))
     const err = Object.assign(new Error(body.error || r.statusText), { status: r.status, body })
@@ -161,6 +168,8 @@ export default function OrgPage() {
     myClaim: { id: string; status: string } | null
   } | null>(null)
   const [claimSubmitting, setClaimSubmitting] = useState(false)
+  const [claimModalOpen, setClaimModalOpen] = useState(false)
+  const [claimFormError, setClaimFormError] = useState<string | null>(null)
 
   // Admission request ("leave a request") form state
   const [requestModal, setRequestModal] = useState<{ branch: Branch | null } | null>(null)
@@ -235,25 +244,35 @@ export default function OrgPage() {
     }
   }, [orgId, user])
 
-  const handleClaimOrg = useCallback(async () => {
+  const handleClaimOrg = useCallback(() => {
     if (!user) return
-    if (!window.confirm(t('claimConfirm'))) return
-    setClaimSubmitting(true)
-    try {
-      const token = await getIdToken()
-      if (!token) return
-      const res = await apiFetch<{ claimId: string; status: string }>(`/orgs/${orgId}/claim`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({}),
-      })
-      setClaimState({ claimable: false, myClaim: { id: res.claimId, status: res.status } })
-    } catch {
-      window.alert(t('claimError'))
-    } finally {
-      setClaimSubmitting(false)
-    }
-  }, [user, orgId, t])
+    setClaimFormError(null)
+    setClaimModalOpen(true)
+  }, [user])
+
+  const handleSubmitClaim = useCallback(
+    async (contact: ClaimContact) => {
+      if (!user) return
+      setClaimSubmitting(true)
+      setClaimFormError(null)
+      try {
+        const token = await getIdToken()
+        if (!token) return
+        const res = await apiFetch<{ claimId: string; status: string }>(`/orgs/${orgId}/claim`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify(contact),
+        })
+        setClaimState({ claimable: false, myClaim: { id: res.claimId, status: res.status } })
+        setClaimModalOpen(false)
+      } catch {
+        setClaimFormError(t('claimError'))
+      } finally {
+        setClaimSubmitting(false)
+      }
+    },
+    [user, orgId, t]
+  )
 
   // Load services when specialist selected
   useEffect(() => {
@@ -566,6 +585,24 @@ export default function OrgPage() {
               </p>
             </div>
           </div>
+        ) : claimState?.myClaim?.status === 'approved' ? (
+          <div className="mb-6 rounded-2xl border border-green-200 dark:border-green-900 bg-green-50 dark:bg-green-950/30 p-5 flex items-start gap-3">
+            <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400 shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-green-800 dark:text-green-300">
+                {t('claimApprovedTitle')}
+              </p>
+              <p className="text-sm text-green-700 dark:text-green-400 mt-1">
+                {t('claimApprovedSub')}
+              </p>
+            </div>
+            <Link
+              href={`/${locale}/b2b`}
+              className="shrink-0 px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-sm font-semibold transition-colors"
+            >
+              {t('claimApprovedCta')}
+            </Link>
+          </div>
         ) : claimState?.claimable ? (
           <div className="mb-6 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 flex items-start gap-3">
             <Building2 className="w-5 h-5 text-gray-500 dark:text-gray-400 shrink-0 mt-0.5" />
@@ -574,6 +611,11 @@ export default function OrgPage() {
                 {t('claimTitle')}
               </p>
               <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{t('claimSub')}</p>
+              {claimState.myClaim?.status === 'rejected' && (
+                <p className="text-sm text-amber-700 dark:text-amber-400 mt-2">
+                  {t('claimRejectedNote')}
+                </p>
+              )}
             </div>
             <button
               onClick={handleClaimOrg}
@@ -965,6 +1007,16 @@ export default function OrgPage() {
           branch={requestModal.branch}
           branches={branches}
           onClose={() => setRequestModal(null)}
+        />
+      )}
+
+      {claimModalOpen && (
+        <ClaimOrgModal
+          defaultName={user?.displayName ?? ''}
+          submitting={claimSubmitting}
+          error={claimFormError}
+          onSubmit={(contact) => void handleSubmitClaim(contact)}
+          onClose={() => setClaimModalOpen(false)}
         />
       )}
     </div>

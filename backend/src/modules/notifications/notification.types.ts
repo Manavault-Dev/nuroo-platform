@@ -28,6 +28,9 @@ export type NotificationType =
   | 'payment_failed' // org admin ← payment failed, action needed
   | 'consultation_reminder_24h' // parent ← 1:1 consultation tomorrow
   | 'consultation_reminder_1h' // parent ← 1:1 consultation in 1 hour
+  // ── Organization ownership claims ─────────────────────────────────────────
+  | 'org_claim_approved' // claimant ← admin approved the claim, access granted
+  | 'org_claim_rejected' // claimant ← admin could not confirm the claim
 
 export type NotificationCategory =
   | 'assignments'
@@ -129,4 +132,6 @@ export const TYPE_TO_CATEGORY: Record<NotificationType, NotificationCategory> = 
   payment_failed: 'billingUpdates',
   consultation_reminder_24h: 'reminders',
   consultation_reminder_1h: 'reminders',
+  org_claim_approved: 'organizationUpdates',
+  org_claim_rejected: 'organizationUpdates',
 }

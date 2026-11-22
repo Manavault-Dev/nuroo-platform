@@ -18,6 +18,8 @@ interface PendingClaim {
   orgId: string
   orgName: string
   uid: string
+  claimantEmail?: string | null
+  claimantName?: string | null
   contactName: string | null
   contactPhone: string | null
   note: string | null
@@ -26,9 +28,12 @@ interface PendingClaim {
 
 async function adminFetch<T>(path: string, token: string, options?: RequestInit): Promise<T> {
   const r = await fetch(`${API_URL}${path}`, {
+    cache: 'no-store',
     ...options,
     headers: {
-      'Content-Type': 'application/json',
+      // Fastify answers 400 to a JSON content-type with an empty body, which
+      // is what "approve" sends — so only declare JSON when there is a body.
+      ...(options?.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       Authorization: `Bearer ${token}`,
       ...options?.headers,
     },
@@ -172,7 +177,11 @@ export default function OrgClaimsAdminPage() {
                 <p className="font-semibold text-gray-900 dark:text-white text-sm">
                   {claim.orgName}
                 </p>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">UID: {claim.uid}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  {claim.claimantEmail
+                    ? `Аккаунт: ${claim.claimantName ? `${claim.claimantName}, ` : ''}${claim.claimantEmail}`
+                    : `UID: ${claim.uid}`}
+                </p>
                 {claim.contactName && (
                   <p className="text-xs text-gray-500 dark:text-gray-400">
                     Контакт: {claim.contactName}

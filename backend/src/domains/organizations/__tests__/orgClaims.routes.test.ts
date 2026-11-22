@@ -21,6 +21,11 @@ vi.mock('../../../infrastructure/audit/audit.js', () => ({
   writeAudit: (...args: unknown[]) => mockWriteAudit(...args),
 }))
 
+const mockNotifyAdmins = vi.fn()
+vi.mock('../orgClaimNotifications.service.js', () => ({
+  notifyAdminsClaimSubmitted: (...args: unknown[]) => mockNotifyAdmins(...args),
+}))
+
 vi.mock('firebase-admin', () => ({
   default: {
     firestore: {
@@ -196,6 +201,60 @@ describe('POST /orgs/:orgId/claim', () => {
     expect(claimDocs).toHaveLength(1)
   })
 
+  it('tells the Nuroo team about a new claim, with the contact details', async () => {
+    fakeDb = makeFakeFirestore({
+      'organizations/org1': { name: 'Центр Умка', status: 'unclaimed' },
+    })
+    app = await buildApp('parent_1')
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/orgs/org1/claim',
+      payload: { contactName: 'Айгуль', contactPhone: '+996555000000', note: 'Директор' },
+    })
+
+    expect(res.statusCode).toBe(200)
+    expect(mockNotifyAdmins).toHaveBeenCalledTimes(1)
+    expect(mockNotifyAdmins).toHaveBeenCalledWith({
+      orgId: 'org1',
+      orgName: 'Центр Умка',
+      claimId: res.json().claimId,
+      uid: 'parent_1',
+      contactName: 'Айгуль',
+      contactPhone: '+996555000000',
+      note: 'Директор',
+    })
+  })
+
+  it('still accepts a claim from an older app (empty body, no contacts) and still notifies', async () => {
+    fakeDb = makeFakeFirestore({ 'organizations/org1': { name: 'Org', status: 'unclaimed' } })
+    app = await buildApp('parent_1')
+
+    const res = await app.inject({ method: 'POST', url: '/orgs/org1/claim', payload: {} })
+
+    expect(res.statusCode).toBe(200)
+    expect(mockNotifyAdmins).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not notify again when the same user re-submits while pending', async () => {
+    fakeDb = makeFakeFirestore({ 'organizations/org1': { name: 'Org', status: 'unclaimed' } })
+    app = await buildApp('parent_1')
+
+    await app.inject({ method: 'POST', url: '/orgs/org1/claim', payload: {} })
+    await app.inject({ method: 'POST', url: '/orgs/org1/claim', payload: {} })
+
+    expect(mockNotifyAdmins).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not notify when the claim is refused', async () => {
+    fakeDb = makeFakeFirestore({ 'organizations/org1': { name: 'Org', status: 'active' } })
+    app = await buildApp('parent_1')
+
+    await app.inject({ method: 'POST', url: '/orgs/org1/claim', payload: {} })
+
+    expect(mockNotifyAdmins).not.toHaveBeenCalled()
+  })
+
   it('rejects a second user while another claim is already pending', async () => {
     fakeDb = makeFakeFirestore({ 'organizations/org1': { name: 'Org', status: 'unclaimed' } })
     app = await buildApp('parent_1')
@@ -222,6 +281,14 @@ describe('GET /orgs/:orgId/claim', () => {
     const res = await app.inject({ method: 'GET', url: '/orgs/org1/claim' })
     expect(res.statusCode).toBe(200)
     expect(res.json()).toMatchObject({ ok: true, claimable: true, myClaim: null })
+  })
+
+  it('is never served from the browser cache (the state changes on approve/reject)', async () => {
+    fakeDb = makeFakeFirestore({ 'organizations/org1': { name: 'Org', status: 'unclaimed' } })
+    app = await buildApp('parent_1')
+
+    const res = await app.inject({ method: 'GET', url: '/orgs/org1/claim' })
+    expect(res.headers['cache-control']).toBe('private, no-cache')
   })
 
   it('reports claimable=false and myClaim=pending after submitting a claim', async () => {
