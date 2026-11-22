@@ -314,7 +314,10 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
               isClosing={isClosing}
               onMobileClose={closeSidebar}
             />
-            <div className="flex-1 flex flex-col min-w-0 relative isolate pt-14 md:ml-[17rem] md:pt-0">
+            {/* md:z-40 lifts the content (and every modal inside it) above the fixed
+                sidebar (z-30). Without it the whole content stacking context sat
+                under the sidebar, so dialogs were clipped by it. */}
+            <div className="flex-1 flex flex-col min-w-0 relative isolate pt-14 md:ml-[17rem] md:pt-0 md:z-40">
               <Header
                 profile={profile}
                 isSidebarOpen={sidebarOpen}
