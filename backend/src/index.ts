@@ -43,6 +43,7 @@ import { calendarRoutes } from './domains/calendar/calendar.routes.js'
 import { legalRoutes } from './domains/legal/legal.routes.js'
 import { passwordResetRoutes } from './domains/auth/password-reset.routes.js'
 import { phoneAuthRoutes } from './domains/auth/phoneAuth.routes.js'
+import { applyPrivateCacheHeaders } from './infrastructure/http/privateCache.js'
 import { buildErrorHandler } from './shared/errors/index.js'
 
 declare module 'fastify' {
@@ -243,10 +244,7 @@ async function buildServer() {
   // Public endpoints (orgs, marketplace) set their own longer headers and are skipped.
   // POST/PUT/PATCH/DELETE mutations must never be cached — skip those too.
   fastify.addHook('onSend', async (request, reply) => {
-    if (request.method !== 'GET') return
-    if (reply.hasHeader('cache-control')) return
-    if (!request.user) return // unauthenticated — no private cache hint needed
-    reply.header('Cache-Control', 'private, max-age=60, stale-while-revalidate=120')
+    applyPrivateCacheHeaders(request, reply)
   })
 
   // System routes (health, bootstrap) — no version prefix, needed by infra/load-balancers

@@ -452,6 +452,10 @@ export const meRoute: FastifyPluginAsync = async (fastify) => {
         return reply.code(401).send({ error: 'Unauthorized' })
       }
 
+      // Memberships change right after joining an organization (invite or
+      // handover code), so the browser must always refetch the profile.
+      reply.header('Cache-Control', 'private, no-cache')
+
       const db = getFirestore()
       const { uid, email } = request.user
 

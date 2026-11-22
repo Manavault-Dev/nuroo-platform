@@ -688,7 +688,13 @@ export class ApiClient {
     const url = `${this.baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`
     let response: Response
     try {
-      response = await fetch(url, { ...options, headers })
+      // `no-store`: every call here is user-specific. Without it the browser's
+      // HTTP cache (keyed by URL only, not by the Authorization header) can
+      // answer `GET /me` for a freshly signed-in user with the PREVIOUS
+      // user's cached response — the "I switched accounts and it logged me
+      // back into the old profile" bug. This client has its own in-memory
+      // cache (cleared whenever the token changes) for the speed-up.
+      response = await fetch(url, { cache: 'no-store', ...options, headers })
     } catch (error) {
       reportApiError(error, endpoint, options, { failureType: 'network' })
       throw error
