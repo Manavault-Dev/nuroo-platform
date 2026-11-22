@@ -115,6 +115,18 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
+  // The layout stays mounted while the user logs out and another account logs
+  // in (client-side navigation, no reload). Drop the previous account's plan/
+  // billing right away so it is never shown to — or reused for — the new one.
+  const activeUid = user?.uid ?? null
+  const lastBillingUid = useRef<string | null>(activeUid)
+  useEffect(() => {
+    if (lastBillingUid.current === activeUid) return
+    lastBillingUid.current = activeUid
+    setBillingData(null)
+    billingFetchedForOrg.current = null
+  }, [activeUid])
+
   // Fetch billing status once per org (not on every navigation)
   useEffect(() => {
     if (!currentOrgId || !user || isLoading) return

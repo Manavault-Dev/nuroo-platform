@@ -105,6 +105,8 @@ export default function EventsPage() {
     try {
       const token = await getIdToken()
       const res = await fetch(`${API}/orgs/${orgId}/events`, {
+        // Per-user data: never answer from the browser's URL-keyed HTTP cache.
+        cache: 'no-store',
         headers: { Authorization: `Bearer ${token}` },
       })
       if (res.ok) {
@@ -213,6 +215,7 @@ export default function EventsPage() {
     try {
       const token = await getIdToken()
       const res = await fetch(`${API}/orgs/${orgId}/events/${ev.id}/registrations`, {
+        cache: 'no-store',
         headers: { Authorization: `Bearer ${token}` },
       })
       if (res.ok) {
