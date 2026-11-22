@@ -2,7 +2,12 @@ import { FastifyPluginAsync } from 'fastify'
 import admin from 'firebase-admin'
 import { z } from 'zod'
 
+import { writeAudit } from '../../infrastructure/audit/audit.js'
 import { getFirestore } from '../../infrastructure/database/firebase.js'
+import {
+  OWNERSHIP_TRANSFER_TYPE,
+  completeOwnershipTransfer,
+} from '../organizations/orgTransfer.service.js'
 import { checkOrgCanAddSpecialist } from '../payments/planLimits.js'
 import { dispatch } from '../../modules/notifications/index.js'
 
@@ -153,6 +158,38 @@ export const invitesAcceptRoute: FastifyPluginAsync = async (fastify) => {
 
       if (!orgData.isActive) {
         return reply.code(400).send({ error: 'Organization is not active' })
+      }
+
+      // Ownership hand-over: the redeemer becomes org_admin and the sender is
+      // removed in one step (never counts against the specialist limit — the
+      // number of admins does not grow).
+      if (inviteData.type === OWNERSHIP_TRANSFER_TYPE) {
+        const result = await completeOwnershipTransfer(db, {
+          code,
+          orgId,
+          toUid: uid,
+          toEmail: email,
+        })
+        if ('error' in result) {
+          return reply.code(result.code).send({ error: result.error })
+        }
+        writeAudit({
+          db,
+          orgId,
+          entityType: 'organization',
+          entityId: orgId,
+          action: 'organization.transfer_accepted',
+          actorId: uid,
+          actorRole: 'org_admin',
+          after: { from: inviteData.transferFrom, to: uid },
+        })
+        return {
+          ok: true,
+          orgId,
+          role: 'org_admin',
+          orgName: orgData.name,
+          message: 'Organization ownership transferred',
+        }
       }
 
       const memberRef = db.doc(`${COLLECTIONS.ORG_MEMBERS(orgId)}/${uid}`)

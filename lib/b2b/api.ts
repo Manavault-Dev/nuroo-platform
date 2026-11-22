@@ -1150,6 +1150,24 @@ export class ApiClient {
     )
   }
 
+  // Ownership transfer (owner only): one-time code the new owner redeems via acceptInvite
+  async getOrgTransfer(orgId: string) {
+    return this.request<{ ok: boolean; transfer: { code: string; expiresAt: string } | null }>(
+      `/orgs/${orgId}/transfer`
+    )
+  }
+
+  async createOrgTransfer(orgId: string) {
+    return this.request<{ ok: boolean; transfer: { code: string; expiresAt: string } }>(
+      `/orgs/${orgId}/transfer`,
+      { method: 'POST' }
+    )
+  }
+
+  async cancelOrgTransfer(orgId: string) {
+    return this.request<{ ok: boolean }>(`/orgs/${orgId}/transfer`, { method: 'DELETE' })
+  }
+
   // Self-serve: create org and become org admin
   async createMyOrganization(
     name: string,

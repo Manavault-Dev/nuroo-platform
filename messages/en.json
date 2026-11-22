@@ -1270,6 +1270,25 @@
         "close": "Close",
         "copyManually": "Please copy manually:"
       },
+      "transferOrg": {
+        "button": "Transfer organization",
+        "title": "Transfer organization",
+        "description": "Hand “{name}” over to its new owner. You create a one-time code and give it to them; once they enter it, they become the administrator.",
+        "warning": "After the code is used you are removed from this organization and can no longer edit it. You cannot undo this yourself.",
+        "create": "Create transfer code",
+        "creating": "Creating…",
+        "codeLabel": "Transfer code",
+        "expires": "Valid until {date}. Works once.",
+        "howTo": "The new owner signs in to their Nuroo business account and enters this code when joining an organization.",
+        "copy": "Copy code",
+        "copyManually": "Please copy manually:",
+        "newCode": "Create a new code",
+        "cancelCode": "Cancel code",
+        "cancelled": "The code was cancelled.",
+        "close": "Close",
+        "loadError": "Could not load the transfer status.",
+        "actionError": "Something went wrong. Please try again."
+      },
       "reports": {
         "title": "Analytics overview",
         "period": "Period:",

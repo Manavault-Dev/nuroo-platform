@@ -5,6 +5,7 @@ import { useRouter } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
 import { useAuth } from '@/lib/b2b/AuthContext'
 import { apiClient } from '@/lib/b2b/api'
+import { TransferOrganizationModal } from '@/components/b2b/TransferOrganizationModal'
 import {
   Save,
   User,
@@ -555,6 +556,8 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState(false)
   const [error, setError] = useState('')
+  const [transferOrg, setTransferOrg] = useState<{ orgId: string; orgName: string } | null>(null)
+  const tTransfer = useTranslations('b2b.pages.transferOrg')
 
   useEffect(() => {
     if (profile?.name) setName(profile.name)
@@ -694,15 +697,26 @@ export default function SettingsPage() {
                       {t('role')}: {org.role === 'admin' ? t('administrator') : t('specialist')}
                     </p>
                   </div>
-                  <span
-                    className={`self-start px-3 py-1 text-xs font-semibold rounded-full ${
-                      org.role === 'admin'
-                        ? 'bg-primary-100 text-primary-800'
-                        : 'bg-blue-50 text-blue-700 border border-blue-100'
-                    }`}
-                  >
-                    {org.role === 'admin' ? t('administrator') : t('specialist')}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {org.role === 'admin' && (
+                      <button
+                        type="button"
+                        onClick={() => setTransferOrg({ orgId: org.orgId, orgName: org.orgName })}
+                        className="px-3 py-1 text-xs font-medium rounded-full border border-gray-300 text-gray-700 hover:bg-gray-50 transition-colors"
+                      >
+                        {tTransfer('button')}
+                      </button>
+                    )}
+                    <span
+                      className={`px-3 py-1 text-xs font-semibold rounded-full ${
+                        org.role === 'admin'
+                          ? 'bg-primary-100 text-primary-800'
+                          : 'bg-blue-50 text-blue-700 border border-blue-100'
+                      }`}
+                    >
+                      {org.role === 'admin' ? t('administrator') : t('specialist')}
+                    </span>
+                  </div>
                 </div>
               ))}
             </div>
@@ -736,6 +750,14 @@ export default function SettingsPage() {
           </Link>
         </div>
       </div>
+
+      {transferOrg && (
+        <TransferOrganizationModal
+          orgId={transferOrg.orgId}
+          orgName={transferOrg.orgName}
+          onClose={() => setTransferOrg(null)}
+        />
+      )}
     </div>
   )
 }

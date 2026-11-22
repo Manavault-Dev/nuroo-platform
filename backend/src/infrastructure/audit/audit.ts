@@ -31,6 +31,11 @@ export type AuditAction =
   | 'organization.claim_submitted'
   | 'organization.claim_approved'
   | 'organization.claim_rejected'
+  | 'organization.transfer_created'
+  | 'organization.transfer_cancelled'
+  | 'organization.transfer_accepted'
+  | 'organization.admin_updated'
+  | 'organization.admin_removed'
 
 export interface WriteAuditOptions {
   db: Firestore

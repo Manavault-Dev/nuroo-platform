@@ -4,6 +4,8 @@ import { reviewsRoute } from './reviews.routes.js'
 import { branchesMarketplaceRoute } from './branches.marketplace.routes.js'
 import { orgClaimsRoute } from './orgClaims.routes.js'
 import { orgClaimsAdminRoute } from './orgClaimsAdmin.routes.js'
+import { orgTransferRoute } from './orgTransfer.routes.js'
+import { orgCatalogRoute } from './orgCatalog.routes.js'
 
 export const organizationsDomain: FastifyPluginAsync = async (fastify) => {
   await fastify.register(orgsRoute)
@@ -14,4 +16,6 @@ export const organizationsDomain: FastifyPluginAsync = async (fastify) => {
   await fastify.register(branchesMarketplaceRoute)
   await fastify.register(orgClaimsRoute)
   await fastify.register(orgClaimsAdminRoute)
+  await fastify.register(orgTransferRoute)
+  await fastify.register(orgCatalogRoute)
 }
