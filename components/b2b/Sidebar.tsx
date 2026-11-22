@@ -26,7 +26,9 @@ import {
   PlayCircle,
   Plug,
   Shield,
+  UserCheck,
   UserPlus,
+  Gift,
 } from 'lucide-react'
 import { clsx } from 'clsx'
 import { PoweredByNuroo } from '@/components/b2b/PoweredByNuroo'
@@ -295,6 +297,21 @@ export function Sidebar({
             href: '/b2b/admin/system',
             labelKey: 'App Control',
             icon: Shield,
+          },
+          {
+            href: '/b2b/admin/catalog',
+            labelKey: 'Каталог организаций',
+            icon: Building2,
+          },
+          {
+            href: '/b2b/admin/org-claims',
+            labelKey: 'Заявки на подключение',
+            icon: UserCheck,
+          },
+          {
+            href: '/b2b/admin/access',
+            labelKey: 'Доступ организаций',
+            icon: Gift,
           },
         ],
       }

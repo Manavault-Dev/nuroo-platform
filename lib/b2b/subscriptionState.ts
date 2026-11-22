@@ -11,6 +11,7 @@
 
 export type RawBillingStatus =
   | 'trialing'
+  | 'early_access'
   | 'active'
   | 'manual_active'
   | 'past_due'
@@ -26,13 +27,27 @@ export type RawBillingStatus =
   | null
   | undefined
 
-export type SubscriptionBannerType = 'trial_active' | 'trial_expiring' | 'past_due' | 'none'
+export type SubscriptionBannerType =
+  | 'trial_active'
+  | 'trial_expiring'
+  | 'early_access_ending'
+  | 'past_due'
+  | 'none'
 
 export type SubscriptionBlockType = 'expired' | 'suspended' | 'none'
 
 export interface SubscriptionState {
   /** Normalised status string (never null) */
-  status: 'active' | 'trial' | 'trial_expiring' | 'expired' | 'past_due' | 'suspended' | 'unknown'
+  status:
+    | 'active'
+    | 'trial'
+    | 'trial_expiring'
+    | 'early_access'
+    | 'early_access_ending'
+    | 'expired'
+    | 'past_due'
+    | 'suspended'
+    | 'unknown'
 
   isTrial: boolean
   isActive: boolean
@@ -124,6 +139,33 @@ export function getSubscriptionState(
         'Your workspace has been suspended. Your data is safe. Contact support to restore access.',
       ctaLabel: 'Contact Support',
       ctaHref: 'mailto:support@usenuroo.com',
+    }
+  }
+
+  // ── Early access (free pilot access, no subscription needed) ───────────────
+  // The backend only reports this while access is actually granted, so there is
+  // no "expired" outcome here: when the period ends the backend reports the
+  // organization's normal subscription state again. Silent until the last week.
+  if (normalizedBillingStatus === 'early_access') {
+    const endingSoon = days !== null && days > 0 && days <= TRIAL_WARNING_DAYS
+    return {
+      status: endingSoon ? 'early_access_ending' : 'early_access',
+      isTrial: false,
+      isActive: true,
+      isExpiringSoon: endingSoon,
+      isExpired: false,
+      isPastDue: false,
+      isSuspended: false,
+      canAccessWorkspace: true,
+      canAccessBilling: true,
+      daysRemaining: days,
+      bannerType: endingSoon ? 'early_access_ending' : 'none',
+      blockType: 'none',
+      message: endingSoon
+        ? `Your free early access ends in ${days} day${days === 1 ? '' : 's'}. Choose a plan to keep your workspace.`
+        : 'You have free early access to Nuroo.',
+      ctaLabel: 'Choose Plan',
+      ctaHref: 'billing',
     }
   }
 

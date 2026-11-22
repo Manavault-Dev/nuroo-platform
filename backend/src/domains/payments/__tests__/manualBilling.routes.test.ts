@@ -294,4 +294,105 @@ describe('manualBillingRoutes', () => {
       )
     })
   })
+  // ── PUT /orgs/:orgId/billing/early-access ───────────────────────────────
+
+  describe('PUT /orgs/:orgId/billing/early-access', () => {
+    it('returns 403 for non-admins and never writes', async () => {
+      requirePlatformAdminImpl = vi.fn(
+        async (_req: unknown, reply: { code: (n: number) => { send: (b: unknown) => void } }) => {
+          reply.code(403).send({ code: 'PLATFORM_ADMIN_REQUIRED' })
+        }
+      )
+
+      const res = await app.inject({
+        method: 'PUT',
+        url: '/orgs/org1/billing/early-access',
+        payload: { enabled: true },
+      })
+
+      expect(res.statusCode).toBe(403)
+      expect(mockOrgSet).not.toHaveBeenCalled()
+      expect(mockAuditLogAdd).not.toHaveBeenCalled()
+    })
+
+    it('grants free access without an end date', async () => {
+      const res = await app.inject({
+        method: 'PUT',
+        url: '/orgs/org1/billing/early-access',
+        payload: { enabled: true, note: 'pilot' },
+      })
+
+      expect(res.statusCode).toBe(200)
+      expect(res.json().earlyAccess).toEqual({ enabled: true, endsAt: null })
+      expect(mockOrgSet).toHaveBeenCalledWith(
+        { earlyAccess: expect.objectContaining({ enabled: true, endsAt: null, note: 'pilot' }) },
+        { merge: true }
+      )
+      expect(mockAuditLogAdd).toHaveBeenCalledWith(
+        expect.objectContaining({ event: 'early_access_granted', actedBy: 'platform_admin_1' })
+      )
+    })
+
+    it('grants free access until a date', async () => {
+      const endsAt = futureDateStr(45)
+      const res = await app.inject({
+        method: 'PUT',
+        url: '/orgs/org1/billing/early-access',
+        payload: { enabled: true, endsAt },
+      })
+
+      expect(res.statusCode).toBe(200)
+      expect(res.json().earlyAccess.endsAt).toContain(endsAt)
+    })
+
+    it('only touches the earlyAccess block — subscription data stays as it is', async () => {
+      await app.inject({
+        method: 'PUT',
+        url: '/orgs/org1/billing/early-access',
+        payload: { enabled: true },
+      })
+
+      const written = mockOrgSet.mock.calls[0][0] as Record<string, unknown>
+      expect(Object.keys(written)).toEqual(['earlyAccess'])
+    })
+
+    it('rejects an end date in the past', async () => {
+      const res = await app.inject({
+        method: 'PUT',
+        url: '/orgs/org1/billing/early-access',
+        payload: { enabled: true, endsAt: pastDateStr() },
+      })
+
+      expect(res.statusCode).toBe(400)
+      expect(res.json()).toMatchObject({ code: 'PAST_DATE' })
+      expect(mockOrgSet).not.toHaveBeenCalled()
+    })
+
+    it('returns 404 for an unknown organization', async () => {
+      orgExists = false
+
+      const res = await app.inject({
+        method: 'PUT',
+        url: '/orgs/ghost/billing/early-access',
+        payload: { enabled: true },
+      })
+
+      expect(res.statusCode).toBe(404)
+      expect(mockOrgSet).not.toHaveBeenCalled()
+    })
+
+    it('can switch free access off and logs it', async () => {
+      const res = await app.inject({
+        method: 'PUT',
+        url: '/orgs/org1/billing/early-access',
+        payload: { enabled: false },
+      })
+
+      expect(res.statusCode).toBe(200)
+      expect(res.json().earlyAccess).toEqual({ enabled: false, endsAt: null })
+      expect(mockAuditLogAdd).toHaveBeenCalledWith(
+        expect.objectContaining({ event: 'early_access_revoked' })
+      )
+    })
+  })
 })

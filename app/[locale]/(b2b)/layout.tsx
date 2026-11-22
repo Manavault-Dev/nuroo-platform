@@ -13,6 +13,7 @@ import { Header } from '@/components/b2b/Header'
 import { SubscriptionBanner } from '@/components/ui/SubscriptionBanner'
 import { SubscriptionPaywall } from '@/components/ui/SubscriptionPaywall'
 import { getSubscriptionState } from '@/lib/b2b/subscriptionState'
+import { usePlatformAdmin } from '@/lib/b2b/usePlatformAdmin'
 import { apiClient, type BillingStatusResponse } from '@/lib/b2b/api'
 import { PlanProvider } from '@/lib/b2b/planContext'
 import { initClientSentry, runWhenIdle, shouldLoadClientSentry } from '@/lib/sentryClient'
@@ -141,7 +142,10 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
   }, [currentOrgId, user, isLoading, refreshBillingStatus])
 
   // Derive plan id: trial users get enterprise-level access (no restrictions)
+  const isPlatformAdmin = usePlatformAdmin(user?.uid)
+  const isEarlyAccess = billingData?.source === 'early_access'
   const isTrial =
+    isEarlyAccess ||
     billingData?.source === 'free_trial' ||
     billingData?.billingStatus === 'trialing' ||
     billingData?.trial?.active === true
@@ -150,14 +154,20 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
     !currentOrgId || (!billingData && billingFetchedForOrg.current !== currentOrgId)
 
   // Derive subscription state from billing API response
+  // Early access is free pilot access: the organization's own (possibly
+  // expired) trial/subscription fields must not decide anything while it lasts.
   const subscriptionState = getSubscriptionState(
-    (billingData?.billing?.status ?? billingData?.billingStatus ?? null) as Parameters<
+    (isEarlyAccess
+      ? 'early_access'
+      : (billingData?.billing?.status ?? billingData?.billingStatus ?? null)) as Parameters<
       typeof getSubscriptionState
     >[0],
-    billingData?.billing?.trialEndsAt ??
-      billingData?.billing?.currentPeriodEnd ??
-      billingData?.expiresAt ??
-      null,
+    isEarlyAccess
+      ? (billingData?.expiresAt ?? null)
+      : (billingData?.billing?.trialEndsAt ??
+          billingData?.billing?.currentPeriodEnd ??
+          billingData?.expiresAt ??
+          null),
     billingData?.active ?? true // optimistic: allow while loading
   )
 
@@ -168,12 +178,16 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
   // Shown on every page (not just /b2b/billing) so admins on a trial that's
   // about to expire see the countdown wherever they're working, instead of
   // only finding out if they happen to visit the billing page first.
-  const showSubscriptionBanner = subscriptionState.bannerType !== 'none' && canManageBilling
+  const showSubscriptionBanner =
+    subscriptionState.bannerType !== 'none' && canManageBilling && !isPlatformAdmin
   const localizedSubscriptionMessage = (() => {
     const days = subscriptionState.daysRemaining ?? 0
 
     if (subscriptionState.status === 'suspended') return tBilling('bannerSuspended')
     if (subscriptionState.status === 'past_due') return tBilling('bannerPastDue')
+    if (subscriptionState.status === 'early_access_ending') {
+      return tBilling('bannerEarlyAccessEnding', { days })
+    }
     if (subscriptionState.status === 'trial_expiring') {
       return tBilling('bannerTrialExpiring', { days })
     }
@@ -199,8 +213,14 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
         : subscriptionState.ctaLabel === 'Manage Billing'
           ? tBilling('ctaManageBilling')
           : tBilling('ctaChoosePlan')
+  // Platform admins run Nuroo — they are never its customers, so the paywall
+  // never applies to them (their organization's data and rights are untouched).
   const showPaywall =
-    subscriptionState.blockType !== 'none' && !isPaywallBypassed && !isNoChromePage && !!user
+    subscriptionState.blockType !== 'none' &&
+    !isPaywallBypassed &&
+    !isNoChromePage &&
+    !!user &&
+    !isPlatformAdmin
 
   useEffect(() => {
     if (isLoading) return

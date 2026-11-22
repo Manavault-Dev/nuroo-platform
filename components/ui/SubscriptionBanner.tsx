@@ -39,6 +39,13 @@ const CONFIG: Record<
     text: 'text-amber-800',
     ctaClass: 'bg-amber-600 text-white hover:bg-amber-700',
   },
+  early_access_ending: {
+    icon: AlertTriangle,
+    bg: 'bg-amber-50',
+    border: 'border-amber-200',
+    text: 'text-amber-800',
+    ctaClass: 'bg-amber-600 text-white hover:bg-amber-700',
+  },
   past_due: {
     icon: CreditCard,
     bg: 'bg-red-50',

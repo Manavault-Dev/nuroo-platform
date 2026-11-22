@@ -19,6 +19,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Loader2,
+  Gift,
   Power,
   Save,
   Shield,
@@ -51,8 +52,16 @@ interface FeatureFlags {
   progressTracking: boolean
 }
 
+/** Free access for everyone without a paid subscription (read by the backend). */
+interface EarlyAccessConfig {
+  enabled: boolean
+  /** ISO date-time the free period ends; null = no end date */
+  endsAt: string | null
+}
+
 interface AppRemoteConfig {
   maintenance: MaintenanceConfig
+  earlyAccess: EarlyAccessConfig
   forceUpdate: { ios: ForceUpdatePlatform; android: ForceUpdatePlatform }
   features: FeatureFlags
   _updatedAt: unknown
@@ -68,6 +77,7 @@ const DEFAULT_CONFIG: AppRemoteConfig = {
     platforms: 'all',
     bypassUids: [],
   },
+  earlyAccess: { enabled: false, endsAt: null },
   forceUpdate: {
     ios: { minVersion: '0.0.0', storeUrl: 'https://apps.apple.com/' },
     android: { minVersion: '0.0.0', storeUrl: 'https://play.google.com/' },
@@ -95,6 +105,22 @@ const FEATURE_LABELS: Record<keyof FeatureFlags, string> = {
   billing: 'Биллинг',
   askNuroo: 'Чат «Спроси Нуру»',
   progressTracking: 'Отслеживание прогресса',
+}
+
+/** ISO date-time -> value for <input type="date"> in the admin's own time zone. */
+function toDateInputValue(iso: string | null): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/** <input type="date"> value -> end of that day (local time) as ISO; '' -> no end. */
+function fromDateInputValue(value: string): string | null {
+  if (!value) return null
+  const d = new Date(`${value}T23:59:59`)
+  return Number.isNaN(d.getTime()) ? null : d.toISOString()
 }
 
 // ─── Confirm dialog ──────────────────────────────────────────────────────────
@@ -204,6 +230,10 @@ export default function SystemAppControlPage() {
               : [],
             platforms: raw.maintenance?.platforms ?? 'all',
           },
+          earlyAccess: {
+            enabled: raw.earlyAccess?.enabled === true,
+            endsAt: typeof raw.earlyAccess?.endsAt === 'string' ? raw.earlyAccess.endsAt : null,
+          },
           forceUpdate: {
             ios: { ...DEFAULT_CONFIG.forceUpdate.ios, ...raw.forceUpdate?.ios },
             android: { ...DEFAULT_CONFIG.forceUpdate.android, ...raw.forceUpdate?.android },
@@ -237,7 +267,16 @@ export default function SystemAppControlPage() {
   }
 
   const confirmAndSave = () => {
-    if (draft.maintenance.enabled && !config.maintenance.enabled) {
+    if (config.earlyAccess.enabled && !draft.earlyAccess.enabled) {
+      setConfirmProps({
+        title: 'Выключить ранний доступ?',
+        description:
+          'Организации без активной подписки снова увидят экран «Требуется подписка». Данные организаций не удаляются.',
+        danger: true,
+      })
+      setPendingAction(() => handleSave)
+      setConfirmOpen(true)
+    } else if (draft.maintenance.enabled && !config.maintenance.enabled) {
       setConfirmProps({
         title: 'Включить режим обслуживания?',
         description:
@@ -319,6 +358,75 @@ export default function SystemAppControlPage() {
           {saveError}
         </div>
       )}
+
+      {/* ── Early Access ─────────────────────────────────────────── */}
+      <section className="bg-white border border-gray-200 rounded-2xl p-5 mb-4">
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <Gift className="w-4 h-4 text-gray-500" />
+            <h2 className="font-semibold text-gray-900">Ранний доступ (бесплатно для всех)</h2>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={draft.earlyAccess.enabled}
+            aria-label="Ранний доступ"
+            onClick={() =>
+              setDraft((prev) => ({
+                ...prev,
+                earlyAccess: { ...prev.earlyAccess, enabled: !prev.earlyAccess.enabled },
+              }))
+            }
+            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+              draft.earlyAccess.enabled ? 'bg-green-500' : 'bg-gray-200'
+            }`}
+          >
+            <span
+              className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                draft.earlyAccess.enabled ? 'translate-x-6' : 'translate-x-1'
+              }`}
+            />
+          </button>
+        </div>
+        <p className="text-sm text-gray-500 mb-3">
+          Пока включено, все организации работают без оплаты — включая те, у кого закончился пробный
+          период. Платные подписки и оплата продолжают работать как раньше. Не касается
+          приостановленных организаций.
+        </p>
+        {draft.earlyAccess.enabled && (
+          <div>
+            <label
+              htmlFor="early-access-ends"
+              className="block text-xs font-medium text-gray-600 mb-1"
+            >
+              Действует до (необязательно)
+            </label>
+            <input
+              id="early-access-ends"
+              type="date"
+              value={toDateInputValue(draft.earlyAccess.endsAt)}
+              onChange={(e) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  earlyAccess: { ...prev.earlyAccess, endsAt: fromDateInputValue(e.target.value) },
+                }))
+              }
+              className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900/10"
+            />
+            <p className="text-xs text-gray-400 mt-1">
+              Без даты — без ограничения. За 7 дней до конца организации получат письмо и
+              напоминание в кабинете.
+            </p>
+          </div>
+        )}
+        <p className="text-xs text-gray-500 mt-3">
+          Отдельным организациям доступ можно выдать на странице{' '}
+          <Link href="/b2b/admin/access" className="text-primary-600 hover:underline">
+            «Доступ организаций»
+          </Link>
+          .
+        </p>
+      </section>
 
       {/* ── Maintenance Mode ─────────────────────────────────────── */}
       <section className="bg-white border border-gray-200 rounded-2xl p-5 mb-4">

@@ -5,6 +5,7 @@ import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { getEmailProvider } from '../../modules/email/resend.provider.js'
 import { trialEndedTemplate, trialEndingTemplate } from '../../modules/email/email.templates.js'
 import { config } from '../../config/index.js'
+import { getEarlyAccess, getPlatformEarlyAccess } from '../payments/earlyAccess.service.js'
 
 /**
  * Scheduled trial-expiration notifications.
@@ -21,6 +22,10 @@ import { config } from '../../config/index.js'
  *   - a "your free access has ended" email once, the first time the scan
  *     runs after trialEndsAt has passed (idempotent via
  *     billing.trialEndedNotifiedAt)
+ *
+ * Organizations covered by Early Access Mode (free pilot access) never get the
+ * "free access has ended" email while it lasts, and get their own reminder
+ * before it ends (see runEarlyAccessReminderScan).
  *
  * Access itself is already enforced elsewhere (getSubscriptionStatus) —
  * this route only sends the notification, it never grants or revokes access.
@@ -79,6 +84,15 @@ export async function runTrialNotificationScan(log: FastifyBaseLogger) {
     const orgName = (data.name as string) || doc.id
 
     try {
+      // Free pilot access: do not tell the organization its access ended (or is
+      // about to) while early access still covers it.
+      const early = await getEarlyAccess(doc.id, data)
+      if (early.active) {
+        const coversTrialEnd =
+          early.endsAt === null || early.endsAt.getTime() > trialEndsAt.getTime()
+        if (daysRemaining <= 0 || coversTrialEnd) continue
+      }
+
       if (daysRemaining <= 0) {
         if (alreadyNotifiedEnded) continue
         const contact = await resolveOrgAdminContact(db, data)
@@ -126,6 +140,68 @@ export async function runTrialNotificationScan(log: FastifyBaseLogger) {
   return { scanned: snap.size, endingSoonSent, endedSent, skippedNoContact, errors }
 }
 
+/**
+ * "Your free access ends in N days" for organizations on Early Access Mode,
+ * whether it was granted to the organization or to the whole platform.
+ * Idempotent per end date (earlyAccess.reminderSentFor), so moving the end date
+ * sends a fresh reminder and re-running the job never sends twice.
+ */
+export async function runEarlyAccessReminderScan(log: FastifyBaseLogger) {
+  const db = getFirestore()
+  const platform = await getPlatformEarlyAccess()
+  const platformEndingSoon =
+    platform.active &&
+    platform.endsAt !== null &&
+    Math.ceil((platform.endsAt.getTime() - Date.now()) / 86_400_000) <= REMINDER_DAYS_THRESHOLD
+
+  const snap = platformEndingSoon
+    ? await db.collection('organizations').get()
+    : await db.collection('organizations').where('earlyAccess.enabled', '==', true).get()
+
+  let sent = 0
+  let skippedNoContact = 0
+  let errors = 0
+
+  for (const doc of snap.docs) {
+    const data = doc.data()
+    try {
+      const early = await getEarlyAccess(doc.id, data)
+      if (!early.active || !early.endsAt) continue
+
+      const daysRemaining = Math.ceil((early.endsAt.getTime() - Date.now()) / 86_400_000)
+      if (daysRemaining > REMINDER_DAYS_THRESHOLD) continue
+
+      const endsAtKey = early.endsAt.toISOString()
+      if (data.earlyAccess?.reminderSentFor === endsAtKey) continue
+
+      const contact = await resolveOrgAdminContact(db, data)
+      if (!contact) {
+        skippedNoContact++
+        continue
+      }
+      const { subject, html } = trialEndingTemplate({
+        orgAdminName: contact.name,
+        orgName: (data.name as string) || doc.id,
+        daysRemaining,
+        orgId: doc.id,
+      })
+      await getEmailProvider().send({ to: contact.email, subject, html })
+      await doc.ref.set({ earlyAccess: { reminderSentFor: endsAtKey } }, { merge: true })
+      sent++
+    } catch (err) {
+      errors++
+      log.error({ err, orgId: doc.id }, 'Failed to send early-access reminder email')
+    }
+  }
+
+  return {
+    earlyAccessScanned: snap.size,
+    earlyAccessReminders: sent,
+    earlyAccessSkippedNoContact: skippedNoContact,
+    earlyAccessErrors: errors,
+  }
+}
+
 export const trialNotificationsRoute: FastifyPluginAsync = async (fastify) => {
   fastify.post<{ Querystring: { secret?: string } }>(
     '/internal/cron/trial-notifications',
@@ -160,6 +236,10 @@ export const trialNotificationsRoute: FastifyPluginAsync = async (fastify) => {
               endedSent: { type: 'integer' },
               skippedNoContact: { type: 'integer' },
               errors: { type: 'integer' },
+              earlyAccessScanned: { type: 'integer' },
+              earlyAccessReminders: { type: 'integer' },
+              earlyAccessSkippedNoContact: { type: 'integer' },
+              earlyAccessErrors: { type: 'integer' },
             },
           },
           401: {
@@ -186,7 +266,8 @@ export const trialNotificationsRoute: FastifyPluginAsync = async (fastify) => {
       }
 
       const result = await runTrialNotificationScan(fastify.log)
-      return { ok: true, ...result }
+      const earlyAccess = await runEarlyAccessReminderScan(fastify.log)
+      return { ok: true, ...result, ...earlyAccess }
     }
   )
 }

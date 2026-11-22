@@ -294,9 +294,10 @@ export interface BillingStatusResponse {
   ok: boolean
   active: boolean
   planId: string | null
-  source: 'subscription' | 'free_trial' | null
+  source: 'subscription' | 'free_trial' | 'early_access' | null
   billingStatus:
     | 'trialing'
+    | 'early_access'
     | 'active'
     | 'manual_active'
     | 'past_due'
@@ -339,6 +340,8 @@ export interface BillingStatusResponse {
     trialEndsAt?: string | null
     currentPeriodEnd?: string | null
     cancelAtPeriodEnd?: boolean
+    /** Free pilot access (Early Access Mode); null when not on it. */
+    earlyAccess?: { scope: 'org' | 'platform'; endsAt: string | null } | null
   }
 }
 
