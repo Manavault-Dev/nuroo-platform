@@ -130,10 +130,18 @@ export function MarketplaceClient({
   const [cohorts] = useState<PublicCohort[]>(initialCohorts)
   const [events] = useState<PublicEvent[]>(initialEvents)
 
-  const VALID_TABS: ActiveTab[] = ['specialists', 'centers', 'programs', 'events']
+  // A tab exists only while its section has inventory, so an empty section is
+  // never shown — and appears by itself as soon as an organization publishes
+  // its first item. Centers is the core listing and is always available.
+  const AVAILABLE_TABS: ActiveTab[] = [
+    ...(orgs.some((o) => o.plan === 'nuroo') ? (['specialists'] as const) : []),
+    'centers',
+    ...(cohorts.length > 0 ? (['programs'] as const) : []),
+    ...(events.length > 0 ? (['events'] as const) : []),
+  ]
   const tabFromUrl = searchParams.get('tab') as ActiveTab | null
   const initialTab: ActiveTab =
-    tabFromUrl && VALID_TABS.includes(tabFromUrl) ? tabFromUrl : 'centers'
+    tabFromUrl && AVAILABLE_TABS.includes(tabFromUrl) ? tabFromUrl : 'centers'
 
   // ui
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialTab)
@@ -295,12 +303,14 @@ export function MarketplaceClient({
     }
   }
 
-  const TABS: { id: ActiveTab; label: string; count: number }[] = [
-    { id: 'specialists', label: 'Специалисты', count: filteredSpecialists.length },
-    { id: 'centers', label: 'Центры', count: filteredCenters.length },
-    { id: 'programs', label: 'Программы', count: filteredCohorts.length },
-    { id: 'events', label: 'Мероприятия', count: filteredEvents.length },
-  ]
+  const TABS: { id: ActiveTab; label: string; count: number }[] = (
+    [
+      { id: 'specialists', label: 'Специалисты', count: filteredSpecialists.length },
+      { id: 'centers', label: 'Центры', count: filteredCenters.length },
+      { id: 'programs', label: 'Программы', count: filteredCohorts.length },
+      { id: 'events', label: 'Мероприятия', count: filteredEvents.length },
+    ] satisfies { id: ActiveTab; label: string; count: number }[]
+  ).filter((tab) => AVAILABLE_TABS.includes(tab.id))
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
@@ -334,31 +344,33 @@ export function MarketplaceClient({
       )}
 
       <div className="max-w-7xl mx-auto px-4 py-8">
-        {/* ── Tabs ── */}
-        <div className="flex gap-1 mb-6 bg-white dark:bg-gray-900 rounded-xl p-1 border border-gray-100 dark:border-gray-800 w-fit shadow-sm overflow-x-auto">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => handleTabChange(tab.id)}
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-all ${
-                activeTab === tab.id
-                  ? 'bg-primary-600 text-white shadow'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'
-              }`}
-            >
-              {tab.label}
-              {tab.count > 0 && (
-                <span
-                  className={`text-xs px-1.5 py-0.5 rounded-full font-bold ${
-                    activeTab === tab.id ? 'bg-white/20' : 'bg-gray-100 dark:bg-gray-700'
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+        {/* ── Tabs — a single tab is just a heading, so skip the bar ── */}
+        {TABS.length > 1 && (
+          <div className="flex gap-1 mb-6 bg-white dark:bg-gray-900 rounded-xl p-1 border border-gray-100 dark:border-gray-800 w-fit shadow-sm overflow-x-auto">
+            {TABS.map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => handleTabChange(tab.id)}
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-all ${
+                  activeTab === tab.id
+                    ? 'bg-primary-600 text-white shadow'
+                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'
+                }`}
+              >
+                {tab.label}
+                {tab.count > 0 && (
+                  <span
+                    className={`text-xs px-1.5 py-0.5 rounded-full font-bold ${
+                      activeTab === tab.id ? 'bg-white/20' : 'bg-gray-100 dark:bg-gray-700'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* ── Filter bar ── */}
         <div className="sticky top-0 z-30 -mx-4 px-4 pt-3 pb-2 bg-gray-50/95 dark:bg-gray-950/95 backdrop-blur-md border-b border-gray-100 dark:border-gray-800 mb-6">
