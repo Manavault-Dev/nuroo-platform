@@ -2841,6 +2841,8 @@ export class ApiClient {
         intakeFormId: string | null
         notes: string | null
         cancelReason: string | null
+        paymentStatus?: 'pending' | 'paid' | 'released' | null
+        paymentDueAt?: string | null
         createdAt: string
         updatedAt: string
       }[]

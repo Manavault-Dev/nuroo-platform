@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import clsx from 'clsx'
+import { SoftPill } from '@/components/ui/soft'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -72,6 +73,9 @@ interface Booking {
   intakeFormId: string | null
   notes: string | null
   cancelReason: string | null
+  /** payment through Finik: absent when nothing is charged */
+  paymentStatus?: 'pending' | 'paid' | 'released' | null
+  paymentDueAt?: string | null
 }
 
 interface TeamMember {
@@ -452,6 +456,23 @@ function BookingsTab({
                 <div className="flex-1 min-w-0 space-y-1.5">
                   <div className="flex items-center gap-2 flex-wrap">
                     <StatusBadge status={b.status} label={t(`status.${b.status}`)} />
+                    {b.paymentStatus === 'pending' &&
+                      (b.status === 'pending' || b.status === 'confirmed') && (
+                        <SoftPill tone="amber">
+                          {t('paymentPending')}
+                          {b.paymentDueAt
+                            ? ` · ${new Date(b.paymentDueAt).toLocaleString(locale, {
+                                day: 'numeric',
+                                month: 'short',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}`
+                            : ''}
+                        </SoftPill>
+                      )}
+                    {b.paymentStatus === 'paid' && (
+                      <SoftPill tone="emerald">{t('paymentPaid')}</SoftPill>
+                    )}
                     {b.intakeStatus && b.intakeStatus !== 'not_required' && (
                       <IntakeBadge
                         status={b.intakeStatus}

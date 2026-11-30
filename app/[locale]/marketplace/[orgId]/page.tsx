@@ -96,6 +96,15 @@ function useUser() {
   return user
 }
 
+/** What the parent must pay to keep a booking; the time is held until `dueAt`. */
+interface BookingPayment {
+  invoiceId: string
+  paymentUrl: string
+  dueAt: string
+  amount: number
+  currency: string
+}
+
 async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   // Calls that carry a user's token must never be answered from the browser's
   // URL-keyed HTTP cache (it would hand one user's response to the next).
@@ -187,6 +196,7 @@ export default function OrgPage() {
   const [slotsLoading, setSlotsLoading] = useState(false)
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null)
   const [booking, setBooking] = useState(false)
+  const [payment, setPayment] = useState<BookingPayment | null>(null)
   const [bookError, setBookError] = useState<string | null>(null)
 
   // Load org + specialists + branches + booking readiness
@@ -349,21 +359,25 @@ export default function OrgPage() {
         setBookError(t('bookError'))
         return
       }
-      await apiFetch(`/marketplace/organizations/${orgId}/bookings`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          specialistId: selectedSpecialist.id,
-          serviceId: selectedService?.id ?? null,
-          slotId: selectedSlot.id,
-          date: selectedSlot.date,
-          startTime: selectedSlot.startTime,
-          endTime: selectedSlot.endTime,
-        }),
-      })
+      const res = await apiFetch<{ payment?: BookingPayment | null }>(
+        `/marketplace/organizations/${orgId}/bookings`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            specialistId: selectedSpecialist.id,
+            serviceId: selectedService?.id ?? null,
+            slotId: selectedSlot.id,
+            date: selectedSlot.date,
+            startTime: selectedSlot.startTime,
+            endTime: selectedSlot.endTime,
+          }),
+        }
+      )
+      setPayment(res.payment ?? null)
       setStep('success')
     } catch (err: any) {
       if (err?.status === 409) {
@@ -770,7 +784,7 @@ export default function OrgPage() {
                 <p className="text-sm">{t('selectService')}</p>
               </div>
             ) : step === 'success' ? (
-              <SuccessPanel locale={locale} t={t} />
+              <SuccessPanel locale={locale} t={t} payment={payment} />
             ) : (
               <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 overflow-hidden">
                 {/* Steps breadcrumb */}
@@ -1035,14 +1049,41 @@ function Row({ label, value }: { label: string; value: string }) {
 function SuccessPanel({
   locale,
   t,
+  payment,
 }: {
   locale: string
   t: ReturnType<typeof useTranslations<'marketplace.orgPage'>>
+  payment: BookingPayment | null
 }) {
   return (
     <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-10 text-center">
       <CheckCircle2 className="w-14 h-14 text-emerald-500 mx-auto mb-4" />
       <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{t('bookSuccess')}</h3>
+      {payment && isSafeHttpUrl(payment.paymentUrl) && (
+        <div className="mx-auto mb-6 max-w-sm rounded-xl border border-amber-200 bg-amber-50 p-4 text-left dark:border-amber-900 dark:bg-amber-950/30">
+          <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+            {t('payTitle')}
+          </p>
+          <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
+            {t('payDesc', {
+              time: new Date(payment.dueAt).toLocaleString(locale, {
+                day: 'numeric',
+                month: 'long',
+                hour: '2-digit',
+                minute: '2-digit',
+              }),
+            })}
+          </p>
+          <a
+            href={payment.paymentUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 inline-block rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-700"
+          >
+            {t('payButton', { amount: payment.amount, currency: payment.currency })}
+          </a>
+        </div>
+      )}
       <p className="text-gray-500 text-sm mb-6">{t('loginRequired')}</p>
       <Link
         href={`/${locale}/marketplace`}

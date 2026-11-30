@@ -98,6 +98,12 @@ export function BookingPanel({
   const [slotsLoading, setSlotsLoading] = useState(false)
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null)
   const [booking, setBooking] = useState(false)
+  const [payment, setPayment] = useState<{
+    paymentUrl: string
+    dueAt: string
+    amount: number
+    currency: string
+  } | null>(null)
   const [bookedSlot, setBookedSlot] = useState<Slot | null>(null)
   const [bookError, setBookError] = useState<string | null>(null)
   const [readiness, setReadiness] = useState<{
@@ -239,6 +245,8 @@ export function BookingPanel({
           res.status === 409 ? 'Это время уже занято' : d?.error || 'Не удалось оформить запись'
         )
       }
+      const done = await res.json().catch(() => ({}))
+      setPayment(done?.payment ?? null)
       setBookedSlot(selectedSlot)
       setStep('done')
     } catch (e: any) {
@@ -357,6 +365,31 @@ export function BookingPanel({
                   {fmtDate(bookedSlot.date)} в {bookedSlot.startTime}
                 </p>
               </div>
+              {payment && /^https?:\/\//.test(payment.paymentUrl) && (
+                <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/30">
+                  <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                    Осталось оплатить
+                  </p>
+                  <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
+                    Время закреплено за вами до{' '}
+                    {new Date(payment.dueAt).toLocaleString('ru-RU', {
+                      day: 'numeric',
+                      month: 'long',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                    . Если оплата не поступит, запись отменится.
+                  </p>
+                  <a
+                    href={payment.paymentUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 inline-block rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-700"
+                  >
+                    Оплатить {payment.amount} {payment.currency}
+                  </a>
+                </div>
+              )}
               <div className="bg-gray-50 dark:bg-gray-900 rounded-xl p-4 space-y-3 mb-6">
                 <DetailRow label="Организация" value={org.name} />
                 {selectedSpec && <DetailRow label="Специалист" value={selectedSpec.name} />}

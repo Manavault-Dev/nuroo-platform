@@ -822,7 +822,9 @@
         "blockedCount": "{count} жабык",
         "closeAll": "Баарын жабуу",
         "openAll": "Баарын ачуу",
-        "noSlots": "Слоттор жок"
+        "noSlots": "Слоттор жок",
+        "paymentPending": "Төлөм күтүлүүдө",
+        "paymentPaid": "Төлөндү"
       },
       "children": {
         "title": "Сиздин балдарыңыз",
@@ -3059,7 +3061,10 @@
       "services": "Кызматтар",
       "slotTaken": "Бул убакыт мурунтан ээленген. Башка убакытты тандаңыз.",
       "specialists": "Биздин адистер",
-      "website": "Сайт"
+      "website": "Сайт",
+      "payTitle": "Төлөө керек",
+      "payDesc": "Убакыт сиз үчүн {time} чейин сакталат. Төлөм келбесе, жазылуу жокко чыгарылып, убакыт бошотулат.",
+      "payButton": "{amount} {currency} төлөө"
     }
   },
   "forgotPassword": {

@@ -822,7 +822,9 @@
         "blockedCount": "{count} закрыто",
         "closeAll": "Закрыть всё",
         "openAll": "Открыть всё",
-        "noSlots": "Нет слотов"
+        "noSlots": "Нет слотов",
+        "paymentPending": "Ждёт оплаты",
+        "paymentPaid": "Оплачено"
       },
       "children": {
         "title": "Ваши дети",
@@ -3059,7 +3061,10 @@
       "services": "Услуги",
       "slotTaken": "Этот слот уже занят. Пожалуйста, выберите другое время.",
       "specialists": "Наши специалисты",
-      "website": "Сайт"
+      "website": "Сайт",
+      "payTitle": "Осталось оплатить",
+      "payDesc": "Время закреплено за вами до {time}. Если оплата не поступит, запись отменится, а время освободится.",
+      "payButton": "Оплатить {amount} {currency}"
     }
   },
   "forgotPassword": {

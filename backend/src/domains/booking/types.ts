@@ -81,6 +81,12 @@ export interface BookingDoc {
   noShowAt: string | null
   /** Google Calendar event id on the parent's calendar, if they've connected it. */
   googleCalendarEventId?: string | null
+  /** Payment through Finik (see bookingPayment.ts); all absent when nothing is charged. */
+  invoiceId?: string | null
+  paymentStatus?: 'pending' | 'paid' | 'released' | null
+  paymentDueAt?: string | null
+  price?: number | null
+  paidAt?: string | null
 }
 
 /** A specialist saved to a parent's favorites list */

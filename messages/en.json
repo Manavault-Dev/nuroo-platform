@@ -822,7 +822,9 @@
         "blockedCount": "{count} blocked",
         "closeAll": "Close all",
         "openAll": "Open all",
-        "noSlots": "No slots"
+        "noSlots": "No slots",
+        "paymentPending": "Awaiting payment",
+        "paymentPaid": "Paid"
       },
       "children": {
         "title": "Your children",
@@ -3059,7 +3061,10 @@
       "services": "Services",
       "slotTaken": "This slot is no longer available. Please choose a different time.",
       "specialists": "Our Specialists",
-      "website": "Website"
+      "website": "Website",
+      "payTitle": "Payment needed",
+      "payDesc": "This time is held for you until {time}. If the payment does not arrive, the booking is canceled and the time is released.",
+      "payButton": "Pay {amount} {currency}"
     }
   },
   "forgotPassword": {

@@ -8,6 +8,7 @@ import type {
 } from './providers/PaymentProvider.interface.js'
 import { config } from '../../config/index.js'
 import { recordInvoiceEvent } from './invoiceEvents.js'
+import { onInvoicePaid } from './invoiceSourceHooks.js'
 import { resolveSourceType, type InvoiceSourceType } from './invoiceSource.js'
 import { isRefundMethod, type Refund } from './invoiceRefunds.js'
 
@@ -378,6 +379,16 @@ export async function updateInvoiceStatus(
       transactionId,
       amount: status === 'paid' ? existing.amount : null,
     })
+  }
+
+  if (status === 'paid') {
+    // What the invoice was for learns it is paid (a held booking is confirmed paid).
+    // Best-effort: the money is already recorded and must not be undone by a failure here.
+    try {
+      await onInvoicePaid(db, existing, updates.paidAt as Date, transactionId)
+    } catch (err) {
+      console.error('[Invoice] Source hook failed:', err)
+    }
   }
 
   if (status === 'paid') {
