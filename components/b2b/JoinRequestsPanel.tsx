@@ -81,7 +81,7 @@ export function JoinRequestsPanel({
   }
 
   return (
-    <section className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+    <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-6">
       <h3 className="text-base font-semibold text-gray-900">
         {t('requestsTitle')}
         {requests && requests.length > 0 && (

@@ -22,6 +22,7 @@ import {
   GitBranch,
 } from 'lucide-react'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
+import { EmptyState, IconBadge, primaryButtonClass } from '@/components/ui/soft'
 
 type CohortStatus = 'draft' | 'open' | 'full' | 'in_progress' | 'completed' | 'cancelled'
 
@@ -47,10 +48,10 @@ interface Cohort {
 }
 
 const STATUS_BG: Record<CohortStatus, string> = {
-  draft: 'bg-gray-100 text-gray-500',
+  draft: 'bg-amber-100 text-amber-700',
   open: 'bg-emerald-100 text-emerald-700',
-  full: 'bg-amber-100 text-amber-700',
-  in_progress: 'bg-blue-100 text-blue-700',
+  full: 'bg-rose-100 text-rose-700',
+  in_progress: 'bg-sky-100 text-sky-700',
   completed: 'bg-gray-100 text-gray-600',
   cancelled: 'bg-red-100 text-red-600',
 }
@@ -80,13 +81,18 @@ function CohortCard({
   return (
     <Link
       href={`/b2b/courses/${cohort.id}?orgId=${orgId}`}
-      className="block bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md hover:border-primary-300 transition-all group"
+      className="block bg-white border border-gray-100 rounded-3xl shadow-sm hover:-translate-y-0.5 hover:shadow-md hover:border-primary-200 transition-all group"
     >
-      <div className="p-5">
-        <div className="flex items-start justify-between gap-3">
+      <div className="p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-3.5">
+          <IconBadge
+            icon={BookOpen}
+            tone={cohort.format === 'online' ? 'sky' : 'violet'}
+            size="lg"
+          />
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${statusBg}`}>
+              <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${statusBg}`}>
                 {t(`cohortStatus.${cohort.status}`)}
               </span>
               {cohort.category && (
@@ -106,7 +112,7 @@ function CohortCard({
                 </span>
               )}
             </div>
-            <h3 className="font-semibold text-gray-900 text-base truncate group-hover:text-primary-600 transition-colors">
+            <h3 className="font-bold text-gray-900 text-[17px] truncate group-hover:text-primary-600 transition-colors">
               {cohort.title}
             </h3>
             {cohort.instructorName && (
@@ -144,9 +150,9 @@ function CohortCard({
             </span>
             <span>{spots > 0 ? t('spotsAvailable', { count: spots }) : t('spotsFull')}</span>
           </div>
-          <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+          <div className="h-2.5 bg-gray-100 rounded-full overflow-hidden">
             <div
-              className="h-full bg-primary-500 rounded-full transition-all"
+              className="h-full bg-gradient-to-r from-primary-400 to-primary-500 rounded-full transition-all"
               style={{ width: `${Math.min(100, spotsPercent)}%` }}
             />
           </div>
@@ -154,7 +160,7 @@ function CohortCard({
 
         {/* Price */}
         <div className="mt-3 flex items-center justify-between">
-          <span className="text-sm font-semibold text-gray-900">
+          <span className="rounded-full bg-gray-100 px-3 py-1 text-sm font-bold text-gray-900">
             {cohort.price > 0 ? `${cohort.price.toLocaleString()} ${cohort.currency}` : t('free')}
           </span>
           {isAdmin && (
@@ -304,7 +310,7 @@ export default function CoursesPage() {
         <div className="flex justify-end mb-6">
           <Link
             href={`/b2b/courses/new${orgId ? `?orgId=${orgId}` : ''}`}
-            className="btn-primary flex items-center gap-2 text-sm px-4 py-2"
+            className={primaryButtonClass}
           >
             <Plus className="w-4 h-4" />
             {t('list.newCourse')}
@@ -339,20 +345,23 @@ export default function CoursesPage() {
       )}
 
       {cohorts.length === 0 ? (
-        <div className="text-center py-20 bg-white rounded-xl border border-gray-100">
-          <BookOpen className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-          <h3 className="text-gray-600 font-medium mb-1">{t('list.emptyTitle')}</h3>
-          <p className="text-sm text-gray-400 mb-4">{t('list.emptyDescription')}</p>
-          {(isAdmin || isSpecialist) && (
-            <Link
-              href={`/b2b/courses/new${orgId ? `?orgId=${orgId}` : ''}`}
-              className="btn-primary inline-flex items-center gap-2 text-sm px-4 py-2"
-            >
-              <Plus className="w-4 h-4" />
-              {t('list.createCourse')}
-            </Link>
-          )}
-        </div>
+        <EmptyState
+          icon={BookOpen}
+          tone="rose"
+          title={t('list.emptyTitle')}
+          hint={t('list.emptyDescription')}
+          action={
+            isAdmin || isSpecialist ? (
+              <Link
+                href={`/b2b/courses/new${orgId ? `?orgId=${orgId}` : ''}`}
+                className={primaryButtonClass}
+              >
+                <Plus className="w-4 h-4" />
+                {t('list.createCourse')}
+              </Link>
+            ) : undefined
+          }
+        />
       ) : (
         <div className="space-y-6">
           {activeCohorts.length > 0 && (

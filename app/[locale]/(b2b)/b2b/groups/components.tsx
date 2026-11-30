@@ -85,13 +85,41 @@ export function GroupCard({
   return (
     <div
       onClick={onClick}
-      className={`group relative self-start cursor-pointer bg-white rounded-2xl border transition-all duration-200 overflow-hidden ${isSelected ? 'border-primary-300 shadow-md ring-2 ring-primary-100' : 'border-gray-100 hover:border-gray-200 hover:shadow-md'}`}
+      className={`group relative self-start cursor-pointer bg-white rounded-3xl border shadow-sm transition-all duration-200 overflow-hidden ${isSelected ? 'border-primary-300 shadow-md ring-2 ring-primary-100' : 'border-gray-100 hover:-translate-y-0.5 hover:border-gray-200 hover:shadow-md'}`}
     >
-      <div className="h-1.5 w-full" style={{ backgroundColor: group.color }} />
-      <div className="p-5">
+      <div
+        className="h-16 w-full"
+        style={{ background: `linear-gradient(135deg, ${group.color}33, ${group.color}0d)` }}
+      />
+      <div className="px-5 pb-5 -mt-8">
+        <div className="flex items-end justify-between gap-3 mb-3">
+          <span
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white shadow-md ring-4 ring-white"
+            style={{ color: group.color }}
+          >
+            <Users className="h-7 w-7" aria-hidden="true" />
+          </span>
+          {canManage && (
+            <div className="flex items-center gap-0.5 opacity-100 transition-opacity shrink-0 sm:opacity-0 sm:group-hover:opacity-100">
+              <button
+                onClick={onEdit}
+                className="p-2 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-xl transition-colors"
+              >
+                <Edit2 className="w-4 h-4" />
+              </button>
+              <button
+                onClick={onDelete}
+                className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </div>
+
         <div className="flex items-start justify-between mb-3">
           <div className="flex-1 min-w-0">
-            <h3 className="font-semibold text-gray-900 truncate pr-2">{group.name}</h3>
+            <h3 className="text-[17px] font-bold text-gray-900 truncate pr-2">{group.name}</h3>
             {group.ownerName && (
               <div className="flex items-center gap-1 mt-0.5">
                 <UserCircle className="w-3 h-3 text-gray-400 shrink-0" />
@@ -99,22 +127,6 @@ export function GroupCard({
               </div>
             )}
           </div>
-          {canManage && (
-            <div className="flex items-center gap-0.5 opacity-100 transition-opacity shrink-0 sm:opacity-0 sm:group-hover:opacity-100">
-              <button
-                onClick={onEdit}
-                className="p-1.5 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
-              >
-                <Edit2 className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={onDelete}
-                className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
         </div>
 
         {group.description && (
@@ -178,7 +190,7 @@ export function GroupCard({
 
         {/* Footer */}
         <div className="flex items-center justify-between gap-2 pt-0.5">
-          <div className="flex items-center gap-1 text-xs text-gray-400">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600">
             <Users className="w-3.5 h-3.5" />
             <span>{t('parentCount', { count: group.parentCount })}</span>
           </div>
@@ -186,7 +198,7 @@ export function GroupCard({
             {hasRecentAssignments && canManage && onAssign && (
               <button
                 onClick={onAssign}
-                className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-primary-700 bg-primary-50 border border-primary-200 rounded-lg hover:bg-primary-100 transition-colors opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                className="flex items-center gap-1 px-3 py-1.5 text-[11px] font-semibold text-primary-700 bg-primary-50 rounded-full hover:bg-primary-100 transition-colors opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
               >
                 <Plus className="w-3 h-3" />
                 {t('taskShort')}

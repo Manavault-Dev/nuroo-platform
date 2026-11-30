@@ -6,6 +6,7 @@ import { getIdToken } from '@/lib/b2b/authClient'
 import NextImage from 'next/image'
 import { Select } from '@/components/ui/Select'
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
+import { EmptyState, primaryButtonClass } from '@/components/ui/soft'
 // Resize cover to ≤600px wide at JPEG 0.55 → ~50–150KB, safely under Firestore's 1MB field limit
 function compressImage(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -284,10 +285,7 @@ export default function EventsPage() {
     <div className="max-w-5xl mx-auto px-4 py-8">
       {isAdmin && (
         <div className="flex justify-end mb-8">
-          <button
-            onClick={openCreate}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-colors"
-          >
+          <button onClick={openCreate} className={primaryButtonClass}>
             <Plus className="w-4 h-4" />
             Создать
           </button>
@@ -301,21 +299,20 @@ export default function EventsPage() {
       )}
 
       {events.length === 0 ? (
-        <div className="text-center py-20 bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800">
-          <Calendar className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-          <p className="text-gray-500 font-medium mb-1">Мероприятий пока нет</p>
-          <p className="text-sm text-gray-400">
-            Создайте первое мероприятие — мастер-класс или вебинар
-          </p>
-          {isAdmin && (
-            <button
-              onClick={openCreate}
-              className="mt-6 px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-colors"
-            >
-              Создать мероприятие
-            </button>
-          )}
-        </div>
+        <EmptyState
+          icon={Calendar}
+          tone="violet"
+          title="Мероприятий пока нет"
+          hint="Создайте первое мероприятие: мастер-класс, вебинар или встречу для родителей."
+          action={
+            isAdmin ? (
+              <button onClick={openCreate} className={primaryButtonClass}>
+                <Plus className="w-4 h-4" />
+                Создать мероприятие
+              </button>
+            ) : undefined
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {events.map((ev) => (
@@ -384,12 +381,12 @@ function EventCard({
 
   const statusColors = {
     published: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400',
-    draft: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
+    draft: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
     cancelled: 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400',
   }
 
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 overflow-hidden flex flex-col shadow-sm">
+    <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 overflow-hidden flex flex-col shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
       <div className="h-36 bg-gradient-to-br from-violet-500 to-purple-700 relative overflow-hidden">
         {ev.coverUrl && (
           <NextImage
@@ -402,7 +399,7 @@ function EventCard({
         )}
         <div className="absolute inset-0 bg-black/25" />
         <span
-          className={`absolute top-2 right-2 text-[11px] font-bold px-2 py-1 rounded-full ${statusColors[ev.status]}`}
+          className={`absolute top-3 right-3 text-xs font-bold px-3 py-1.5 rounded-full shadow-sm ${statusColors[ev.status]}`}
         >
           {ev.status === 'published'
             ? 'Опубликовано'
@@ -438,7 +435,7 @@ function EventCard({
           <div className="mt-auto flex items-center gap-2">
             <button
               onClick={onTogglePublish}
-              className={`flex-1 py-2 rounded-xl text-xs font-semibold transition-colors ${
+              className={`flex-1 min-h-[40px] rounded-2xl text-xs font-semibold transition-colors ${
                 ev.status === 'published'
                   ? 'bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300'
                   : 'bg-emerald-600 hover:bg-emerald-700 text-white'

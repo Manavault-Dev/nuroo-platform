@@ -1,5 +1,6 @@
 'use client'
 
+import { EmptyState, primaryButtonClass, secondaryButtonClass } from '@/components/ui/soft'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import {
@@ -324,7 +325,7 @@ export default function NewsPage() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-0 flex-1 basis-60 sm:max-w-sm">
           <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+            className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
             aria-hidden="true"
           />
           <input
@@ -334,7 +335,7 @@ export default function NewsPage() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('searchPlaceholder')}
             aria-label={t('searchPlaceholder')}
-            className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-9 text-sm text-gray-900 placeholder:text-gray-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+            className="w-full rounded-2xl border border-gray-200 bg-white py-3 pl-11 pr-9 text-sm text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
           />
           {query && (
             <button
@@ -353,7 +354,7 @@ export default function NewsPage() {
             <button
               type="button"
               onClick={() => setShowConsents(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+              className={secondaryButtonClass}
             >
               <ShieldCheck className="w-4 h-4" aria-hidden="true" /> {t('openConsents')}
             </button>
@@ -361,7 +362,7 @@ export default function NewsPage() {
           <button
             type="button"
             onClick={() => setComposer({ mode: 'create' })}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl bg-primary-600 text-white hover:bg-primary-700 shadow-sm"
+            className={primaryButtonClass}
           >
             <Plus className="w-4 h-4" aria-hidden="true" /> {t('newPost')}
           </button>
@@ -381,9 +382,9 @@ export default function NewsPage() {
               role="tab"
               aria-selected={typeFilter === chip.key}
               onClick={() => setTypeFilter(chip.key)}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
+              className={`min-h-[40px] shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
                 typeFilter === chip.key
-                  ? 'bg-gray-900 text-white'
+                  ? 'bg-primary-600 text-white shadow-md shadow-primary-600/20'
                   : 'bg-white text-gray-600 ring-1 ring-gray-200 hover:bg-gray-50'
               }`}
             >
@@ -394,7 +395,7 @@ export default function NewsPage() {
         <div
           role="group"
           aria-label={t('viewLabel')}
-          className="inline-flex shrink-0 rounded-xl bg-white p-0.5 ring-1 ring-gray-200"
+          className="inline-flex shrink-0 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-gray-200"
         >
           {(
             [
@@ -409,8 +410,8 @@ export default function NewsPage() {
               aria-pressed={view === key}
               aria-label={label}
               title={label}
-              className={`rounded-[10px] p-2 transition-colors ${
-                view === key ? 'bg-gray-900 text-white' : 'text-gray-500 hover:text-gray-800'
+              className={`rounded-xl p-2 transition-colors ${
+                view === key ? 'bg-primary-600 text-white' : 'text-gray-500 hover:text-gray-800'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -434,24 +435,23 @@ export default function NewsPage() {
           </button>
         </div>
       ) : posts.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-gray-200 bg-white p-10 text-center">
-          <div className="mx-auto w-12 h-12 rounded-2xl bg-primary-50 flex items-center justify-center mb-4">
-            <Megaphone className="w-6 h-6 text-primary-600" aria-hidden="true" />
-          </div>
-          <h2 className="text-base font-semibold text-gray-900">{t('emptyTitle')}</h2>
-          <p className="mt-1 text-sm text-gray-500 max-w-md mx-auto">
-            {isAdmin ? t('emptyAdmin') : t('emptySpecialist')}
-          </p>
-          <button
-            type="button"
-            onClick={() => setComposer({ mode: 'create' })}
-            className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl bg-primary-600 text-white hover:bg-primary-700"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" /> {t('newPost')}
-          </button>
-        </div>
+        <EmptyState
+          icon={Megaphone}
+          tone="amber"
+          title={t('emptyTitle')}
+          hint={isAdmin ? t('emptyAdmin') : t('emptySpecialist')}
+          action={
+            <button
+              type="button"
+              onClick={() => setComposer({ mode: 'create' })}
+              className={primaryButtonClass}
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" /> {t('newPost')}
+            </button>
+          }
+        />
       ) : visiblePosts.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-gray-200 bg-white p-10 text-center">
+        <div className="rounded-3xl border border-dashed border-gray-200 bg-white p-10 text-center">
           <p className="text-sm font-semibold text-gray-900">{t('noResults')}</p>
           <p className="mt-1 text-sm text-gray-500">
             {nextCursor ? t('noResultsMore') : t('noResultsHint')}
@@ -499,7 +499,7 @@ export default function NewsPage() {
             type="button"
             onClick={() => void loadMore()}
             disabled={loadingMore}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+            className={`${secondaryButtonClass} disabled:opacity-60`}
           >
             {loadingMore && <Loader2 className="w-4 h-4 animate-spin" />}
             {loadingMore ? t('loadingMore') : t('loadMore')}

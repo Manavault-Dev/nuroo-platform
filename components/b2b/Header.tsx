@@ -80,7 +80,7 @@ export function Header({
             </span>
           </button>
         )}
-        <h2 className="text-base sm:text-lg font-semibold text-gray-900 truncate">
+        <h2 className="text-lg sm:text-xl font-bold tracking-tight text-gray-900 truncate">
           {getPageTitle()}
         </h2>
       </div>
@@ -98,7 +98,7 @@ export function Header({
             </div>
             <p className="text-xs text-gray-500 truncate">{profile?.email}</p>
           </div>
-          <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 bg-primary-100">
+          <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-primary-100 to-sky-100 ring-2 ring-white shadow-sm">
             <User className="w-5 h-5 text-primary-600" />
           </div>
         </div>
@@ -108,7 +108,7 @@ export function Header({
 
         <button
           onClick={handleSignOut}
-          className="flex items-center justify-center sm:justify-start gap-2 px-3 sm:px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors min-h-[44px] sm:min-h-0"
+          className="flex items-center justify-center sm:justify-start gap-2 px-3 sm:px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-colors min-h-[44px] sm:min-h-0"
         >
           <LogOut className="w-4 h-4 flex-shrink-0" />
           <span className="hidden sm:inline">{t('signOut')}</span>
