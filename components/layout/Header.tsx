@@ -276,41 +276,6 @@ export function Header() {
                   {t('createAccount')}
                 </Link>
               </div>
-              <div className="mx-3 my-2 flex flex-col gap-2">
-                <a
-                  href="https://apps.apple.com/us/app/nuroo-ai/id6753772410"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setIsMenuOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-black text-white text-sm font-semibold"
-                >
-                  <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.48-3.24 0-1.44.62-2.2.44-3.06-.4C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zm-5.02-13.03c.15-2.23 1.66-4.07 3.74-4.25-.29 2.58-2.34 4.5-3.74 4.25z" />
-                  </svg>
-                  App Store
-                </a>
-                <a
-                  href="https://play.google.com/store/apps/details?id=nuroo.app&pcampaignid=web_share"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setIsMenuOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg border border-gray-300 bg-white text-gray-900 text-sm font-semibold"
-                >
-                  <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none">
-                    <path
-                      d="M3 20.5v-17c0-.59.34-1.11.84-1.35L13.69 12 3.84 21.85c-.5-.25-.84-.76-.84-1.35z"
-                      fill="#4285F4"
-                    />
-                    <path d="M16.81 15.12L6.05 21.34l8.49-8.49 2.27 2.27z" fill="#34A853" />
-                    <path
-                      d="M20.16 10.81c.34.27.59.69.59 1.19 0 .5-.22.9-.57 1.18L17.89 14.5l-2.5-2.5 2.5-2.5 2.27 1.31z"
-                      fill="#FBBC04"
-                    />
-                    <path d="M16.81 8.88L6.05 2.66l8.49 8.49 2.27-2.27z" fill="#EA4335" />
-                  </svg>
-                  Google Play
-                </a>
-              </div>
             </div>
           </div>
         )}

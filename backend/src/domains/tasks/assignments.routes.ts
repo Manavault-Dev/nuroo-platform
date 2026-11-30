@@ -163,7 +163,6 @@ export const assignmentsRoute: FastifyPluginAsync = async (fastify) => {
         const childAssignmentRef = db.doc(`${COLLECTIONS.ORG_CHILDREN(orgId)}/${childId}`)
         await childAssignmentRef.update(buildAssignmentUpdate(specialistId, now))
 
-        const childName = (await childAssignmentRef.get()).data()?.name || 'A child'
         dispatch({
           userId: specialistId,
           orgId,

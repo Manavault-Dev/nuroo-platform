@@ -30,9 +30,10 @@ import { useAlert } from '@/components/ui/AlertDialog'
 interface BillingStatus {
   active: boolean
   planId: string | null
-  source: 'subscription' | 'free_trial' | null
+  source: 'subscription' | 'free_trial' | 'early_access' | null
   billingStatus:
     | 'trialing'
+    | 'early_access'
     | 'active'
     | 'manual_active'
     | 'past_due'
@@ -153,20 +154,27 @@ export default function BillingPage() {
         const statusRes = await apiClient.getBillingStatus(currentOrgId)
         if (cancelled) return
         if (statusRes?.ok !== false) {
+          // Free early access replaces the organization's own (possibly long
+          // expired) trial, so none of its trial fields may show through.
+          const earlyAccess = statusRes?.source === 'early_access'
           setBillingStatus({
             active: statusRes?.active ?? false,
             planId: statusRes?.planId ?? statusRes?.billing?.plan ?? null,
             source: statusRes?.source ?? null,
-            billingStatus: (statusRes?.billing?.status ??
-              statusRes?.billingStatus) as BillingStatus['billingStatus'],
+            billingStatus: (earlyAccess
+              ? 'early_access'
+              : (statusRes?.billing?.status ??
+                statusRes?.billingStatus)) as BillingStatus['billingStatus'],
             badge: statusRes?.badge ?? null,
             expiresAt: statusRes?.expiresAt ?? statusRes?.billing?.currentPeriodEnd ?? null,
             usage: statusRes?.usage ?? null,
             features: statusRes?.features ?? null,
-            trial: statusRes?.trial ?? null,
+            trial: earlyAccess ? null : (statusRes?.trial ?? null),
             stripeStatus: statusRes?.stripeStatus ?? null,
             stripeCustomerId: statusRes?.stripeCustomerId,
-            trialEndsAt: statusRes?.trialEndsAt ?? statusRes?.billing?.trialEndsAt ?? null,
+            trialEndsAt: earlyAccess
+              ? null
+              : (statusRes?.trialEndsAt ?? statusRes?.billing?.trialEndsAt ?? null),
             currentPeriodEnd:
               statusRes?.currentPeriodEnd ?? statusRes?.billing?.currentPeriodEnd ?? null,
             billingMode: statusRes?.billingMode,
@@ -402,6 +410,13 @@ export default function BillingPage() {
       return t('loadingStatus')
     }
 
+    if (billingStatus?.source === 'early_access') {
+      const until = parseDateLike(billingStatus.expiresAt)
+      return until
+        ? t('earlyAccessUntil', { date: until.toLocaleDateString(numberLocale) })
+        : t('earlyAccessStatus')
+    }
+
     if (billingStatus?.source === 'free_trial') {
       const exp = parseDateLike(billingStatus.expiresAt)
       if (!billingStatus.active) return t('trialExpired')
@@ -430,6 +445,10 @@ export default function BillingPage() {
     if (!effectiveStripeStatus) return null
     const cfg: Record<string, { cls: string; label: string }> = {
       trialing: { cls: 'bg-blue-100 text-blue-700 border-blue-200', label: t('statusTrialing') },
+      early_access: {
+        cls: 'bg-green-100 text-green-700 border-green-200',
+        label: t('earlyAccessStatus'),
+      },
       active: { cls: 'bg-green-100 text-green-700 border-green-200', label: t('statusActive') },
       manual_active: {
         cls: 'bg-teal-100 text-teal-700 border-teal-200',

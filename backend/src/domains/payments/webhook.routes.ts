@@ -4,7 +4,8 @@ import type { FastifyPluginAsync } from 'fastify'
 import * as Sentry from '@sentry/node'
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { config } from '../../config/index.js'
-import { updateInvoiceStatus } from './invoice.service.js'
+import { InvoiceNotFoundError, updateInvoiceStatus } from './invoice.service.js'
+import { recordPaymentIncident } from './paymentIncidents.js'
 import type { PaymentStatus } from './providers/PaymentProvider.interface.js'
 import {
   grantCourseEntitlement,
@@ -30,6 +31,24 @@ const webhookErrorResponseSchema = {
 } as const
 
 export const webhookRoutes: FastifyPluginAsync = async (fastify) => {
+  // The signature is made over the exact bytes the provider sent. Re-serializing the parsed
+  // body can differ (key order, spaces, escapes) and would reject genuine payments, so keep
+  // the original bytes next to the parsed object. This scope only has the webhook route.
+  fastify.addContentTypeParser('application/json', { parseAs: 'buffer' }, (request, body, done) => {
+    ;(request as unknown as { rawBody?: Buffer }).rawBody = body as Buffer
+    try {
+      done(null, body.length === 0 ? {} : JSON.parse((body as Buffer).toString('utf8')))
+    } catch {
+      done(
+        Object.assign(new Error('Invalid JSON payload'), {
+          statusCode: 400,
+          code: 'INVALID_PAYLOAD',
+        }),
+        undefined
+      )
+    }
+  })
+
   // POST /webhooks/finik — NO Firebase auth, called by Finik servers (whitelisted
   // in src/index.ts via `urlPath.startsWith('/webhooks/')`); authenticity is
   // verified by HMAC signature below rather than a Firebase bearer token. The
@@ -38,7 +57,6 @@ export const webhookRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     '/webhooks/finik',
     {
-      config: { rawBody: true },
       schema: {
         tags: ['Payments'],
         summary: 'Finik payment provider webhook (signature-verified, no Firebase auth)',
@@ -133,32 +151,28 @@ export const webhookRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       const db = getFirestore()
-
-      // Idempotency check — prevent double-processing
-      const eventDocRef = db.doc(`finikWebhookEvents/${transactionId}`)
-      const eventSnap = await eventDocRef.get()
-      if (eventSnap.exists) {
-        return reply.code(200).send({ ok: true, idempotent: true })
-      }
-
-      // Mark as processing before updating invoice
-      await eventDocRef.set({
-        transactionId,
-        invoiceId,
-        orgId,
-        processedAt: admin.firestore.FieldValue.serverTimestamp(),
-      })
-
-      // Determine status
       const status = mapStatus(rawStatus)
       const paidAt = status === 'paid' ? new Date() : undefined
 
-      // Course payment: reference = course__orgId__courseId__userId
-      if (rawRef.startsWith('course__')) {
-        const parts = rawRef.split('__')
-        if (parts.length === 4) {
-          const [, courseOrgId, courseId, userId] = parts
-          try {
+      // One marker per payment AND status. A provider reports the same payment more than
+      // once ("pending", then "paid"): keying on the payment alone made the first report
+      // hide every later one, so a paid invoice could stay unpaid.
+      const eventKey = `${transactionId}__${status}`.replace(/\//g, '_')
+      const eventDocRef = db.doc(`finikWebhookEvents/${eventKey}`)
+      if ((await eventDocRef.get()).exists) {
+        return reply.code(200).send({ ok: true, idempotent: true })
+      }
+
+      // The marker is written only AFTER the payment is recorded. If recording fails we
+      // answer with an error and write no marker: the provider delivers again, and the
+      // second try is not mistaken for a duplicate. (Marking first and then swallowing the
+      // error used to lose the payment for good.)
+      let outcome: 'applied' | 'incident'
+      try {
+        if (rawRef.startsWith('course__')) {
+          const parts = rawRef.split('__')
+          if (parts.length === 4) {
+            const [, courseOrgId, courseId, userId] = parts
             await handleCoursePayment(
               db,
               courseOrgId,
@@ -168,26 +182,57 @@ export const webhookRoutes: FastifyPluginAsync = async (fastify) => {
               status,
               fastify.log
             )
+          }
+          outcome = 'applied'
+        } else if (!orgId) {
+          await recordPaymentIncident(db, {
+            kind: 'unmatched_payment',
+            provider: 'finik',
+            transactionId,
+            invoiceId,
+            orgId: '',
+            status,
+          })
+          outcome = 'incident'
+        } else {
+          try {
+            await updateInvoiceStatus(db, orgId, invoiceId, status, paidAt, transactionId)
+            outcome = 'applied'
           } catch (err) {
-            fastify.log.error({ event: 'course_payment_webhook_error', err: String(err) })
+            if (!(err instanceof InvoiceNotFoundError)) throw err
+            // Retrying cannot fix an invoice we do not have; a person has to.
+            await recordPaymentIncident(db, {
+              kind: 'invoice_not_found',
+              provider: 'finik',
+              transactionId,
+              invoiceId,
+              orgId,
+              status,
+            })
+            outcome = 'incident'
           }
         }
-        return reply.code(200).send({ ok: true })
+      } catch (err) {
+        fastify.log.error({
+          event: 'finik_webhook_processing_failed',
+          invoiceId,
+          orgId,
+          err: String(err),
+        })
+        Sentry.captureException(err, { extra: { invoiceId, orgId, transactionId, status } })
+        return reply
+          .code(500)
+          .send({ error: 'Could not record the payment', code: 'PROCESSING_FAILED' })
       }
 
-      // If orgId is present, update via full service; else try to find org from invoice
-      if (orgId) {
-        try {
-          await updateInvoiceStatus(db, orgId, invoiceId, status, paidAt)
-        } catch {
-          // Invoice might not exist in this org — log and continue
-          fastify.log.warn({ event: 'finik_webhook_invoice_update_failed', invoiceId, orgId })
-        }
-      } else {
-        // Try to find orgId by querying invoice by providerPaymentId (best-effort)
-        fastify.log.warn({ event: 'finik_webhook_no_orgid', invoiceId })
-      }
-
+      await eventDocRef.set({
+        transactionId,
+        invoiceId,
+        orgId,
+        status,
+        outcome,
+        processedAt: admin.firestore.FieldValue.serverTimestamp(),
+      })
       return reply.code(200).send({ ok: true })
     }
   )

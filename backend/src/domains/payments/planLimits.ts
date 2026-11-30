@@ -1,6 +1,7 @@
 import admin from 'firebase-admin'
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { getBillingPlan, type BillingPlan } from './payments.repository.js'
+import { getEarlyAccess, type EarlyAccessScope } from './earlyAccess.service.js'
 
 // Internal ids stay as-is (starter/growth/enterprise) — they're wired
 // directly to real Stripe price IDs (STRIPE_PRICE_STARTER etc.) and to
@@ -10,7 +11,7 @@ import { getBillingPlan, type BillingPlan } from './payments.repository.js'
 // PLAN_DISPLAY_NAMES below instead — same plan, new label only.
 export const PLAN_IDS = ['starter', 'growth', 'enterprise'] as const
 export type PlanId = (typeof PLAN_IDS)[number]
-export type SubscriptionAccessSource = 'subscription' | 'free_trial'
+export type SubscriptionAccessSource = 'subscription' | 'free_trial' | 'early_access'
 export type BillingStatus =
   | 'trialing'
   | 'active'
@@ -258,14 +259,44 @@ export async function getFreeTrialStatus(orgId: string): Promise<{
   }
 }
 
-export async function getSubscriptionStatus(orgId: string): Promise<{
+export interface SubscriptionStatus {
   active: boolean
   error?: string
   planId?: string
   source?: SubscriptionAccessSource
   billingStatus?: BillingStatus
   expiresAt?: admin.firestore.Timestamp | null
-}> {
+  /** Set when access comes from Early Access Mode rather than a subscription/trial. */
+  earlyAccess?: { scope: EarlyAccessScope; endsAt: Date | null }
+}
+
+/**
+ * The one place that answers "may this organization use Nuroo, and on which
+ * plan?". Everything else (feature gates, child/specialist limits, the
+ * billing status endpoint) goes through here.
+ *
+ * Order: a real subscription or running trial always wins and keeps its plan.
+ * Only when there is none (never started, trial over, subscription lapsed) does
+ * Early Access Mode apply — full access, no payment required.
+ */
+export async function getSubscriptionStatus(orgId: string): Promise<SubscriptionStatus> {
+  const paid = await getPaidSubscriptionStatus(orgId)
+  if (paid.active) return paid
+
+  const early = await getEarlyAccess(orgId)
+  if (!early.active) return paid
+
+  return {
+    active: true,
+    planId: FREE_TRIAL_PLAN_ID,
+    source: 'early_access',
+    billingStatus: 'trialing',
+    expiresAt: null,
+    earlyAccess: { scope: early.scope ?? 'platform', endsAt: early.endsAt },
+  }
+}
+
+async function getPaidSubscriptionStatus(orgId: string): Promise<SubscriptionStatus> {
   const billing = await getBillingPlan(orgId)
   if (billing) {
     if (billing.status !== 'active') {

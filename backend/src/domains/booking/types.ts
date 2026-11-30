@@ -81,6 +81,12 @@ export interface BookingDoc {
   noShowAt: string | null
   /** Google Calendar event id on the parent's calendar, if they've connected it. */
   googleCalendarEventId?: string | null
+  /** Payment through Finik (see bookingPayment.ts); all absent when nothing is charged. */
+  invoiceId?: string | null
+  paymentStatus?: 'pending' | 'paid' | 'released' | null
+  paymentDueAt?: string | null
+  price?: number | null
+  paidAt?: string | null
 }
 
 /** A specialist saved to a parent's favorites list */
@@ -109,7 +115,7 @@ export interface WaitlistDoc {
 
 /** Audit log entry — immutable record of who changed what */
 export interface AuditEntry {
-  entityType: 'booking' | 'cohort' | 'participant' | 'recommendation' | 'organization'
+  entityType: 'booking' | 'cohort' | 'participant' | 'recommendation' | 'organization' | 'post'
   entityId: string
   orgId: string
   action: string // e.g. 'reschedule', 'cancel', 'status_change', 'payment_update'

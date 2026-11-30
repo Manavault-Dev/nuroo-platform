@@ -3,6 +3,12 @@ import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { requireOrgMember, memberBranchScope } from '../../infrastructure/auth/rbac.js'
 import { createInvoice, listInvoices, getInvoice, cancelInvoice } from './invoice.service.js'
 import type { PaymentStatus } from './providers/PaymentProvider.interface.js'
+import { listInvoiceEvents } from './invoiceEvents.js'
+import {
+  MANUAL_SOURCE_TYPES,
+  isInvoiceSourceType,
+  type InvoiceSourceType,
+} from './invoiceSource.js'
 
 export const invoiceRoutes: FastifyPluginAsync = async (fastify) => {
   // POST /orgs/:orgId/invoices
@@ -15,6 +21,8 @@ export const invoiceRoutes: FastifyPluginAsync = async (fastify) => {
       currency: 'KGS'
       description: string
       dueDate: string
+      sourceType?: InvoiceSourceType
+      sourceId?: string
     }
   }>(
     '/orgs/:orgId/invoices',
@@ -30,6 +38,9 @@ export const invoiceRoutes: FastifyPluginAsync = async (fastify) => {
             currency: { type: 'string', enum: ['KGS'] },
             description: { type: 'string', minLength: 1, maxLength: 500 },
             dueDate: { type: 'string', minLength: 10 },
+            // What the invoice is for. Monthly tuition is made by the system, not typed in.
+            sourceType: { type: 'string', enum: [...MANUAL_SOURCE_TYPES] },
+            sourceId: { type: 'string', minLength: 1, maxLength: 128 },
           },
         },
       },
@@ -72,6 +83,8 @@ export const invoiceRoutes: FastifyPluginAsync = async (fastify) => {
             currency: body.currency,
             description: body.description,
             dueDate: body.dueDate,
+            sourceType: body.sourceType,
+            sourceId: body.sourceId,
           },
           request.user!.uid
         )
@@ -102,13 +115,17 @@ export const invoiceRoutes: FastifyPluginAsync = async (fastify) => {
       limit?: string
       month?: string
       branchId?: string
+      sourceType?: string
     }
   }>('/orgs/:orgId/invoices', async (request, reply) => {
     const { orgId } = request.params
     const member = await requireOrgMember(request, reply, orgId)
     if (reply.sent) return
 
-    const { parentId, status, limit, month, branchId } = request.query
+    const { parentId, status, limit, month, branchId, sourceType } = request.query
+    if (sourceType !== undefined && !isInvoiceSourceType(sourceType)) {
+      return reply.code(400).send({ error: 'Unknown sourceType', code: 'INVALID_SOURCE_TYPE' })
+    }
     const db = getFirestore()
     const scope = memberBranchScope(member)
 
@@ -118,6 +135,7 @@ export const invoiceRoutes: FastifyPluginAsync = async (fastify) => {
       limit: limit ? parseInt(limit, 10) : 50,
       month,
       branchId: scope ?? branchId,
+      sourceType: sourceType as InvoiceSourceType | undefined,
     })
 
     return { ok: true, invoices }
@@ -146,6 +164,27 @@ export const invoiceRoutes: FastifyPluginAsync = async (fastify) => {
     return { ok: true, invoice }
   })
 
+  // GET /orgs/:orgId/invoices/:invoiceId/events — the history of the invoice
+  fastify.get<{
+    Params: { orgId: string; invoiceId: string }
+  }>('/orgs/:orgId/invoices/:invoiceId/events', async (request, reply) => {
+    const { orgId, invoiceId } = request.params
+    const member = await requireOrgMember(request, reply, orgId)
+    if (reply.sent) return
+
+    const db = getFirestore()
+    const invoice = await getInvoice(db, orgId, invoiceId)
+    if (!invoice) {
+      return reply.code(404).send({ error: 'Invoice not found', code: 'INVOICE_NOT_FOUND' })
+    }
+    const scope = memberBranchScope(member)
+    if (scope && (invoice.branchId ?? null) !== scope) {
+      return reply.code(403).send({ error: 'Invoice belongs to a different branch' })
+    }
+
+    return { ok: true, events: await listInvoiceEvents(db, orgId, invoiceId) }
+  })
+
   // PATCH /orgs/:orgId/invoices/:invoiceId/cancel
   fastify.patch<{
     Params: { orgId: string; invoiceId: string }
@@ -165,7 +204,7 @@ export const invoiceRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     try {
-      const invoice = await cancelInvoice(db, orgId, invoiceId)
+      const invoice = await cancelInvoice(db, orgId, invoiceId, request.user!.uid)
       return { ok: true, invoice }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to cancel invoice'

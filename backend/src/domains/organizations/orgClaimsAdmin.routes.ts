@@ -5,6 +5,7 @@ import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { writeAudit } from '../../infrastructure/audit/audit.js'
 import { requirePlatformAdmin } from '../../infrastructure/auth/rbac.js'
 import { FREE_TRIAL_DAYS, FREE_TRIAL_PLAN_ID } from '../payments/planLimits.js'
+import { notifyClaimantDecision } from './orgClaimNotifications.service.js'
 
 /**
  * Platform-admin review for the claim-request flow in orgClaims.routes.ts:
@@ -61,6 +62,8 @@ export const orgClaimsAdminRoute: FastifyPluginAsync = async (fastify) => {
                     orgId: { type: 'string' },
                     orgName: { type: 'string' },
                     uid: { type: 'string' },
+                    claimantEmail: { type: ['string', 'null'] },
+                    claimantName: { type: ['string', 'null'] },
                     contactName: { type: ['string', 'null'] },
                     contactPhone: { type: ['string', 'null'] },
                     note: { type: ['string', 'null'] },
@@ -74,7 +77,10 @@ export const orgClaimsAdminRoute: FastifyPluginAsync = async (fastify) => {
         },
       },
     },
-    async (_request, _reply) => {
+    async (_request, reply) => {
+      // The list changes the moment an admin approves or rejects a claim, so
+      // the browser must not reuse a cached copy.
+      reply.header('Cache-Control', 'no-store')
       const db = getFirestore()
       const pendingOrgsSnap = await db
         .collection('organizations')
@@ -93,11 +99,19 @@ export const orgClaimsAdminRoute: FastifyPluginAsync = async (fastify) => {
             if (claimSnap.empty) return null
             const claimDoc = claimSnap.docs[0]
             const claimData = claimDoc.data()
+            // Without this the admin sees an organization name but nobody to
+            // contact (older clients submit claims with no contact details).
+            const account = await admin
+              .auth()
+              .getUser(claimData.uid as string)
+              .catch(() => null)
             return {
               claimId: claimDoc.id,
               orgId: orgDoc.id,
               orgName: (orgDoc.data().name as string) ?? '',
               uid: claimData.uid as string,
+              claimantEmail: account?.email ?? null,
+              claimantName: account?.displayName ?? null,
               contactName: (claimData.contactName as string | null) ?? null,
               contactPhone: (claimData.contactPhone as string | null) ?? null,
               note: (claimData.note as string | null) ?? null,
@@ -177,6 +191,10 @@ export const orgClaimsAdminRoute: FastifyPluginAsync = async (fastify) => {
           const claimantUid = claimData.uid as string
 
           tx.update(orgRef, {
+            // Drop the self-serve "basic" tier: it is what lets the listing's
+            // original creator edit or delete it from the mobile app, and
+            // after a handover only the new owner may do that.
+            tier: admin.firestore.FieldValue.delete(),
             status: 'active',
             claimedBy: claimantUid,
             claimedAt: admin.firestore.Timestamp.fromDate(now),
@@ -219,7 +237,13 @@ export const orgClaimsAdminRoute: FastifyPluginAsync = async (fastify) => {
             updatedAt: admin.firestore.Timestamp.fromDate(now),
           })
 
-          return { ok: true as const, orgId, uid: claimantUid, now }
+          return {
+            ok: true as const,
+            orgId,
+            uid: claimantUid,
+            now,
+            orgName: (orgData.name as string | undefined) ?? '',
+          }
         })
 
         if ('error' in result) {
@@ -285,6 +309,14 @@ export const orgClaimsAdminRoute: FastifyPluginAsync = async (fastify) => {
           actorId: request.user!.uid,
           actorRole: 'platform_admin',
           after: { claimId, grantedTo: result.uid },
+        })
+
+        void notifyClaimantDecision({
+          approved: true,
+          orgId,
+          orgName: result.orgName,
+          claimId,
+          uid: result.uid,
         })
 
         return { ok: true, orgId, uid: result.uid }
@@ -366,7 +398,11 @@ export const orgClaimsAdminRoute: FastifyPluginAsync = async (fastify) => {
           // user) can be submitted again.
           tx.update(orgRef, { status: 'unclaimed' })
 
-          return { ok: true as const }
+          return {
+            ok: true as const,
+            uid: claimData.uid as string,
+            orgName: (orgData.name as string | undefined) ?? '',
+          }
         })
 
         if ('error' in result) {
@@ -382,6 +418,15 @@ export const orgClaimsAdminRoute: FastifyPluginAsync = async (fastify) => {
           actorId: request.user!.uid,
           actorRole: 'platform_admin',
           after: { claimId, reason },
+        })
+
+        void notifyClaimantDecision({
+          approved: false,
+          orgId,
+          orgName: result.orgName,
+          claimId,
+          uid: result.uid,
+          reason,
         })
 
         return { ok: true }

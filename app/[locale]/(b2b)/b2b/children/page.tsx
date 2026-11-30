@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
 import { usePageAuth } from '@/lib/b2b/usePageAuth'
+import { useOpenFromQuery } from '@/lib/b2b/useOpenFromQuery'
 import { apiClient, type ChildSummary } from '@/lib/b2b/api'
 import {
   Users,
@@ -16,8 +17,19 @@ import {
   Pencil,
   Check,
   X,
+  UserPlus,
+  Upload,
 } from 'lucide-react'
 import { useAlert } from '@/components/ui/AlertDialog'
+import { AddChildModal } from '@/components/b2b/AddChildModal'
+import { ChildrenImportModal } from '@/components/b2b/ChildrenImportModal'
+import {
+  EmptyState,
+  GradientAvatar,
+  StatCard,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from '@/components/ui/soft'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -45,14 +57,14 @@ function getStatus(child: ChildSummary): Status {
 
 function StatusPill({ status, label }: { status: Status; label: string }) {
   const map = {
-    active: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-    inactive: 'bg-amber-50 text-amber-700 ring-amber-200',
-    new: 'bg-sky-50 text-sky-700 ring-sky-200',
+    active: 'bg-emerald-100 text-emerald-700',
+    inactive: 'bg-amber-100 text-amber-700',
+    new: 'bg-sky-100 text-sky-700',
   }
   const dots = { active: 'bg-emerald-500', inactive: 'bg-amber-400', new: 'bg-sky-400' }
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ring-1 ${map[status]}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${map[status]}`}
     >
       <span className={`w-1.5 h-1.5 rounded-full ${dots[status]}`} />
       {label}
@@ -63,9 +75,13 @@ function StatusPill({ status, label }: { status: Status; label: string }) {
 export default function ChildrenPage() {
   const router = useRouter()
   const t = useTranslations('b2b.pages.children')
-  const { profile, orgId, isLoading } = usePageAuth()
+  const { profile, orgId, isAdmin, isLoading } = usePageAuth()
   const [children, setChildren] = useState<ChildSummary[]>([])
   const [loading, setLoading] = useState(true)
+  const [showAddModal, setShowAddModal] = useState(false)
+  // The dashboard's "Add child" lands here with the form already open.
+  useOpenFromQuery('add', () => setShowAddModal(true))
+  const [showImportModal, setShowImportModal] = useState(false)
   const [query, setQuery] = useState('')
   const [removingChildId, setRemovingChildId] = useState<string | null>(null)
   const [editingChildId, setEditingChildId] = useState<string | null>(null)
@@ -90,6 +106,18 @@ export default function ChildrenPage() {
         .finally(() => setLoading(false))
     }
   }, [isLoading, profile, orgId, router])
+
+  // After adding or importing, reload from the server: the list is derived there
+  // (names, branch scope), so a local push would drift from what a refresh shows.
+  const reloadChildren = () => {
+    if (!orgId) return
+    apiClient
+      .getChildren(orgId)
+      .then((data) => setChildren(data))
+      .catch(() => {
+        // The child was created; a failed refresh heals on the next page load.
+      })
+  }
 
   const handleRemove = async (childId: string, e: React.MouseEvent) => {
     e.preventDefault()
@@ -157,62 +185,58 @@ export default function ChildrenPage() {
   return (
     <div className="p-6 lg:p-8 w-full">
       {/* Header */}
-      <div className="mb-6 flex items-start justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-gray-900">{t('title')}</h1>
-          <p className="text-sm text-gray-400 mt-0.5">
-            {children.length} {children.length === 1 ? t('childAssigned') : t('childrenAssigned')}
-          </p>
+      {isAdmin && (
+        <div className="mb-6 flex justify-end">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowImportModal(true)}
+              className={`hidden sm:inline-flex ${secondaryButtonClass}`}
+            >
+              <Upload className="w-4 h-4" />
+              {t('importFromFile')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className={primaryButtonClass}
+            >
+              <UserPlus className="w-4 h-4" />
+              {t('addChildButton')}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Stats row */}
       {children.length > 0 && (
-        <div className="grid grid-cols-3 gap-3 mb-5">
-          {[
-            {
-              label: t('statTotal'),
-              value: children.length,
-              icon: Users,
-              color: 'text-gray-500',
-            },
-            {
-              label: t('statActiveThisWeek'),
-              value: activeCount,
-              icon: CheckCircle2,
-              color: 'text-emerald-500',
-            },
-            {
-              label: t('statNeedsAttention'),
-              value: inactiveCount,
-              icon: Clock,
-              color: 'text-amber-500',
-            },
-          ].map((s) => (
-            <div
-              key={s.label}
-              className="bg-white border border-gray-100 rounded-xl p-4 flex items-center gap-3"
-            >
-              <s.icon className={`w-4 h-4 ${s.color} shrink-0`} />
-              <div>
-                <p className="text-lg font-bold text-gray-900 leading-none">{s.value}</p>
-                <p className="text-xs text-gray-400 mt-0.5">{s.label}</p>
-              </div>
-            </div>
-          ))}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+          <StatCard icon={Users} tone="sky" label={t('statTotal')} value={children.length} />
+          <StatCard
+            icon={CheckCircle2}
+            tone="emerald"
+            label={t('statActiveThisWeek')}
+            value={activeCount}
+          />
+          <StatCard
+            icon={Clock}
+            tone="amber"
+            label={t('statNeedsAttention')}
+            value={inactiveCount}
+          />
         </div>
       )}
 
       {/* Search */}
       {children.length > 0 && (
         <div className="relative mb-4">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('searchPlaceholder')}
-            className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 placeholder:text-gray-400"
+            className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 placeholder:text-gray-400"
           />
         </div>
       )}
@@ -243,19 +267,30 @@ export default function ChildrenPage() {
 
       {/* List */}
       {children.length === 0 ? (
-        <div className="bg-white border border-gray-100 rounded-xl p-16 text-center">
-          <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center mx-auto mb-4">
-            <Users className="w-6 h-6 text-gray-400" />
-          </div>
-          <h3 className="text-sm font-semibold text-gray-900 mb-1">{t('noChildrenAssigned')}</h3>
-          <p className="text-sm text-gray-400 max-w-xs mx-auto">{t('assignedToOrg')}</p>
-        </div>
+        <EmptyState
+          icon={Users}
+          tone="sky"
+          title={isAdmin ? t('emptyTitle') : t('noChildrenAssigned')}
+          hint={isAdmin ? t('emptyHint') : t('assignedToOrg')}
+          action={
+            isAdmin ? (
+              <button
+                type="button"
+                onClick={() => setShowAddModal(true)}
+                className={primaryButtonClass}
+              >
+                <UserPlus className="w-4 h-4" />
+                {t('addChildButton')}
+              </button>
+            ) : undefined
+          }
+        />
       ) : filtered.length === 0 ? (
-        <div className="bg-white border border-gray-100 rounded-xl p-12 text-center">
+        <div className="bg-white border border-gray-100 rounded-3xl p-12 text-center shadow-sm">
           <p className="text-sm text-gray-500">{t('noStudentsMatch', { query })}</p>
         </div>
       ) : (
-        <div className="bg-white border border-gray-100 rounded-xl overflow-hidden divide-y divide-gray-50">
+        <div className="space-y-2.5">
           {filtered.map((child) => {
             const status = getStatus(child)
             const days = daysSince(child.lastActiveDate)
@@ -264,12 +299,10 @@ export default function ChildrenPage() {
               <div
                 key={child.id}
                 onClick={() => router.push(childHref)}
-                className="flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 transition-colors group cursor-pointer"
+                className="flex items-center gap-3.5 px-4 py-3.5 bg-white border border-gray-100 rounded-2xl shadow-sm hover:border-primary-200 hover:shadow-md transition-all group cursor-pointer"
               >
                 {/* Avatar */}
-                <div className="w-9 h-9 rounded-full bg-primary-100 text-primary-700 text-sm font-semibold flex items-center justify-center shrink-0">
-                  {getInitials(child.name)}
-                </div>
+                <GradientAvatar name={child.name} initials={getInitials(child.name)} />
 
                 {/* Name + age */}
                 <div className="flex-1 min-w-0">
@@ -307,11 +340,13 @@ export default function ChildrenPage() {
                     </div>
                   ) : (
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-gray-900 truncate">
+                      <span className="text-[15px] font-semibold text-gray-900 truncate">
                         {child.name}
                       </span>
                       {child.age !== undefined && (
-                        <span className="text-xs text-gray-400 shrink-0">{child.age}y</span>
+                        <span className="text-xs text-gray-400 shrink-0 bg-gray-100 rounded-full px-2 py-0.5">
+                          {child.age}y
+                        </span>
                       )}
                     </div>
                   )}
@@ -378,6 +413,23 @@ export default function ChildrenPage() {
             )
           })}
         </div>
+      )}
+
+      {isAdmin && orgId && (
+        <>
+          <AddChildModal
+            isOpen={showAddModal}
+            onClose={() => setShowAddModal(false)}
+            orgId={orgId}
+            onCreated={reloadChildren}
+          />
+          <ChildrenImportModal
+            isOpen={showImportModal}
+            onClose={() => setShowImportModal(false)}
+            orgId={orgId}
+            onImported={reloadChildren}
+          />
+        </>
       )}
     </div>
   )

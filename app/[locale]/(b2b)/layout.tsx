@@ -13,6 +13,9 @@ import { Header } from '@/components/b2b/Header'
 import { SubscriptionBanner } from '@/components/ui/SubscriptionBanner'
 import { SubscriptionPaywall } from '@/components/ui/SubscriptionPaywall'
 import { getSubscriptionState } from '@/lib/b2b/subscriptionState'
+import { usePlatformAdmin } from '@/lib/b2b/usePlatformAdmin'
+import { usePlatformAdminView } from '@/lib/b2b/platformAdminView'
+import { useSidebarPinned } from '@/lib/b2b/useSidebarPinned'
 import { apiClient, type BillingStatusResponse } from '@/lib/b2b/api'
 import { PlanProvider } from '@/lib/b2b/planContext'
 import { initClientSentry, runWhenIdle, shouldLoadClientSentry } from '@/lib/sentryClient'
@@ -61,6 +64,7 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [isClosing, setIsClosing] = useState(false)
   const [overlayVisible, setOverlayVisible] = useState(false)
+  const [sidebarPinned, toggleSidebarPinned] = useSidebarPinned()
 
   // ── Subscription state ───────────────────────────────────────────────────
   const [billingData, setBillingData] = useState<BillingStatusResponse | null>(null)
@@ -114,6 +118,20 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
+  // The layout stays mounted while the user logs out and another account logs
+  // in (client-side navigation, no reload). Drop the previous account's plan/
+  // billing right away so it is never shown to — or reused for — the new one.
+  const activeUid = user?.uid ?? null
+  const lastBillingUid = useRef<string | null>(activeUid)
+  useEffect(() => {
+    if (lastBillingUid.current === activeUid) return
+    lastBillingUid.current = activeUid
+    setBillingData(null)
+    billingFetchedForOrg.current = null
+    // Pictures fetched for the previous person must not linger for the next.
+    apiClient.clearBlobCache()
+  }, [activeUid])
+
   // Fetch billing status once per org (not on every navigation)
   useEffect(() => {
     if (!currentOrgId || !user || isLoading) return
@@ -141,7 +159,22 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
   }, [currentOrgId, user, isLoading, refreshBillingStatus])
 
   // Derive plan id: trial users get enterprise-level access (no restrictions)
+  const isPlatformAdmin = usePlatformAdmin(user?.uid)
+  const { view: adminView } = usePlatformAdminView()
+
+  // A platform admin's home is the platform tools, not an organization's dashboard.
+  useEffect(() => {
+    if (
+      isPlatformAdmin &&
+      adminView === 'platform' &&
+      (pathForMatch === '/b2b' || pathForMatch === '/b2b/')
+    ) {
+      router.replace('/b2b/admin/pulse')
+    }
+  }, [isPlatformAdmin, adminView, pathForMatch, router])
+  const isEarlyAccess = billingData?.source === 'early_access'
   const isTrial =
+    isEarlyAccess ||
     billingData?.source === 'free_trial' ||
     billingData?.billingStatus === 'trialing' ||
     billingData?.trial?.active === true
@@ -150,14 +183,20 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
     !currentOrgId || (!billingData && billingFetchedForOrg.current !== currentOrgId)
 
   // Derive subscription state from billing API response
+  // Early access is free pilot access: the organization's own (possibly
+  // expired) trial/subscription fields must not decide anything while it lasts.
   const subscriptionState = getSubscriptionState(
-    (billingData?.billing?.status ?? billingData?.billingStatus ?? null) as Parameters<
+    (isEarlyAccess
+      ? 'early_access'
+      : (billingData?.billing?.status ?? billingData?.billingStatus ?? null)) as Parameters<
       typeof getSubscriptionState
     >[0],
-    billingData?.billing?.trialEndsAt ??
-      billingData?.billing?.currentPeriodEnd ??
-      billingData?.expiresAt ??
-      null,
+    isEarlyAccess
+      ? (billingData?.expiresAt ?? null)
+      : (billingData?.billing?.trialEndsAt ??
+          billingData?.billing?.currentPeriodEnd ??
+          billingData?.expiresAt ??
+          null),
     billingData?.active ?? true // optimistic: allow while loading
   )
 
@@ -168,12 +207,16 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
   // Shown on every page (not just /b2b/billing) so admins on a trial that's
   // about to expire see the countdown wherever they're working, instead of
   // only finding out if they happen to visit the billing page first.
-  const showSubscriptionBanner = subscriptionState.bannerType !== 'none' && canManageBilling
+  const showSubscriptionBanner =
+    subscriptionState.bannerType !== 'none' && canManageBilling && !isPlatformAdmin
   const localizedSubscriptionMessage = (() => {
     const days = subscriptionState.daysRemaining ?? 0
 
     if (subscriptionState.status === 'suspended') return tBilling('bannerSuspended')
     if (subscriptionState.status === 'past_due') return tBilling('bannerPastDue')
+    if (subscriptionState.status === 'early_access_ending') {
+      return tBilling('bannerEarlyAccessEnding', { days })
+    }
     if (subscriptionState.status === 'trial_expiring') {
       return tBilling('bannerTrialExpiring', { days })
     }
@@ -199,8 +242,14 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
         : subscriptionState.ctaLabel === 'Manage Billing'
           ? tBilling('ctaManageBilling')
           : tBilling('ctaChoosePlan')
+  // Platform admins run Nuroo — they are never its customers, so the paywall
+  // never applies to them (their organization's data and rights are untouched).
   const showPaywall =
-    subscriptionState.blockType !== 'none' && !isPaywallBypassed && !isNoChromePage && !!user
+    subscriptionState.blockType !== 'none' &&
+    !isPaywallBypassed &&
+    !isNoChromePage &&
+    !!user &&
+    !isPlatformAdmin
 
   useEffect(() => {
     if (isLoading) return
@@ -281,11 +330,19 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
               isMobileOpen={sidebarOpen}
               isClosing={isClosing}
               onMobileClose={closeSidebar}
+              pinned={sidebarPinned}
+              onTogglePinned={toggleSidebarPinned}
             />
-            <div className="flex-1 flex flex-col min-w-0 relative isolate pt-14 md:ml-[17rem] md:pt-0">
+            {/* md:z-40 lifts the content (and every modal inside it) above the fixed
+                sidebar (z-30). Without it the whole content stacking context sat
+                under the sidebar, so dialogs were clipped by it. */}
+            <div
+              className={`flex-1 flex flex-col min-w-0 relative isolate pt-14 md:pt-0 md:z-40 md:transition-[margin] md:duration-200 md:ease-out ${sidebarPinned ? 'md:ml-[17rem]' : 'md:ml-[4.5rem]'}`}
+            >
               <Header
                 profile={profile}
                 isSidebarOpen={sidebarOpen}
+                isOrgAdmin={canManageBilling}
                 onMenuClick={sidebarOpen ? closeSidebar : openSidebar}
               />
               {showSubscriptionBanner && (
@@ -297,8 +354,10 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
                   daysRemaining={subscriptionState.daysRemaining}
                 />
               )}
+              {/* No z-index on <main>: it would make every dialog inside a page (z-50 and up) rank
+                  below the top bar (z-45), and the top of the dialog would hide under it. */}
               <main
-                className="flex-1 overflow-auto relative z-0 min-h-0"
+                className="flex-1 overflow-auto relative min-h-0"
                 style={{ touchAction: 'pan-y' }}
               >
                 {children}

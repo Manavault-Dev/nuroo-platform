@@ -425,11 +425,107 @@ export async function createChildRecord(
   return { id: globalRef.id, childData, now }
 }
 
+export type ParentConnectionSource = 'child_invite' | 'group_link' | 'join_request'
+
+/**
+ * Records that a parent belongs to an organization, everywhere the app and the
+ * server look for it: the organization's parents list, and the parent's own
+ * `linkedOrganizationsById` (the list the app builds its "my organizations" and
+ * the organization workspace from). Connecting through a personal invite or the
+ * group link used to set only the child's link, so the app never treated those
+ * parents as connected. Safe to repeat.
+ */
+export async function connectParentToOrg(
+  db: admin.firestore.Firestore,
+  input: { orgId: string; parentUid: string; source: ParentConnectionSource }
+): Promise<void> {
+  const { orgId, parentUid, source } = input
+  const now = admin.firestore.Timestamp.now()
+
+  const orgSnap = await db.doc(`organizations/${orgId}`).get()
+  const orgName = (orgSnap.data()?.name as string | undefined) ?? null
+
+  const orgParentRef = db.doc(`${COLLECTIONS.ORG_PARENTS(orgId)}/${parentUid}`)
+  if (!(await orgParentRef.get()).exists) {
+    await orgParentRef.set({ joinedAt: now, source })
+  }
+
+  const userRef = db.doc(`users/${parentUid}`)
+  const existing = (await userRef.get()).data()?.linkedOrganizationsById?.[orgId] as
+    | Record<string, unknown>
+    | undefined
+  await userRef.set(
+    {
+      // set + merge ADDS this entry and leaves the parent's other organizations alone.
+      linkedOrganizationsById: {
+        [orgId]: {
+          orgId,
+          orgName,
+          specialistId: existing?.specialistId ?? null,
+          specialistName: existing?.specialistName ?? null,
+          joinedAt: existing?.joinedAt ?? now.toDate().toISOString(),
+          source: existing?.source ?? source,
+        },
+      },
+      updatedAt: now.toDate().toISOString(),
+    },
+    { merge: true }
+  )
+}
+
+/**
+ * Removes an organization from what the parent's own record says: the
+ * `linkedOrganizationsById` entry (matched by key or by its `orgId`), the active
+ * organization if it was this one, and the connected mode when it was the last.
+ *
+ * The entry has to be deleted with an update + field delete. set(..., { merge: true })
+ * with a shortened map only adds and overwrites keys, so the organization stayed
+ * listed forever ("Organization is still linked").
+ */
+export async function forgetOrgOnParent(
+  db: admin.firestore.Firestore,
+  orgId: string,
+  parentUid: string
+): Promise<{ standalone: boolean }> {
+  const userRef = db.doc(`users/${parentUid}`)
+  const userSnap = await userRef.get()
+  if (!userSnap.exists) return { standalone: true }
+
+  const userData = userSnap.data() as Record<string, any>
+  const byId = (userData.linkedOrganizationsById || {}) as Record<string, any>
+  const keysToRemove = Object.entries(byId)
+    .filter(([key, entry]) => key === orgId || entry?.orgId === orgId)
+    .map(([key]) => key)
+  const hasRemaining = Object.keys(byId).some((key) => !keysToRemove.includes(key))
+
+  const changes: unknown[] = []
+  for (const key of keysToRemove) {
+    changes.push(
+      new admin.firestore.FieldPath('linkedOrganizationsById', key),
+      admin.firestore.FieldValue.delete()
+    )
+  }
+  changes.push('updatedAt', new Date().toISOString())
+  if (userData.activeOrgId === orgId) {
+    changes.push('activeOrgId', null, 'activeOrgName', null, 'workspaceMode', 'personal')
+  }
+  if (!hasRemaining) {
+    changes.push('parent_mode', 'standalone', 'onboardingModeSelected', true)
+  }
+  const [firstField, firstValue, ...rest] = changes
+  await userRef.update(firstField as admin.firestore.FieldPath, firstValue, ...rest)
+  return { standalone: !hasRemaining }
+}
+
+/** A parent is connected through a child only while that child is assigned. */
+export const isParentConnected = (link: admin.firestore.DocumentData | undefined): boolean =>
+  !!link?.parentUserId && link.assigned !== false
+
 export async function disconnectParentFromOrg(
   db: admin.firestore.Firestore,
   orgId: string,
   parentUserId: string
-): Promise<{ childrenUnlinked: number; groupsUpdated: number }> {
+): Promise<{ childrenUnlinked: number; groupsUpdated: number; standalone: boolean }> {
   const now = admin.firestore.Timestamp.fromDate(new Date())
 
   const orgChildrenRef = db.collection(COLLECTIONS.ORG_CHILDREN(orgId))
@@ -441,7 +537,14 @@ export async function disconnectParentFromOrg(
     for (let i = 0; i < childrenSnap.docs.length; i += BATCH_SIZE) {
       const batch = db.batch()
       for (const doc of childrenSnap.docs.slice(i, i + BATCH_SIZE)) {
-        batch.update(doc.ref, { assigned: false, disconnectedAt: now })
+        // The child stays on the organization's list; the parent no longer owns it,
+        // so the same child can be connected again (by invite, link or code).
+        batch.update(doc.ref, {
+          assigned: false,
+          disconnectedAt: now,
+          previousParentUserId: parentUserId,
+          parentUserId: admin.firestore.FieldValue.delete(),
+        })
         childrenUnlinked++
       }
       await batch.commit()
@@ -476,7 +579,10 @@ export async function disconnectParentFromOrg(
     }
   }
 
-  return { childrenUnlinked, groupsUpdated }
+  // Last, so the parent's app sees the change only once the roster agrees with it.
+  const { standalone } = await forgetOrgOnParent(db, orgId, parentUserId)
+
+  return { childrenUnlinked, groupsUpdated, standalone }
 }
 
 export async function removeChildFromOrg(
@@ -493,7 +599,31 @@ export async function removeChildFromOrg(
     throw Object.assign(new Error('Child not found in this organization'), { statusCode: 404 })
   }
 
-  await orgChildRef.update({ assigned: false, removedAt: now, removedBy: removedByUid })
+  const parentUid = orgChildSnap.data()?.parentUserId as string | undefined
+  await orgChildRef.update({
+    assigned: false,
+    removedAt: now,
+    removedBy: removedByUid,
+    ...(parentUid
+      ? {
+          previousParentUserId: parentUid,
+          parentUserId: admin.firestore.FieldValue.delete(),
+        }
+      : {}),
+  })
+
+  // A parent whose only child in this organization was removed is no longer part of
+  // it: their app must go back to the start instead of showing an empty workspace.
+  if (parentUid) {
+    const stillHasChild = await db
+      .collection(COLLECTIONS.ORG_CHILDREN(orgId))
+      .where('parentUserId', '==', parentUid)
+      .get()
+    if (!stillHasChild.docs.some((d) => d.data().assigned !== false)) {
+      await db.doc(`${COLLECTIONS.ORG_PARENTS(orgId)}/${parentUid}`).delete()
+      await forgetOrgOnParent(db, orgId, parentUid)
+    }
+  }
 
   const membersSnap = await db.collection(`organizations/${orgId}/members`).get()
   let groupsCleaned = 0

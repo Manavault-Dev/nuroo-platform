@@ -329,22 +329,38 @@ export const subscriptionRoutes: FastifyPluginAsync = async (fastify) => {
       const billingActive = isBillingActive(normalizedBillingStatus, trialEndsAt, currentPeriodEnd)
       const billingPlan = typeof billingField.plan === 'string' ? billingField.plan : null
 
+      // Early Access Mode: free access that does not depend on a subscription.
+      // The organization's own (possibly expired) billing fields must not leak
+      // through, or the dashboard would still show "trial ended".
+      const earlyAccess =
+        subscriptionStatus.source === 'early_access' ? subscriptionStatus.earlyAccess : undefined
+      const earlyAccessEndsAt = earlyAccess?.endsAt ? earlyAccess.endsAt.toISOString() : null
+
+      // The status changes when an admin grants/ends early access.
+      reply.header('Cache-Control', 'private, no-cache')
+
       return reply.code(200).send({
         ok: true,
         active: subscriptionStatus.active || billingActive,
         planId: subscriptionStatus.planId ?? (billingActive ? billingPlan : undefined),
-        source:
-          subscriptionStatus.source ??
-          (billingActive
-            ? normalizedBillingStatus === 'trialing'
-              ? 'free_trial'
-              : 'subscription'
-            : undefined),
-        billingStatus: normalizedBillingStatus ?? subscriptionStatus.billingStatus,
-        expiresAt: subscriptionStatus.expiresAt
-          ? timestampToIso(subscriptionStatus.expiresAt)
-          : currentPeriodEnd,
+        source: earlyAccess
+          ? 'early_access'
+          : (subscriptionStatus.source ??
+            (billingActive
+              ? normalizedBillingStatus === 'trialing'
+                ? 'free_trial'
+                : 'subscription'
+              : undefined)),
+        billingStatus: earlyAccess
+          ? 'early_access'
+          : (normalizedBillingStatus ?? subscriptionStatus.billingStatus),
+        expiresAt: earlyAccess
+          ? earlyAccessEndsAt
+          : subscriptionStatus.expiresAt
+            ? timestampToIso(subscriptionStatus.expiresAt)
+            : currentPeriodEnd,
         billing: {
+          earlyAccess: earlyAccess ? { scope: earlyAccess.scope, endsAt: earlyAccessEndsAt } : null,
           provider: billingField.provider ?? null,
           status: normalizedBillingStatus,
           plan: billingPlan,

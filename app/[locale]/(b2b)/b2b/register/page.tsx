@@ -1,13 +1,13 @@
 'use client'
 
-import { useState, FormEvent, Suspense } from 'react'
+import { useEffect, useState, FormEvent, Suspense } from 'react'
 import { useRouter } from '@/i18n/navigation'
 import { useSearchParams } from 'next/navigation'
 import { register, signInWithGoogle, beginAuthAttempt, getAuthEpoch } from '@/lib/b2b/authClient'
 import { apiClient } from '@/lib/b2b/api'
 import { Link } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
-import { UserPlus, Mail, Lock, User, AlertCircle } from 'lucide-react'
+import { UserPlus, Mail, Lock, User, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { useAuth } from '@/lib/b2b/AuthContext'
 import { getWorkspacePath, type B2bOrgMembership } from '@/src/config/routes'
 
@@ -47,12 +47,27 @@ function RegisterForm() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
   const [inviteCode, setInviteCode] = useState(inviteCodeParam)
+  // Who the invite link is for: undefined while checking, null when the code is
+  // not valid, otherwise the organization and role it grants.
+  const [invitePreview, setInvitePreview] = useState<
+    { orgName: string; role: string } | null | undefined
+  >(inviteCodeParam ? undefined : null)
   const [legalAccepted, setLegalAccepted] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
+
+  useEffect(() => {
+    if (!inviteCodeParam) return
+    let cancelled = false
+    apiClient.previewInvite(inviteCodeParam).then((preview) => {
+      if (!cancelled) setInvitePreview(preview)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [inviteCodeParam])
 
   /** Record legal consent after successful auth */
   const recordLegalConsent = async () => {
@@ -146,11 +161,6 @@ function RegisterForm() {
       return
     }
 
-    if (password !== confirmPassword) {
-      setError(t('errorPasswordsMismatch'))
-      return
-    }
-
     if (password.length < 6) {
       setError(t('errorPasswordLength'))
       return
@@ -203,8 +213,23 @@ function RegisterForm() {
               <UserPlus className="w-8 h-8 text-primary-600" />
             </div>
           </div>
-          <h2 className="text-3xl font-bold text-gray-900">{t('title')}</h2>
-          <p className="mt-2 text-sm text-gray-600">{t('subtitle')}</p>
+          {invitePreview ? (
+            <>
+              <h2 className="text-3xl font-bold text-gray-900">
+                {t('invitedTitle', { orgName: invitePreview.orgName })}
+              </h2>
+              <p className="mt-2 text-sm text-gray-600">
+                {invitePreview.role === 'org_admin'
+                  ? t('invitedSubtitleAdmin')
+                  : t('invitedSubtitleSpecialist')}
+              </p>
+            </>
+          ) : (
+            <>
+              <h2 className="text-3xl font-bold text-gray-900">{t('title')}</h2>
+              <p className="mt-2 text-sm text-gray-600">{t('subtitle')}</p>
+            </>
+          )}
         </div>
 
         <div className="bg-white rounded-2xl shadow-xl p-8">
@@ -282,46 +307,40 @@ function RegisterForm() {
               </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="confirmPassword"
-                className="block text-sm font-medium text-gray-700 mb-2"
-              >
-                {t('confirmPassword')}
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  placeholder="••••••••"
-                />
+            {invitePreview ? (
+              <div className="flex items-center gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800">
+                <CheckCircle2 className="w-5 h-5 shrink-0" />
+                {t('inviteApplied')}
               </div>
-            </div>
-
-            <div>
-              <label htmlFor="inviteCode" className="block text-sm font-medium text-gray-700 mb-2">
-                {t('inviteCode')} <span className="text-gray-400">{t('inviteCodeOptional')}</span>
-              </label>
-              <input
-                id="inviteCode"
-                name="inviteCode"
-                type="text"
-                value={inviteCode}
-                onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                className="block w-full px-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 uppercase"
-                placeholder={t('inviteCodePlaceholder')}
-              />
-              <p className="mt-1 text-xs text-gray-500">{t('inviteCodeHint')}</p>
-            </div>
+            ) : (
+              <div>
+                {inviteCodeParam && invitePreview === null && (
+                  <div
+                    role="alert"
+                    className="mb-3 flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800"
+                  >
+                    <AlertCircle className="w-5 h-5 mt-0.5 shrink-0" />
+                    <span>{t('inviteInvalid')}</span>
+                  </div>
+                )}
+                <label
+                  htmlFor="inviteCode"
+                  className="block text-sm font-medium text-gray-700 mb-2"
+                >
+                  {t('inviteCode')} <span className="text-gray-400">{t('inviteCodeOptional')}</span>
+                </label>
+                <input
+                  id="inviteCode"
+                  name="inviteCode"
+                  type="text"
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                  className="block w-full px-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 uppercase"
+                  placeholder={t('inviteCodePlaceholder')}
+                />
+                <p className="mt-1 text-xs text-gray-500">{t('inviteCodeHint')}</p>
+              </div>
+            )}
 
             {/* Legal consent — required, not pre-checked */}
             <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
@@ -380,6 +399,9 @@ function RegisterForm() {
             >
               {loading ? t('creating') : t('createAccount')}
             </button>
+            {!legalAccepted && (
+              <p className="-mt-2 text-center text-xs text-gray-500">{t('acceptToContinue')}</p>
+            )}
           </form>
 
           <div className="flex items-center gap-3 my-6">

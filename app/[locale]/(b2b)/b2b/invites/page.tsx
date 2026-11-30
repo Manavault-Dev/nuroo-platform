@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
 import { usePageAuth } from '@/lib/b2b/usePageAuth'
-import { apiClient } from '@/lib/b2b/api'
+import { apiClient, type ParentJoinLinkView } from '@/lib/b2b/api'
 import {
   Key,
   Plus,
@@ -20,6 +20,10 @@ import { useBranding } from '@/lib/b2b/brandingContext'
 import { resolveBrandingAccent } from '@/lib/b2b/themePresets'
 import { useAlert } from '@/components/ui/AlertDialog'
 import { ChildrenImportModal } from '@/components/b2b/ChildrenImportModal'
+import { ParentJoinLinkCard } from '@/components/b2b/ParentJoinLinkCard'
+import { JoinRequestsPanel } from '@/components/b2b/JoinRequestsPanel'
+import { primaryButtonClass } from '@/components/ui/soft'
+import { Analytics } from '@/lib/analytics'
 import QRCode from 'qrcode'
 
 interface ChildInvite {
@@ -68,13 +72,13 @@ function valueOrDefault(value: number | null | undefined, fallback: number) {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback
 }
 
-type TabKey = 'child' | 'parent' | 'specialist'
+type TabKey = 'group' | 'child' | 'parent' | 'specialist'
 
 export default function InvitesPage() {
   const router = useRouter()
   const t = useTranslations('b2b.pages.invites')
   const { profile, orgId: currentOrgId, isAdmin, isLoading } = usePageAuth()
-  const [activeTab, setActiveTab] = useState<TabKey>('child')
+  const [activeTab, setActiveTab] = useState<TabKey>('group')
   const [invites, setInvites] = useState<InviteCode[]>([])
   const [parentInvites, setParentInvites] = useState<InviteCode[]>([])
   const [creating, setCreating] = useState(false)
@@ -113,6 +117,22 @@ export default function InvitesPage() {
       }
     }
   }, [isLoading, profile, isSpecialist, router])
+
+  const tJoin = useTranslations('b2b.pages.invites.joinLink')
+  const [joinView, setJoinView] = useState<ParentJoinLinkView | undefined>(undefined)
+  const [joinRefresh, setJoinRefresh] = useState(0)
+
+  useEffect(() => {
+    if (!currentOrgId || !isSpecialist) return
+    let cancelled = false
+    apiClient
+      .getParentJoinLink(currentOrgId)
+      .then((view) => !cancelled && setJoinView(view))
+      .catch(() => !cancelled && setJoinView({ link: null, pendingCount: 0 }))
+    return () => {
+      cancelled = true
+    }
+  }, [currentOrgId, isSpecialist, joinRefresh])
 
   const handleCreateInvite = async (role: 'specialist' | 'org_admin' = 'specialist') => {
     if (!currentOrgId || !isAdmin) return
@@ -161,6 +181,8 @@ export default function InvitesPage() {
       const { token, link } = await apiClient.createChildInvite(currentOrgId, child.id, {
         groupLabel: childGroupLabel.trim() || undefined,
       })
+      Analytics.organizationChildAdded({ source: 'invites_page' })
+      Analytics.organizationParentInviteCreated({ source: 'invites_page' })
 
       setChildInvites([
         {
@@ -260,7 +282,8 @@ export default function InvitesPage() {
     return null
   }
 
-  const tabs: { key: TabKey; label: string }[] = [
+  const tabs: { key: TabKey; label: string; badge?: number }[] = [
+    { key: 'group', label: tJoin('tabLabel'), badge: joinView?.pendingCount },
     { key: 'child', label: tChild('title') },
     { key: 'parent', label: t('parentInvites') },
     ...(isAdmin ? [{ key: 'specialist' as TabKey, label: t('specialistInvites') }] : []),
@@ -273,30 +296,52 @@ export default function InvitesPage() {
         <p className="text-gray-600 mt-2">{isAdmin ? t('introAdmin') : t('introSpecialist')}</p>
       </div>
 
-      <div className="flex gap-1 mb-6 border-b border-gray-200">
+      <div className="mb-6 flex w-fit max-w-full gap-1 overflow-x-auto rounded-2xl bg-gray-100 p-1.5">
         {tabs.map((tab) => (
           <button
             key={tab.key}
             onClick={() => setActiveTab(tab.key)}
-            className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+            className={`min-h-[40px] whitespace-nowrap rounded-xl px-5 py-2 text-sm font-semibold transition-all ${
               activeTab === tab.key
-                ? 'border-primary-600 text-primary-700'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
+                ? 'bg-white text-primary-700 shadow-sm'
+                : 'text-gray-500 hover:text-gray-700'
             }`}
           >
             {tab.label}
+            {!!tab.badge && (
+              <span className="ml-2 inline-flex min-w-5 justify-center rounded-full bg-primary-600 px-1.5 text-xs font-semibold text-white">
+                {tab.badge}
+              </span>
+            )}
           </button>
         ))}
       </div>
 
       <div className="w-full max-w-4xl space-y-6">
+        {activeTab === 'group' && currentOrgId && (
+          <div className="space-y-6">
+            <ParentJoinLinkCard
+              orgId={currentOrgId}
+              orgName={currentOrg?.orgName ?? ''}
+              isAdmin={!!isAdmin}
+              view={joinView}
+              onChanged={setJoinView}
+            />
+            <JoinRequestsPanel
+              orgId={currentOrgId}
+              refreshKey={joinRefresh}
+              onDecided={() => setJoinRefresh((n) => n + 1)}
+            />
+          </div>
+        )}
+
         {isAdmin && activeTab === 'specialist' && (
           <div>
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap mb-4">
               <button
                 onClick={() => handleCreateInvite('specialist')}
                 disabled={creating || !currentOrgId}
-                className="flex w-full items-center justify-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors sm:w-auto"
+                className={`${primaryButtonClass} w-full disabled:opacity-50 disabled:cursor-not-allowed sm:w-auto`}
               >
                 {creating ? (
                   <>
@@ -313,7 +358,7 @@ export default function InvitesPage() {
               <button
                 onClick={() => handleCreateInvite('org_admin')}
                 disabled={creating || !currentOrgId}
-                className="flex w-full items-center justify-center gap-2 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors sm:w-auto"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-violet-600/20 transition-all hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               >
                 {creating ? (
                   <>
@@ -335,7 +380,7 @@ export default function InvitesPage() {
                 {invites.map((invite) => (
                   <div
                     key={invite.inviteCode}
-                    className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 sm:p-6"
+                    className="bg-white rounded-3xl shadow-sm border border-gray-100 p-5 sm:p-6"
                   >
                     <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 flex-1">
@@ -344,7 +389,7 @@ export default function InvitesPage() {
                           <code className="break-all font-mono text-base font-semibold text-gray-900 sm:text-lg">
                             {invite.inviteCode}
                           </code>
-                          <span className="px-2 py-1 text-xs font-medium bg-primary-100 text-primary-700 rounded">
+                          <span className="px-2.5 py-1 text-xs font-semibold bg-primary-100 text-primary-700 rounded-full">
                             {t('specialist')}
                           </span>
                         </div>
@@ -391,7 +436,7 @@ export default function InvitesPage() {
                           type="text"
                           value={getInviteUrl(invite.inviteCode)}
                           readOnly
-                          className="w-full min-w-0 flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg bg-gray-50 font-mono"
+                          className="w-full min-w-0 flex-1 px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 font-mono"
                         />
                         <button
                           onClick={() => handleCopy(getInviteUrl(invite.inviteCode))}
@@ -415,7 +460,7 @@ export default function InvitesPage() {
             <button
               onClick={handleCreateParentInvite}
               disabled={creatingParentInvite || !currentOrgId}
-              className="flex items-center justify-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors mb-4"
+              className={`${primaryButtonClass} mb-4 disabled:opacity-50 disabled:cursor-not-allowed`}
             >
               {creatingParentInvite ? (
                 <>
@@ -438,7 +483,7 @@ export default function InvitesPage() {
                   return (
                     <div
                       key={invite.inviteCode}
-                      className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden"
+                      className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden"
                     >
                       {/* Branded top bar */}
                       <div className="h-1.5 w-full" style={{ background: brandPrimary }} />
@@ -572,21 +617,21 @@ export default function InvitesPage() {
               </button>
             </div>
 
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 sm:p-6 mb-6">
+            <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-5 sm:p-6 mb-6">
               <div className="flex flex-col sm:flex-row gap-3">
                 <input
                   type="text"
                   value={childName}
                   onChange={(e) => setChildName(e.target.value)}
                   placeholder={tChild('childNamePlaceholder')}
-                  className="flex-1 min-w-0 px-3 py-2 text-sm border border-gray-300 rounded-lg"
+                  className="flex-1 min-w-0 px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl"
                 />
                 <input
                   type="text"
                   value={childGroupLabel}
                   onChange={(e) => setChildGroupLabel(e.target.value)}
                   placeholder={tChild('groupPlaceholder')}
-                  className="flex-1 min-w-0 px-3 py-2 text-sm border border-gray-300 rounded-lg"
+                  className="flex-1 min-w-0 px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl"
                 />
                 <button
                   onClick={handleCreateChildInvite}
@@ -604,7 +649,7 @@ export default function InvitesPage() {
             </div>
 
             {childInvites.length === 0 ? (
-              <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center text-gray-500">
+              <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 text-center text-gray-500">
                 {tChild('noInvites')}
               </div>
             ) : (
@@ -612,7 +657,7 @@ export default function InvitesPage() {
                 {childInvites.map((invite) => (
                   <div
                     key={invite.childId}
-                    className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex flex-col items-center text-center"
+                    className="bg-white rounded-3xl shadow-sm border border-gray-100 p-5 flex flex-col items-center text-center"
                   >
                     <p className="font-semibold text-gray-900">{invite.childName}</p>
                     {invite.groupLabel && (
@@ -708,6 +753,11 @@ export default function InvitesPage() {
           onClose={() => setShowImportModal(false)}
           orgId={currentOrgId}
           onImported={(createdRows) => {
+            Analytics.organizationChildAdded({ source: 'file_import', count: createdRows.length })
+            Analytics.organizationParentInviteCreated({
+              source: 'file_import',
+              count: createdRows.length,
+            })
             setChildInvites([
               ...createdRows.map((c) => ({
                 childId: c.childId,

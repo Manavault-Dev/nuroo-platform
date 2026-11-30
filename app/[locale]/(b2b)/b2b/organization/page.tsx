@@ -2,7 +2,6 @@
 
 import Image from 'next/image'
 import { ChangeEvent, FormEvent, type CSSProperties, useEffect, useRef, useState } from 'react'
-import { Link } from '@/i18n/navigation'
 import { useRouter } from '@/i18n/navigation'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'

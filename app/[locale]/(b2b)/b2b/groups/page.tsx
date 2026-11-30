@@ -1,10 +1,12 @@
 'use client'
 
+import { EmptyState, primaryButtonClass, secondaryButtonClass } from '@/components/ui/soft'
 import dynamic from 'next/dynamic'
 import { useEffect, useState, useCallback } from 'react'
 import { useTranslations, useLocale } from 'next-intl'
 import { useRouter } from '@/i18n/navigation'
 import { usePageAuth } from '@/lib/b2b/usePageAuth'
+import { useOpenFromQuery } from '@/lib/b2b/useOpenFromQuery'
 import { apiClient } from '@/lib/b2b/api'
 import type {
   Assignment,
@@ -114,6 +116,11 @@ export default function GroupsPage() {
 
   // Group form modal
   const [showGroupModal, setShowGroupModal] = useState(false)
+  // The dashboard's "Create group" lands here with the form already open.
+  useOpenFromQuery('new', () => {
+    resetGroupForm()
+    setShowGroupModal(true)
+  })
   const [editingGroup, setEditingGroup] = useState<Group | null>(null)
   const [groupName, setGroupName] = useState('')
   const [groupDescription, setGroupDescription] = useState('')
@@ -679,16 +686,12 @@ export default function GroupsPage() {
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
       {/* Page header */}
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
-          <p className="mt-1 max-w-2xl text-sm text-gray-500">{t('subtitle')}</p>
-        </div>
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-end">
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end sm:shrink-0">
           <button
             onClick={handleCreateInvite}
             disabled={generatingInvite || !orgId}
-            className="flex w-full items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-all disabled:opacity-50 shadow-sm sm:w-auto"
+            className={`${secondaryButtonClass} w-full disabled:opacity-50 sm:w-auto`}
           >
             {generatingInvite ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -702,7 +705,7 @@ export default function GroupsPage() {
               resetGroupForm()
               setShowGroupModal(true)
             }}
-            className="flex w-full items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-xl hover:bg-primary-700 transition-all shadow-sm sm:w-auto"
+            className={`${primaryButtonClass} w-full sm:w-auto`}
           >
             <Plus className="w-4 h-4" />
             {t('newGroup')}
@@ -712,23 +715,23 @@ export default function GroupsPage() {
 
       {/* Groups grid */}
       {groups.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-24 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-primary-50 flex items-center justify-center mb-5">
-            <Users className="w-8 h-8 text-primary-500" />
-          </div>
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('noGroups')}</h3>
-          <p className="text-sm text-gray-500 max-w-xs mb-6">{t('noGroupsHint')}</p>
-          <button
-            onClick={() => {
-              resetGroupForm()
-              setShowGroupModal(true)
-            }}
-            className="flex w-full items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-primary-600 rounded-xl hover:bg-primary-700 transition-all sm:w-auto"
-          >
-            <Plus className="w-4 h-4" />
-            {t('createGroup')}
-          </button>
-        </div>
+        <EmptyState
+          icon={Users}
+          title={t('noGroups')}
+          hint={t('noGroupsHint')}
+          action={
+            <button
+              onClick={() => {
+                resetGroupForm()
+                setShowGroupModal(true)
+              }}
+              className={primaryButtonClass}
+            >
+              <Plus className="w-4 h-4" />
+              {t('createGroup')}
+            </button>
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
           {groups.map((group) => (

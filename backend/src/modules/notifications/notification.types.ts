@@ -28,6 +28,15 @@ export type NotificationType =
   | 'payment_failed' // org admin ← payment failed, action needed
   | 'consultation_reminder_24h' // parent ← 1:1 consultation tomorrow
   | 'consultation_reminder_1h' // parent ← 1:1 consultation in 1 hour
+  // ── Organization ownership claims ─────────────────────────────────────────
+  | 'org_claim_approved' // claimant ← admin approved the claim, access granted
+  | 'org_claim_rejected' // claimant ← admin could not confirm the claim
+  // ── Organization news for parents ─────────────────────────────────────────
+  | 'org_post_published' // parent ← organization published news they may see
+  | 'post_reply' // private reply on a news post (family ↔ staff)
+  // ── Parent join link ──────────────────────────────────────────────────────
+  | 'join_request' // staff ← a parent asked to join through the group link and needs a decision
+  | 'join_decided' // parent ← the organization confirmed or declined the request
 
 export type NotificationCategory =
   | 'assignments'
@@ -49,6 +58,8 @@ export interface NotificationMetadata {
   parentId?: string
   orgId?: string
   conversationId?: string
+  /** news for parents: which post the notification is about */
+  postId?: string
   deepLink?: string
 }
 
@@ -129,4 +140,10 @@ export const TYPE_TO_CATEGORY: Record<NotificationType, NotificationCategory> = 
   payment_failed: 'billingUpdates',
   consultation_reminder_24h: 'reminders',
   consultation_reminder_1h: 'reminders',
+  org_claim_approved: 'organizationUpdates',
+  org_claim_rejected: 'organizationUpdates',
+  org_post_published: 'organizationUpdates',
+  post_reply: 'messages',
+  join_request: 'organizationUpdates',
+  join_decided: 'organizationUpdates',
 }

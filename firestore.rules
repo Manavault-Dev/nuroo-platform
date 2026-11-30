@@ -1,0 +1,217 @@
+rules_version = '2';
+
+// =============================================================================
+// Nuroo — Firestore security rules
+//
+// Principle: DENY BY DEFAULT. Everything not listed here is closed to clients.
+// The backend uses the Admin SDK, which bypasses these rules, so anything the
+// backend manages (organizations, members, invites, bookings, billing,
+// entitlements, notifications written for users, …) stays server-only.
+//
+// These rules describe exactly what the mobile app and the web dashboard do
+// against Firestore directly. They are covered by tests in firestore-rules/.
+// Change a rule => change/add a test in the same commit.
+//
+// Known follow-ups (tighten later, each needs a client change first):
+//   - public specialist profiles are read straight from /specialists; move that
+//     behind a backend endpoint so e-mail/role fields are never public.
+//   - /children/{id}/links/current is written by the parent app; the link is
+//     only a UI hint, the backend must never treat it as authorization.
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------- helpers
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Platform admin = custom claim (preferred) or the legacy users/{uid}.platformRole
+    // flag that the App Control page has always used.
+    function isPlatformAdmin() {
+      return signedIn() && (
+        request.auth.token.get('platform_admin', false) == true ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('platformRole', null) == 'platform_admin')
+      );
+    }
+
+    // A field a client may never change on its own document.
+    function unchanged(field) {
+      return request.resource.data.get(field, null) == resource.data.get(field, null);
+    }
+
+    // Update may only touch these keys.
+    function touchesOnly(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // Is this signed-in user the parent of the given child?
+    //  - standalone mode uses the parent's own uid as the child id
+    //  - an organization child records its parent in organizations/{org}/children/{child}.parentUserId
+    function isParentOfChild(childId) {
+      return signedIn() && (
+        childId == request.auth.uid ||
+        (exists(/databases/$(database)/documents/children/$(childId)) &&
+          isParentInOrg(get(/databases/$(database)/documents/children/$(childId)).data.get('organizationId', null), childId))
+      );
+    }
+
+    function isParentInOrg(orgId, childId) {
+      return orgId is string &&
+        exists(/databases/$(database)/documents/organizations/$(orgId)/children/$(childId)) &&
+        get(/databases/$(database)/documents/organizations/$(orgId)/children/$(childId)).data.get('parentUserId', null) == request.auth.uid;
+    }
+
+    // ------------------------------------------------------------------ users
+    // Each person owns their own user document. platformRole / superAdmin grant
+    // power and can only be set by an admin through the Admin SDK.
+    match /users/{userId} {
+      allow get: if isSelf(userId);
+      allow create: if isSelf(userId)
+        && !('platformRole' in request.resource.data)
+        && !('superAdmin' in request.resource.data);
+      allow update: if isSelf(userId)
+        && unchanged('platformRole')
+        && unchanged('superAdmin');
+      allow delete: if isSelf(userId);
+
+      // Only these sub-collections are client-writable. Everything else under a
+      // user (courseEntitlements, integrations/*, …) is server-managed — a
+      // wildcard here would let people grant themselves paid access.
+      match /consents/{consentId} {
+        allow read, create, update: if isSelf(userId);
+        allow delete: if false;
+      }
+      match /saves/{saveId} {
+        allow read, write: if isSelf(userId);
+      }
+      match /notifications/{notificationId} {
+        allow read, update, delete: if isSelf(userId);
+        allow create: if false; // created by the backend
+      }
+      match /nuri_messages/{messageId} {
+        allow read, write: if isSelf(userId);
+      }
+    }
+
+    // --------------------------------------------------- parent's own records
+    match /parents/{uid} {
+      allow read, write: if isSelf(uid);
+    }
+
+    // The backend creates these when a parent joins an organization (and uses
+    // them to decide access to the organization's content). A parent may read
+    // their own record, edit only contact details of an existing record, and
+    // delete it (leave the organization) — never create or grant themselves one.
+    match /orgParents/{orgId}/parents/{uid} {
+      allow read, delete: if isSelf(uid);
+      allow update: if isSelf(uid)
+        && touchesOnly(['fullName', 'name', 'phone', 'contactPhone', 'whatsapp', 'address', 'homeAddress', 'parentUserId'])
+        && request.resource.data.get('parentUserId', uid) == uid;
+    }
+    // Legacy duplicates the app still tries to clean up when leaving an
+    // organization; deleting your own record is harmless.
+    match /organizations/{orgId}/parents/{uid} {
+      allow delete: if isSelf(uid);
+    }
+    match /orgs/{orgId}/parents/{uid} {
+      allow delete: if isSelf(uid);
+    }
+    match /b2bOrganizations/{orgId}/parents/{uid} {
+      allow delete: if isSelf(uid);
+    }
+
+    // -------------------------------------------------- standalone parent data
+    // Tasks, daily task sets, progress and messages belong to the parent in
+    // `userId`. A query must filter on userId == own uid.
+    match /tasks/{id} {
+      allow get: if signedIn() && (resource == null || resource.data.userId == request.auth.uid);
+      allow list: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if signedIn() && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId;
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    match /dailyTasks/{id} {
+      allow get: if signedIn() && (resource == null || resource.data.userId == request.auth.uid);
+      allow list: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if signedIn() && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId;
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    match /progress/{id} {
+      allow get: if signedIn() && (resource == null || resource.data.userId == request.auth.uid);
+      allow list: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if signedIn() && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId;
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    match /messages/{id} {
+      allow get: if signedIn() && (resource == null || resource.data.userId == request.auth.uid);
+      allow list: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if signedIn() && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId;
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // Skills profile id is "{userId}_{childId}".
+    match /skillsProfiles/{profileId} {
+      allow read, write: if signedIn() && profileId.matches(request.auth.uid + '_.*');
+    }
+
+    // ----------------------------------------------------------- CRM children
+    // The child document itself and its CRM data (notes, tasks, …) are
+    // server-only. A parent app only manages its own link/membership markers.
+    match /children/{childId} {
+      allow read, write: if false;
+
+      match /links/{linkId} {
+        allow read, write: if isParentOfChild(childId);
+      }
+      match /organizations/{orgId} {
+        allow read, delete: if isParentOfChild(childId);
+      }
+    }
+
+    // ------------------------------------------------------------ specialists
+    // Public profiles are readable by anyone (the app lists them for guests too).
+    // A specialist edits only profile fields — never role / orgId / membership.
+    match /specialists/{uid} {
+      allow get: if isSelf(uid) || (resource != null && resource.data.get('isPublic', false) == true);
+      allow list: if resource.data.get('isPublic', false) == true;
+      allow update: if isSelf(uid)
+        && touchesOnly(['isPublic', 'fullName', 'specialization', 'customSpecialization', 'bio',
+                        'avatarUrl', 'linkedOrgId', 'linkedOrgName', 'updatedAt']);
+      allow create: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(['isPublic', 'fullName', 'specialization',
+                        'customSpecialization', 'bio', 'avatarUrl', 'linkedOrgId', 'linkedOrgName', 'updatedAt']);
+      // /specialists/{uid}/organizations/** (membership index) and groups/** are
+      // server-managed: intentionally not matched => denied.
+    }
+
+    // ----------------------------------------------------- remote app config
+    // Read by the app before sign-in (maintenance / force-update gate).
+    match /system/appConfig {
+      allow get: if true;
+      allow write: if isPlatformAdmin();
+    }
+
+    // -------------------------------------------------------------- everything else
+    // organizations, invites, bookings, billing, audit logs, … => server only.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

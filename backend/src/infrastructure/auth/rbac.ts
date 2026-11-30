@@ -248,6 +248,18 @@ export async function requireOrgAdmin(
   return member
 }
 
+/**
+ * Platform admin = the founder/staff who run Nuroo itself. Accepted proofs, in order:
+ *  1. the `x-platform-admin-key` header (server-to-server scripts),
+ *  2. a custom claim: `platform_admin` (current name) or `superAdmin` (what the
+ *     `npm run set-super-admin` script sets),
+ *  3. the `users/{uid}.platformRole = 'platform_admin'` flag the admin UI and
+ *     firestore.rules have always honoured. Clients cannot write that field
+ *     (see firestore.rules), so trusting it here is safe.
+ *
+ * Before this accepted all three, an account the UI treated as admin (flag only)
+ * got "Platform admin access required" from every admin endpoint.
+ */
 export async function requirePlatformAdmin(
   request: FastifyRequest,
   reply: FastifyReply
@@ -256,7 +268,17 @@ export async function requirePlatformAdmin(
   if (config.PLATFORM_ADMIN_SECRET && headerKey === config.PLATFORM_ADMIN_SECRET) return
 
   const claims = request.user?.claims as Record<string, unknown> | undefined
-  if (claims?.platform_admin === true) return
+  if (claims?.platform_admin === true || claims?.superAdmin === true) return
+
+  const uid = request.user?.uid
+  if (uid) {
+    try {
+      const snap = await getFirestore().doc(`users/${uid}`).get()
+      if (snap.exists && snap.data()?.platformRole === 'platform_admin') return
+    } catch {
+      // A lookup failure must never grant access — fall through to the 403.
+    }
+  }
 
   return reply
     .code(403)

@@ -13,6 +13,13 @@ vi.mock('../payments.repository.js', () => ({
   getBillingPlan: (...args: unknown[]) => mockGetBillingPlan(...args),
 }))
 
+// Early Access Mode has its own tests (earlyAccess.service.test.ts). Here it is
+// off by default so these tests keep describing the paid/trial behavior alone.
+const mockGetEarlyAccess = vi.fn()
+vi.mock('../earlyAccess.service.js', () => ({
+  getEarlyAccess: (...args: unknown[]) => mockGetEarlyAccess(...args),
+}))
+
 let orgDocData: Record<string, unknown> | undefined
 let childrenCount = 0
 let membersCount = 0
@@ -82,6 +89,105 @@ describe('planLimits', () => {
     childrenCount = 0
     membersCount = 0
     mockGetBillingPlan.mockResolvedValue(null)
+    mockGetEarlyAccess.mockResolvedValue({ active: false, scope: null, endsAt: null })
+  })
+
+  // ── Early Access Mode ────────────────────────────────────────────────────
+
+  describe('Early Access Mode', () => {
+    const early = (over: Record<string, unknown> = {}) => ({
+      active: true,
+      scope: 'platform',
+      endsAt: null,
+      ...over,
+    })
+
+    it('gives an organization with an expired trial full access instead of a paywall', async () => {
+      orgDocData = {
+        billing: {
+          status: 'trialing',
+          trialEndsAt: fsTimestamp(daysFromNow(-5)),
+          plan: 'enterprise',
+        },
+      }
+      mockGetEarlyAccess.mockResolvedValue(early())
+
+      const status = await getSubscriptionStatus('org1')
+
+      expect(status).toMatchObject({
+        active: true,
+        planId: 'enterprise',
+        source: 'early_access',
+        earlyAccess: { scope: 'platform', endsAt: null },
+      })
+    })
+
+    it('unlocks the child/specialist limits and the paid features that the paywall used to close', async () => {
+      orgDocData = { billing: { status: 'expired' } }
+      mockGetEarlyAccess.mockResolvedValue(early({ scope: 'org' }))
+
+      expect((await checkOrgCanAddChild('org1')).ok).toBe(true)
+      expect((await checkOrgCanAddChildren('org1', 5)).ok).toBe(true)
+      expect((await checkOrgCanAddSpecialist('org1')).ok).toBe(true)
+      expect((await checkOrgHasFeature('org1', 'finance')).ok).toBe(true)
+      expect(await hasFeature('org1', 'branches')).toBe(true)
+    })
+
+    it('rescues a lapsed paid subscription as well', async () => {
+      mockGetBillingPlan.mockResolvedValue({
+        status: 'cancelled',
+        planId: 'growth',
+        expiresAt: fsTimestamp(daysFromNow(-1)),
+      })
+      mockGetEarlyAccess.mockResolvedValue(early())
+
+      expect((await getSubscriptionStatus('org1')).active).toBe(true)
+    })
+
+    it('never downgrades or replaces a real paid subscription', async () => {
+      mockGetBillingPlan.mockResolvedValue({
+        status: 'active',
+        planId: 'growth',
+        expiresAt: fsTimestamp(daysFromNow(10)),
+      })
+      mockGetEarlyAccess.mockResolvedValue(early())
+
+      const status = await getSubscriptionStatus('org1')
+
+      expect(status).toMatchObject({ active: true, planId: 'growth', source: 'subscription' })
+      expect(mockGetEarlyAccess).not.toHaveBeenCalled()
+    })
+
+    it('never replaces a trial that is still running', async () => {
+      orgDocData = {
+        billing: { status: 'trialing', trialEndsAt: fsTimestamp(daysFromNow(12)) },
+      }
+      mockGetEarlyAccess.mockResolvedValue(early())
+
+      expect((await getSubscriptionStatus('org1')).source).toBe('free_trial')
+    })
+
+    it('changes nothing for an organization that has no early access', async () => {
+      orgDocData = { billing: { status: 'trialing', trialEndsAt: fsTimestamp(daysFromNow(-5)) } }
+
+      const status = await getSubscriptionStatus('org1')
+
+      expect(status.active).toBe(false)
+      expect((await checkOrgCanAddChild('org1')).ok).toBe(false)
+      expect((await checkOrgHasFeature('org1', 'finance')).ok).toBe(false)
+    })
+
+    it('asks about the right organization only (access of one org does not leak to another)', async () => {
+      orgDocData = { billing: { status: 'expired' } }
+      mockGetEarlyAccess.mockImplementation(async (orgId: string) =>
+        orgId === 'org_with_pilot'
+          ? early({ scope: 'org' })
+          : { active: false, scope: null, endsAt: null }
+      )
+
+      expect((await getSubscriptionStatus('org_with_pilot')).active).toBe(true)
+      expect((await getSubscriptionStatus('some_other_org')).active).toBe(false)
+    })
   })
 
   // ── Static plan data sanity ──────────────────────────────────────────────

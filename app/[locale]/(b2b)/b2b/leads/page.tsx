@@ -14,7 +14,6 @@ import { PageSpinner } from '@/components/ui/Spinner'
 import { useAlert } from '@/components/ui/AlertDialog'
 import { PlanGate } from '@/components/b2b/PlanGate'
 import {
-  UserPlus,
   Phone,
   Mail,
   GitBranch,
@@ -570,23 +569,16 @@ function LeadsBoard() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8">
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <UserPlus className="w-7 h-7 text-primary-600" />
-            {t('title')}
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">{t('subtitle')}</p>
-        </div>
-        {isAdmin && (
+      {isAdmin && (
+        <div className="mb-6 flex justify-end">
           <button
             onClick={() => setNewLeadOpen(true)}
             className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors text-sm font-medium"
           >
             <Plus className="w-4 h-4" /> {t('addLead')}
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Analytics strip */}
       {analytics && (

@@ -1,0 +1,60 @@
+name: Daily Billing (overdue + payment reminders)
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only count what would be done, send and change nothing'
+        type: boolean
+        default: true
+
+concurrency:
+  group: billing-daily
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: Run the daily billing job
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the billing-daily cron endpoint
+        id: call
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          # A scheduled run is always real; a manual run follows the checkbox (default: dry).
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
+        run: |
+          STATUS=$(curl -s -o /tmp/response.json -w "%{http_code}" --max-time 290 \
+            -X POST \
+            -H "x-cron-secret: ${CRON_SECRET}" \
+            "https://nuroo-backend-872609122621.us-central1.run.app/internal/cron/billing-daily?dryRun=${DRY_RUN}")
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+          echo "HTTP $STATUS (dryRun=$DRY_RUN)"
+          cat /tmp/response.json || true
+
+      - name: Notify Slack on failure
+        if: steps.call.outputs.status != '200'
+        uses: slackapi/slack-github-action@70cd7be8e40a46e8b0eced40b0de447bdb42f68e
+        with:
+          payload: |
+            {
+              "text": "Nuroo daily billing cron failed",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*🚨 Daily billing cron failed*\n\nHTTP ${{ steps.call.outputs.status }}\n\n<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View this run>"
+                  }
+                }
+              ]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        continue-on-error: true
+
+      - name: Fail the job if the call failed (so the Actions tab shows red too)
+        if: steps.call.outputs.status != '200'
+        run: exit 1

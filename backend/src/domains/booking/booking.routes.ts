@@ -6,6 +6,7 @@ import { canTransition, buildStatusUpdate, validateBookingInput } from './bookin
 import type { BookingDoc, Slot } from './types.js'
 import { eventDispatcher } from '../../modules/notifications/event.dispatcher.js'
 import { writeAudit } from '../../infrastructure/audit/audit.js'
+import { chargeForBooking, cancelBookingInvoice } from './bookingPayment.service.js'
 import {
   getParentCalendarAuth,
   upsertCalendarEvent,
@@ -184,6 +185,17 @@ export const bookingRoute: FastifyPluginAsync = async (fastify) => {
               bookingId: { type: 'string' },
               intakeStatus: { type: 'string', enum: ['not_required', 'pending'] },
               intakeFormId: { type: ['string', 'null'] },
+              // present only when the booking has to be paid for: open paymentUrl to pay
+              payment: {
+                type: ['object', 'null'],
+                properties: {
+                  invoiceId: { type: 'string' },
+                  paymentUrl: { type: 'string' },
+                  dueAt: { type: 'string' },
+                  amount: { type: 'number' },
+                  currency: { type: 'string' },
+                },
+              },
             },
           },
           401: errorResponseSchema,
@@ -212,10 +224,18 @@ export const bookingRoute: FastifyPluginAsync = async (fastify) => {
       if (!orgSnap.exists) return reply.code(404).send({ error: 'Organization not found' })
 
       let intakeFormId: string | null = null
+      let service: { name?: string; price?: number; currency?: string } | null = null
       if (serviceId) {
         const svcSnap = await db.doc(`organizations/${orgId}/specialistServices/${serviceId}`).get()
         if (svcSnap.exists) {
-          intakeFormId = (svcSnap.data() as { intakeFormId?: string | null }).intakeFormId ?? null
+          const svc = svcSnap.data() as {
+            intakeFormId?: string | null
+            name?: string
+            price?: number
+            currency?: string
+          }
+          intakeFormId = svc.intakeFormId ?? null
+          service = svc
         }
       }
       const intakeStatus = intakeFormId ? 'pending' : 'not_required'
@@ -312,6 +332,20 @@ export const bookingRoute: FastifyPluginAsync = async (fastify) => {
         throw err
       }
 
+      // A booking with a price is paid for through Finik: the slot is held while the parent pays.
+      // If nothing is charged (free, or no Finik) this is null and nothing changes.
+      const payment = await chargeForBooking(db, {
+        orgId,
+        bookingId: bookingRef.id,
+        parentId,
+        childId: childId ?? null,
+        price: service?.price,
+        currency: service?.currency,
+        serviceName: service?.name,
+        date,
+        startTime,
+      })
+
       // Fire push + email notification in background — non-blocking
       const orgData = orgSnap.data() as { name?: string } | undefined
       const parentUser = request.user
@@ -378,7 +412,7 @@ export const bookingRoute: FastifyPluginAsync = async (fastify) => {
 
       return reply
         .code(201)
-        .send({ ok: true, bookingId: bookingRef.id, intakeStatus, intakeFormId })
+        .send({ ok: true, bookingId: bookingRef.id, intakeStatus, intakeFormId, payment })
     }
   )
 
@@ -517,6 +551,9 @@ export const bookingRoute: FastifyPluginAsync = async (fastify) => {
         after: { status: 'cancelled' },
         reason: body.data?.reason ?? null,
       })
+
+      // An unpaid booking takes its invoice with it, so no one is left a link to pay for it.
+      void cancelBookingInvoice(db, orgId, bookingId, booking)
 
       // Notify parent of cancellation (fire-and-forget)
       void (async () => {
@@ -677,6 +714,9 @@ export const bookingRoute: FastifyPluginAsync = async (fastify) => {
           .update({ status: 'available', bookingId: null })
           .catch(() => {})
       }
+
+      if (parse.data.status === 'cancelled')
+        void cancelBookingInvoice(db, orgId, bookingId, booking)
 
       writeAudit({
         db,

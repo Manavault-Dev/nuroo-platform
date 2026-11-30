@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { writeAudit } from '../../infrastructure/audit/audit.js'
+import { notifyAdminsClaimSubmitted } from './orgClaimNotifications.service.js'
 
 /**
  * Claim-request flow for imported/unclaimed marketplace listings. Submitting
@@ -154,7 +155,15 @@ export const orgClaimsRoute: FastifyPluginAsync = async (fastify) => {
           })
           tx.update(orgRef, { status: 'pending_verification' })
 
-          return { ok: true as const, claimId: claimRef.id, status: 'pending' as const }
+          return {
+            ok: true as const,
+            claimId: claimRef.id,
+            status: 'pending' as const,
+            // Only a brand-new claim notifies the team; an idempotent
+            // re-submit (double tap, retry) returns above without this flag.
+            created: true as const,
+            orgName: (orgData.name as string | undefined) ?? '',
+          }
         })
 
         if ('error' in result) {
@@ -171,6 +180,20 @@ export const orgClaimsRoute: FastifyPluginAsync = async (fastify) => {
           actorRole: 'parent',
           after: { claimId: result.claimId, status: 'pending' },
         })
+
+        if ('created' in result) {
+          // Fire-and-forget: the request must not wait on (or fail because
+          // of) the email to the Nuroo team.
+          void notifyAdminsClaimSubmitted({
+            orgId,
+            orgName: result.orgName,
+            claimId: result.claimId,
+            uid,
+            contactName,
+            contactPhone,
+            note,
+          })
+        }
 
         return result
       } catch (error: unknown) {
@@ -222,6 +245,10 @@ export const orgClaimsRoute: FastifyPluginAsync = async (fastify) => {
       }
       const { orgId } = request.params
       const uid = request.user.uid
+
+      // The state changes when an admin approves or rejects the claim, so it
+      // must never come from the browser cache.
+      reply.header('Cache-Control', 'private, no-cache')
 
       const db = getFirestore()
       const orgSnap = await db.doc(`organizations/${orgId}`).get()

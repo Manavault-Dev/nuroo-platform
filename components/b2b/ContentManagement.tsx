@@ -32,7 +32,7 @@ const AIInstructionHelper = dynamic(() =>
   import('./AIInstructionHelper').then((m) => ({ default: m.AIInstructionHelper }))
 )
 
-export type ContentManagementMode = 'global' | 'org'
+type ContentManagementMode = 'global' | 'org'
 
 type ContentType = 'tasks' | 'roadmaps'
 const ITEMS_PAGE_SIZE = 24

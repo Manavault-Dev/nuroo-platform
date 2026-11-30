@@ -1,4 +1,4 @@
-export const ROUTES = {
+const ROUTES = {
   // Auth routes
   LOGIN: '/b2b/login',
   REGISTER: '/b2b/register',
@@ -19,7 +19,7 @@ export const ROUTES = {
   ADMIN: '/b2b/admin',
 } as const
 
-export const AUTH_ROUTES = [ROUTES.LOGIN, ROUTES.REGISTER, ROUTES.JOIN]
+const AUTH_ROUTES = [ROUTES.LOGIN, ROUTES.REGISTER, ROUTES.JOIN]
 
 export type B2bOrgMembership = {
   orgId: string
@@ -27,12 +27,12 @@ export type B2bOrgMembership = {
   nurooPlan?: 'nuroo' | 'nuroo_business' | null
 }
 
-export function isAuthRoute(pathname: string): boolean {
+function isAuthRoute(pathname: string): boolean {
   return AUTH_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))
 }
 
 /** Safe internal path for post-login redirect (?redirect=) */
-export function getSafeB2bRedirect(redirect: string | null | undefined): string | null {
+function getSafeB2bRedirect(redirect: string | null | undefined): string | null {
   if (!redirect) return null
   const path = redirect.startsWith('/') ? redirect : `/${redirect}`
   if (!path.startsWith('/b2b')) return null
@@ -49,7 +49,7 @@ export function getWorkspacePath(org: B2bOrgMembership): string {
   return `${ROUTES.DASHBOARD}?${orgQuery}`
 }
 
-export function getPostLoginPath(profile: { organizations?: B2bOrgMembership[] } | null): string {
+function getPostLoginPath(profile: { organizations?: B2bOrgMembership[] } | null): string {
   if (!profile?.organizations?.length) return '/b2b/onboarding'
   return getWorkspacePath(profile.organizations[0])
 }
@@ -59,9 +59,4 @@ export function resolvePostLoginPath(
   redirect: string | null | undefined
 ): string {
   return getSafeB2bRedirect(redirect) ?? getPostLoginPath(profile)
-}
-
-export function withOrgId(path: string, orgId?: string): string {
-  if (!orgId) return path
-  return `${path}?orgId=${orgId}`
 }

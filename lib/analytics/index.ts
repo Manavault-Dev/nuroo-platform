@@ -5,7 +5,7 @@ import { getClientAnalytics } from '@/lib/firebase/config'
 
 // Safe event logger — wraps Firebase Analytics
 // Never include child names, diagnoses, therapy notes, or private content
-export function track(eventName: string, params?: Record<string, string | number | boolean>) {
+function track(eventName: string, params?: Record<string, string | number | boolean>) {
   void getClientAnalytics()
     .then(async (instance) => {
       if (!instance) return
@@ -47,6 +47,52 @@ export const Analytics = {
   activityFeedItemCreated: () => track('activity_feed_item_created'),
   paymentRecorded: () => track('payment_recorded'),
   attendanceRecorded: () => track('attendance_recorded'),
+
+  // News for parents — IDs and categories only, never names or post text
+  orgPostPublished: (params: { postType: string; audienceType: string }) =>
+    track('organization_post_published', {
+      post_type: params.postType,
+      audience_type: params.audienceType,
+      source: 'organization_portal',
+    }),
+  orgPostDeleted: () => track('organization_post_deleted', { source: 'organization_portal' }),
+  orgPostReplied: () => track('organization_post_replied', { source: 'organization_portal' }),
+
+  // Parent-invitation funnel — the steps before a parent is connected. Surfaces and
+  // sources only: never tokens, names or ids.
+  parentInviteViewed: (params: { platform: string }) =>
+    track('parent_invite_viewed', { platform: params.platform, source: 'web_invite_page' }),
+  parentInviteOpenAppClicked: (params: { platform: string }) =>
+    track('parent_invite_open_app_clicked', { platform: params.platform }),
+  parentInviteStoreClicked: (params: { store: 'app_store' | 'google_play'; platform: string }) =>
+    track('parent_invite_store_clicked', { store: params.store, platform: params.platform }),
+  // Organization group link — the one link a specialist posts in the parents' chat.
+  parentJoinLinkViewed: (params: { platform: string }) =>
+    track('parent_join_link_viewed', { platform: params.platform, source: 'web_join_page' }),
+  parentJoinLinkOpenAppClicked: (params: { platform: string }) =>
+    track('parent_join_link_open_app_clicked', { platform: params.platform }),
+  parentJoinLinkStoreClicked: (params: { store: 'app_store' | 'google_play'; platform: string }) =>
+    track('parent_join_link_store_clicked', { store: params.store, platform: params.platform }),
+  organizationJoinLinkShared: (params: { method: 'whatsapp' | 'copy' | 'qr' }) =>
+    track('organization_join_link_shared', { method: params.method }),
+  organizationJoinRequestDecided: (params: { decision: 'approved' | 'rejected' }) =>
+    track('organization_join_request_decided', { decision: params.decision }),
+  organizationChildAdded: (params: {
+    source: 'add_child_modal' | 'invites_page' | 'file_import'
+    count?: number
+  }) =>
+    track('organization_child_added', {
+      source: params.source,
+      ...(params.count !== undefined ? { count: params.count } : {}),
+    }),
+  organizationParentInviteCreated: (params: {
+    source: 'add_child_modal' | 'invites_page' | 'file_import'
+    count?: number
+  }) =>
+    track('organization_parent_invite_created', {
+      source: params.source,
+      ...(params.count !== undefined ? { count: params.count } : {}),
+    }),
 
   // Org / SaaS
   orgCreated: () => track('org_created'),

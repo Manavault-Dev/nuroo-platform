@@ -190,7 +190,6 @@ export const childrenTasksRoute: import('fastify').FastifyPluginAsync = async (f
           .doc(`organizations/${orgId}/children/${resolvedChildId}`)
           .get()
         const parentUserId = orgChildSnap.data()?.parentUserId
-        const childName: string = orgChildSnap.data()?.name || 'your child'
         if (parentUserId) {
           dispatch({
             userId: parentUserId,

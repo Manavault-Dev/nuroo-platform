@@ -3,19 +3,9 @@
  * Used by themeGenerator.ts and colorExtraction.ts.
  */
 
-export function hexToRgbTriplet(hex: string): [number, number, number] {
+function hexToRgbTriplet(hex: string): [number, number, number] {
   const n = hex.replace('#', '')
   return [parseInt(n.slice(0, 2), 16), parseInt(n.slice(2, 4), 16), parseInt(n.slice(4, 6), 16)]
-}
-
-export function rgbToHex(r: number, g: number, b: number): string {
-  return `#${[r, g, b]
-    .map((c) =>
-      Math.round(Math.max(0, Math.min(255, c)))
-        .toString(16)
-        .padStart(2, '0')
-    )
-    .join('')}`
 }
 
 export function hexToHsl(hex: string): [number, number, number] {
@@ -79,7 +69,7 @@ export function hslToHex(h: number, s: number, l: number): string {
 }
 
 /** WCAG 2.1 relative luminance (0–1) */
-export function getRelativeLuminance(hex: string): number {
+function getRelativeLuminance(hex: string): number {
   const channels = hexToRgbTriplet(hex).map((c) => {
     const s = c / 255
     return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)

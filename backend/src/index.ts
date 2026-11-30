@@ -29,6 +29,7 @@ import { childrenDomain } from './domains/children/index.js'
 import { groupsDomain } from './domains/groups/index.js'
 import { contentDomain } from './domains/content/index.js'
 import { activityDomain } from './domains/activity/index.js'
+import { orgPostsDomain } from './domains/orgPosts/index.js'
 import { paymentsDomain } from './domains/payments/index.js'
 import { coursesDomain } from './domains/courses/index.js'
 import { verificationsDomain } from './domains/verifications/index.js'
@@ -43,6 +44,7 @@ import { calendarRoutes } from './domains/calendar/calendar.routes.js'
 import { legalRoutes } from './domains/legal/legal.routes.js'
 import { passwordResetRoutes } from './domains/auth/password-reset.routes.js'
 import { phoneAuthRoutes } from './domains/auth/phoneAuth.routes.js'
+import { applyPrivateCacheHeaders } from './infrastructure/http/privateCache.js'
 import { buildErrorHandler } from './shared/errors/index.js'
 
 declare module 'fastify' {
@@ -175,7 +177,11 @@ async function buildServer() {
     if (urlPath.startsWith('/api/parent/access/')) return
     if (urlPath.startsWith('/webhooks/')) return
     if (urlPath.startsWith('/internal/cron/trial-notifications')) return // authenticated via its own CRON_SECRET, not Firebase
+    if (urlPath.startsWith('/internal/cron/billing-daily')) return // authenticated via its own CRON_SECRET, not Firebase
+    if (urlPath.startsWith('/internal/cron/booking-holds')) return // same: its own CRON_SECRET
     if (method === 'GET' && urlPath.startsWith('/invites/child/')) return // public child-invite landing lookup — org/child name only, no auth required
+    if (method === 'GET' && urlPath.startsWith('/join-links/')) return // public parent join-link landing lookup — org name and logo only, no auth required
+    if (method === 'GET' && urlPath.startsWith('/invites/preview/')) return // public staff-invite landing lookup — org name and role only, no auth required
     if (urlPath === '/auth/forgot-password') return
     if (urlPath === '/auth/phone/send-otp' || urlPath === '/auth/phone/verify-otp') return // parent phone-OTP login — not yet authenticated by definition
     if (urlPath === '/marketplace/courses' || urlPath.startsWith('/marketplace/courses?')) return
@@ -243,10 +249,7 @@ async function buildServer() {
   // Public endpoints (orgs, marketplace) set their own longer headers and are skipped.
   // POST/PUT/PATCH/DELETE mutations must never be cached — skip those too.
   fastify.addHook('onSend', async (request, reply) => {
-    if (request.method !== 'GET') return
-    if (reply.hasHeader('cache-control')) return
-    if (!request.user) return // unauthenticated — no private cache hint needed
-    reply.header('Cache-Control', 'private, max-age=60, stale-while-revalidate=120')
+    applyPrivateCacheHeaders(request, reply)
   })
 
   // System routes (health, bootstrap) — no version prefix, needed by infra/load-balancers
@@ -265,6 +268,7 @@ async function buildServer() {
     groupsDomain,
     contentDomain,
     activityDomain,
+    orgPostsDomain,
     paymentsDomain,
     coursesDomain,
     verificationsDomain,

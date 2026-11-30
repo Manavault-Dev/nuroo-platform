@@ -1,4 +1,4 @@
-export const DEFAULT_SITE_URL = 'https://usenuroo.com'
+const DEFAULT_SITE_URL = 'https://usenuroo.com'
 
 export function getSiteUrl() {
   const rawUrl = process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL

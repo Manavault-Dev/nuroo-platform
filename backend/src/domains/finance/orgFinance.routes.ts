@@ -4,7 +4,6 @@ import { z } from 'zod'
 
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { requireOrgMember, memberBranchScope } from '../../infrastructure/auth/rbac.js'
-import { config } from '../../config/index.js'
 import { checkOrgHasFeature } from '../payments/planLimits.js'
 
 const ORG_CHILDREN = (orgId: string) => `organizations/${orgId}/children`
@@ -136,39 +135,6 @@ async function resolveChildName(
   }
 
   return 'Unknown'
-}
-
-function computeBillingMeta(
-  assignedAt: FirebaseFirestore.Timestamp | null | undefined,
-  month: string,
-  status: string
-) {
-  const today = new Date()
-  const [year, mon] = month.split('-').map(Number)
-
-  const billingDay = assignedAt ? assignedAt.toDate().getDate() : 1
-
-  const dueDate = new Date(year, mon - 1, billingDay)
-  const diffMs = dueDate.getTime() - today.getTime()
-  const daysUntilDue = Math.ceil(diffMs / (1000 * 60 * 60 * 24))
-
-  let billingStatus: 'paid' | 'overdue' | 'due_soon' | 'upcoming'
-  if (status === 'paid') {
-    billingStatus = 'paid'
-  } else if (daysUntilDue < 0) {
-    billingStatus = 'overdue'
-  } else if (daysUntilDue <= 3) {
-    billingStatus = 'due_soon'
-  } else {
-    billingStatus = 'upcoming'
-  }
-
-  return {
-    billingDay,
-    dueDate: dueDate.toISOString().split('T')[0],
-    daysUntilDue,
-    billingStatus,
-  }
 }
 
 function isActiveOrgChild(data: FirebaseFirestore.DocumentData): boolean {

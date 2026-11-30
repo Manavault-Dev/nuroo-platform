@@ -23,7 +23,7 @@ const AI_CHAR_WARN = 480 // 80% — start showing amber
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
-export interface AIResult {
+interface AIResult {
   title: string
   description: string
   instructions: string[]

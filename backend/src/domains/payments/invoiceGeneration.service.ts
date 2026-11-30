@@ -1,3 +1,4 @@
+import { recordInvoiceEvent, recordInvoiceEventsBulk } from './invoiceEvents.js'
 import admin from 'firebase-admin'
 import type { Firestore } from 'firebase-admin/firestore'
 import { getOrgPaymentProvider } from './providers/registry.js'
@@ -152,6 +153,15 @@ export async function generateMonthlyInvoicesForOrg(
           updatedAt: tsUpgrade,
         })
         await upgradeBatch.commit()
+        await recordInvoiceEvent(db, orgId, upcomingId, {
+          type: 'status_changed',
+          cause: 'monthly_generation',
+          actorRole: 'system',
+          from: 'upcoming',
+          to: 'pending',
+          amount: profile.amount,
+          sourceType: 'monthly_tuition',
+        })
 
         // Push notification to parent — invoice is now due
         try {
@@ -262,6 +272,7 @@ export async function generateMonthlyInvoicesForOrg(
         paymentUrl: paymentUrl ?? null,
         providerPaymentId: providerPaymentId ?? null,
         provider: 'finik',
+        sourceType: 'monthly_tuition',
         createdBy: 'system',
         createdAt: ts,
         updatedAt: ts,
@@ -271,6 +282,14 @@ export async function generateMonthlyInvoicesForOrg(
         updatedAt: ts,
       })
       await createBatch.commit()
+      await recordInvoiceEvent(db, orgId, invoiceId, {
+        type: 'created',
+        cause: 'monthly_generation',
+        actorRole: 'system',
+        to: 'pending',
+        amount: profile.amount,
+        sourceType: 'monthly_tuition',
+      })
 
       // Push notification to parent — new invoice due
       try {
@@ -387,39 +406,18 @@ export async function markOverdueInvoicesForOrg(
     }
     await batch.commit()
   }
+  await recordInvoiceEventsBulk(db, orgId, overdueIds, {
+    type: 'status_changed',
+    cause: 'overdue_check',
+    actorRole: 'system',
+    from: 'pending',
+    to: 'overdue',
+  })
 
   if (marked > 0) {
     console.info(JSON.stringify({ event: 'invoice_marked_overdue', orgId, count: marked }))
-
-    // Notify each parent whose invoice went overdue
-    const overdueSnap = await db
-      .collection(`organizations/${orgId}/invoices`)
-      .where('status', '==', 'overdue')
-      .get()
-    const notifiedParents = new Set<string>()
-    for (const d of overdueSnap.docs) {
-      const data = d.data()
-      const parentId = data.parentId as string | undefined
-      if (!parentId || notifiedParents.has(parentId)) continue
-      notifiedParents.add(parentId)
-      try {
-        await sendNotification({
-          userId: parentId,
-          orgId,
-          role: 'parent',
-          type: 'invoice_overdue',
-          category: 'billingUpdates',
-          title: '⚠️ Просроченный платёж',
-          body: `У вас есть просроченный счёт. Пожалуйста, оплатите как можно скорее.`,
-          metadata: { orgId, parentId },
-          channel: 'both',
-          priority: 'high',
-          dedupKey: `invoice_overdue_${orgId}_${parentId}_${todayISO}`,
-        })
-      } catch {
-        /* best-effort */
-      }
-    }
+    // Parents are told about overdue invoices by the reminder schedule (invoiceReminders),
+    // once per stage — not on every run of this check.
   }
 
   return { marked }

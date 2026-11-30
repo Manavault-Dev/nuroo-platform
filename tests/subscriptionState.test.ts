@@ -186,3 +186,54 @@ describe('Scenario 7 — missing subscription fields', () => {
     expect(state.canAccessBilling).toBe(true)
   })
 })
+
+// ── Early Access Mode (free pilot access) ─────────────────────────────────────
+
+describe('getSubscriptionState — early access', () => {
+  const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString()
+
+  it('never blocks the workspace, whatever the organization trial/subscription looked like', () => {
+    for (const endsAt of [null, inDays(40), inDays(3)]) {
+      const state = getSubscriptionState('early_access', endsAt, true)
+      expect(state.blockType).toBe('none')
+      expect(state.canAccessWorkspace).toBe(true)
+      expect(state.isExpired).toBe(false)
+      expect(state.isActive).toBe(true)
+    }
+  })
+
+  it('is silent while there is no end date or it is far away', () => {
+    expect(getSubscriptionState('early_access', null, true).bannerType).toBe('none')
+    expect(getSubscriptionState('early_access', inDays(30), true).bannerType).toBe('none')
+  })
+
+  it('warns in the last 7 days', () => {
+    const state = getSubscriptionState('early_access', inDays(5), true)
+
+    expect(state.status).toBe('early_access_ending')
+    expect(state.bannerType).toBe('early_access_ending')
+    expect(state.daysRemaining).toBe(5)
+    expect(state.blockType).toBe('none')
+  })
+
+  it('is not a "trial" and does not look like an expired trial', () => {
+    const state = getSubscriptionState('early_access', null, true)
+
+    expect(state.isTrial).toBe(false)
+    expect(state.status).toBe('early_access')
+  })
+
+  it('billing stays reachable', () => {
+    expect(getSubscriptionState('early_access', null, true).canAccessBilling).toBe(true)
+  })
+
+  it('an expired trial still blocks when early access is not on (nothing else changed)', () => {
+    const state = getSubscriptionState('trialing', inDays(-3), false)
+
+    expect(state.blockType).toBe('expired')
+  })
+
+  it('an admin suspension is not touched by this state', () => {
+    expect(getSubscriptionState('suspended', null, false).blockType).toBe('suspended')
+  })
+})

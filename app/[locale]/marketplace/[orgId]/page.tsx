@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import Image from 'next/image'
 import { useTranslations } from 'next-intl'
 import { useParams } from 'next/navigation'
@@ -25,6 +25,7 @@ import {
 import Link from 'next/link'
 import type { User as FirebaseUser } from 'firebase/auth'
 import { getIdToken, onAuthChange } from '@/lib/b2b/authClient'
+import { ClaimOrgModal, type ClaimContact } from './ClaimOrgModal'
 
 const API_URL = `${(process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:3101').replace(/\/+$/, '')}/v1`
 
@@ -95,8 +96,23 @@ function useUser() {
   return user
 }
 
+/** What the parent must pay to keep a booking; the time is held until `dueAt`. */
+interface BookingPayment {
+  invoiceId: string
+  paymentUrl: string
+  dueAt: string
+  amount: number
+  currency: string
+}
+
 async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
-  const r = await fetch(`${API_URL}${path}`, options)
+  // Calls that carry a user's token must never be answered from the browser's
+  // URL-keyed HTTP cache (it would hand one user's response to the next).
+  const isAuthenticated = new Headers(options?.headers).has('Authorization')
+  const r = await fetch(
+    `${API_URL}${path}`,
+    isAuthenticated ? { cache: 'no-store', ...options } : options
+  )
   if (!r.ok) {
     const body = await r.json().catch(() => ({}))
     const err = Object.assign(new Error(body.error || r.statusText), { status: r.status, body })
@@ -161,6 +177,8 @@ export default function OrgPage() {
     myClaim: { id: string; status: string } | null
   } | null>(null)
   const [claimSubmitting, setClaimSubmitting] = useState(false)
+  const [claimModalOpen, setClaimModalOpen] = useState(false)
+  const [claimFormError, setClaimFormError] = useState<string | null>(null)
 
   // Admission request ("leave a request") form state
   const [requestModal, setRequestModal] = useState<{ branch: Branch | null } | null>(null)
@@ -178,6 +196,7 @@ export default function OrgPage() {
   const [slotsLoading, setSlotsLoading] = useState(false)
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null)
   const [booking, setBooking] = useState(false)
+  const [payment, setPayment] = useState<BookingPayment | null>(null)
   const [bookError, setBookError] = useState<string | null>(null)
 
   // Load org + specialists + branches + booking readiness
@@ -235,25 +254,35 @@ export default function OrgPage() {
     }
   }, [orgId, user])
 
-  const handleClaimOrg = useCallback(async () => {
+  const handleClaimOrg = useCallback(() => {
     if (!user) return
-    if (!window.confirm(t('claimConfirm'))) return
-    setClaimSubmitting(true)
-    try {
-      const token = await getIdToken()
-      if (!token) return
-      const res = await apiFetch<{ claimId: string; status: string }>(`/orgs/${orgId}/claim`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({}),
-      })
-      setClaimState({ claimable: false, myClaim: { id: res.claimId, status: res.status } })
-    } catch {
-      window.alert(t('claimError'))
-    } finally {
-      setClaimSubmitting(false)
-    }
-  }, [user, orgId, t])
+    setClaimFormError(null)
+    setClaimModalOpen(true)
+  }, [user])
+
+  const handleSubmitClaim = useCallback(
+    async (contact: ClaimContact) => {
+      if (!user) return
+      setClaimSubmitting(true)
+      setClaimFormError(null)
+      try {
+        const token = await getIdToken()
+        if (!token) return
+        const res = await apiFetch<{ claimId: string; status: string }>(`/orgs/${orgId}/claim`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify(contact),
+        })
+        setClaimState({ claimable: false, myClaim: { id: res.claimId, status: res.status } })
+        setClaimModalOpen(false)
+      } catch {
+        setClaimFormError(t('claimError'))
+      } finally {
+        setClaimSubmitting(false)
+      }
+    },
+    [user, orgId, t]
+  )
 
   // Load services when specialist selected
   useEffect(() => {
@@ -330,21 +359,25 @@ export default function OrgPage() {
         setBookError(t('bookError'))
         return
       }
-      await apiFetch(`/marketplace/organizations/${orgId}/bookings`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          specialistId: selectedSpecialist.id,
-          serviceId: selectedService?.id ?? null,
-          slotId: selectedSlot.id,
-          date: selectedSlot.date,
-          startTime: selectedSlot.startTime,
-          endTime: selectedSlot.endTime,
-        }),
-      })
+      const res = await apiFetch<{ payment?: BookingPayment | null }>(
+        `/marketplace/organizations/${orgId}/bookings`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            specialistId: selectedSpecialist.id,
+            serviceId: selectedService?.id ?? null,
+            slotId: selectedSlot.id,
+            date: selectedSlot.date,
+            startTime: selectedSlot.startTime,
+            endTime: selectedSlot.endTime,
+          }),
+        }
+      )
+      setPayment(res.payment ?? null)
       setStep('success')
     } catch (err: any) {
       if (err?.status === 409) {
@@ -566,6 +599,24 @@ export default function OrgPage() {
               </p>
             </div>
           </div>
+        ) : claimState?.myClaim?.status === 'approved' ? (
+          <div className="mb-6 rounded-2xl border border-green-200 dark:border-green-900 bg-green-50 dark:bg-green-950/30 p-5 flex items-start gap-3">
+            <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400 shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-green-800 dark:text-green-300">
+                {t('claimApprovedTitle')}
+              </p>
+              <p className="text-sm text-green-700 dark:text-green-400 mt-1">
+                {t('claimApprovedSub')}
+              </p>
+            </div>
+            <Link
+              href={`/${locale}/b2b`}
+              className="shrink-0 px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-sm font-semibold transition-colors"
+            >
+              {t('claimApprovedCta')}
+            </Link>
+          </div>
         ) : claimState?.claimable ? (
           <div className="mb-6 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 flex items-start gap-3">
             <Building2 className="w-5 h-5 text-gray-500 dark:text-gray-400 shrink-0 mt-0.5" />
@@ -574,6 +625,11 @@ export default function OrgPage() {
                 {t('claimTitle')}
               </p>
               <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{t('claimSub')}</p>
+              {claimState.myClaim?.status === 'rejected' && (
+                <p className="text-sm text-amber-700 dark:text-amber-400 mt-2">
+                  {t('claimRejectedNote')}
+                </p>
+              )}
             </div>
             <button
               onClick={handleClaimOrg}
@@ -728,7 +784,7 @@ export default function OrgPage() {
                 <p className="text-sm">{t('selectService')}</p>
               </div>
             ) : step === 'success' ? (
-              <SuccessPanel locale={locale} t={t} />
+              <SuccessPanel locale={locale} t={t} payment={payment} />
             ) : (
               <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 overflow-hidden">
                 {/* Steps breadcrumb */}
@@ -967,6 +1023,16 @@ export default function OrgPage() {
           onClose={() => setRequestModal(null)}
         />
       )}
+
+      {claimModalOpen && (
+        <ClaimOrgModal
+          defaultName={user?.displayName ?? ''}
+          submitting={claimSubmitting}
+          error={claimFormError}
+          onSubmit={(contact) => void handleSubmitClaim(contact)}
+          onClose={() => setClaimModalOpen(false)}
+        />
+      )}
     </div>
   )
 }
@@ -983,14 +1049,41 @@ function Row({ label, value }: { label: string; value: string }) {
 function SuccessPanel({
   locale,
   t,
+  payment,
 }: {
   locale: string
   t: ReturnType<typeof useTranslations<'marketplace.orgPage'>>
+  payment: BookingPayment | null
 }) {
   return (
     <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-10 text-center">
       <CheckCircle2 className="w-14 h-14 text-emerald-500 mx-auto mb-4" />
       <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{t('bookSuccess')}</h3>
+      {payment && isSafeHttpUrl(payment.paymentUrl) && (
+        <div className="mx-auto mb-6 max-w-sm rounded-xl border border-amber-200 bg-amber-50 p-4 text-left dark:border-amber-900 dark:bg-amber-950/30">
+          <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+            {t('payTitle')}
+          </p>
+          <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
+            {t('payDesc', {
+              time: new Date(payment.dueAt).toLocaleString(locale, {
+                day: 'numeric',
+                month: 'long',
+                hour: '2-digit',
+                minute: '2-digit',
+              }),
+            })}
+          </p>
+          <a
+            href={payment.paymentUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 inline-block rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-700"
+          >
+            {t('payButton', { amount: payment.amount, currency: payment.currency })}
+          </a>
+        </div>
+      )}
       <p className="text-gray-500 text-sm mb-6">{t('loginRequired')}</p>
       <Link
         href={`/${locale}/marketplace`}

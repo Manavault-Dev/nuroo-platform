@@ -57,9 +57,6 @@ export interface ThemePreset {
   tokens: FullThemeTokens
 }
 
-/** Kept for backward compat with tests that reference `.tokens[500]` etc. */
-export type ThemeTokens = FullThemeTokens
-
 export const THEME_PRESETS: Record<PresetId, ThemePreset> = {
   nuroo: {
     id: 'nuroo',
@@ -403,7 +400,7 @@ export function resolvePreset(presetId?: PresetId | null): ThemePreset {
   return THEME_PRESETS[DEFAULT_PRESET_ID]
 }
 
-export function resolveBrandingTokens(
+function resolveBrandingTokens(
   branding?: {
     presetId?: PresetId | null
     generatedThemeTokens?: Record<string, string> | null

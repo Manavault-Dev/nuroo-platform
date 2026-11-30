@@ -1,4 +1,14 @@
 import type { OrgBranding } from './types'
+import type {
+  CreateOrgPostInput,
+  OrgPost,
+  OrgPostPage,
+  PhotoConsents,
+  PhotoEligibility,
+  PostEngagement,
+  ReplyMessage,
+  ReplyThread,
+} from './orgPosts'
 import { captureClientException } from '@/lib/sentryClient'
 
 const API_BASE_URL =
@@ -56,6 +66,28 @@ export interface SpecialistProfile {
   }>
 }
 
+export interface ParentJoinLinkView {
+  link: { code: string; url: string; enabled: boolean; requireApproval: boolean } | null
+  pendingCount: number
+}
+
+type JoinRequestReason =
+  | 'approval_required'
+  | 'ambiguous_match'
+  | 'already_connected'
+  | 'limit_reached'
+
+export interface JoinRequestItem {
+  id: string
+  parentName: string
+  parentEmail: string
+  childName: string
+  dateOfBirth: string
+  reason: JoinRequestReason | string
+  suggestedChild: { id: string; name: string } | null
+  createdAt: string | null
+}
+
 export interface ChildSummary {
   id: string
   name: string
@@ -67,7 +99,7 @@ export interface ChildSummary {
   completedTasksCount: number
 }
 
-export interface ParentInfo {
+interface ParentInfo {
   uid: string
   displayName?: string
   email?: string
@@ -85,7 +117,7 @@ export interface ChildDetail extends ChildSummary {
   }>
 }
 
-export interface SpecialistNote {
+interface SpecialistNote {
   id: string
   childId: string
   orgId: string
@@ -117,12 +149,12 @@ export interface ChildTask {
   groupAssignmentId?: string | null
 }
 
-export type ChildTaskResponse = ChildTask & {
+type ChildTaskResponse = ChildTask & {
   createdAt: string
   updatedAt: string
 }
 
-export interface ActivityDay {
+interface ActivityDay {
   date: string
   tasksAttempted: number
   tasksCompleted: number
@@ -189,7 +221,7 @@ export interface AttendanceRecord {
   markedAt?: string | null
 }
 
-export interface FeeRecord {
+interface FeeRecord {
   childId: string
   childName: string
   amount: number
@@ -269,7 +301,7 @@ export interface NotificationItem {
   }
 }
 
-export interface ActivityFeedResponse {
+interface ActivityFeedResponse {
   items: ActivityFeedItem[]
   nextCursor?: string
 }
@@ -294,9 +326,10 @@ export interface BillingStatusResponse {
   ok: boolean
   active: boolean
   planId: string | null
-  source: 'subscription' | 'free_trial' | null
+  source: 'subscription' | 'free_trial' | 'early_access' | null
   billingStatus:
     | 'trialing'
+    | 'early_access'
     | 'active'
     | 'manual_active'
     | 'past_due'
@@ -339,6 +372,8 @@ export interface BillingStatusResponse {
     trialEndsAt?: string | null
     currentPeriodEnd?: string | null
     cancelAtPeriodEnd?: boolean
+    /** Free pilot access (Early Access Mode); null when not on it. */
+    earlyAccess?: { scope: 'org' | 'platform'; endsAt: string | null } | null
   }
 }
 
@@ -359,6 +394,132 @@ export interface Invoice {
   periodStart?: string
   periodEnd?: string
   branchId?: string | null
+  /** what the invoice is for */
+  sourceType?: InvoiceSourceType
+  sourceId?: string
+  /** money given back; the invoice itself stays paid */
+  refunds?: InvoiceRefund[]
+}
+
+export type RefundMethod = 'provider_cabinet' | 'cash' | 'bank_transfer' | 'other'
+
+export interface InvoiceRefund {
+  id: string
+  amount: number
+  method: RefundMethod
+  /** the organization's reason; a parent does not see it */
+  reason?: string
+  at: string
+}
+
+/** A confirmation of payment (not a fiscal receipt). */
+export interface InvoiceReceipt {
+  number: string
+  invoiceId: string
+  orgName: string
+  parentName: string
+  childName: string
+  description: string
+  amount: number
+  currency: string
+  paidAt: string | null
+  providerPaymentId: string | null
+  fiscal: false
+  refunds: Array<{ id: string; amount: number; method: RefundMethod; at: string }>
+  refundedTotal: number
+  netAmount: number
+}
+
+export type InvoiceSourceType = 'monthly_tuition' | 'booking' | 'course' | 'event_ticket' | 'manual'
+
+/** One entry in the history of an invoice. */
+export interface InvoiceEvent {
+  id: string
+  type: 'created' | 'status_changed' | 'ignored' | 'reminder_sent' | 'refunded'
+  cause:
+    | 'manual'
+    | 'monthly_generation'
+    | 'provider_webhook'
+    | 'reconciliation'
+    | 'staff_refund'
+    | 'booking_checkout'
+    | 'staff_cancel'
+    | 'overdue_check'
+    | 'reminder_schedule'
+  actorRole: 'staff' | 'system' | 'provider'
+  actorId: string | null
+  from: string | null
+  to: string | null
+  transactionId: string | null
+  amount: number | null
+  sourceType: string | null
+  note: string | null
+  at: string
+}
+
+export interface MoneyBucket {
+  count: number
+  amount: number
+}
+
+/** Received, expected and overdue money for a period. */
+export interface InvoiceSummary {
+  from: string
+  to: string
+  received: MoneyBucket
+  expected: MoneyBucket
+  overdue: MoneyBucket
+  refunded: MoneyBucket
+  bySource: Partial<
+    Record<
+      InvoiceSourceType,
+      { received: MoneyBucket; expected: MoneyBucket; overdue: MoneyBucket; refunded: MoneyBucket }
+    >
+  >
+}
+
+export interface InvoiceExportParams {
+  from: string
+  to: string
+  /** list by the due date (default) or by the day the money arrived */
+  basis?: 'due' | 'paid'
+  branchId?: string
+  lang?: 'ru' | 'en'
+}
+
+export type PaymentIncidentKind =
+  | 'invoice_not_found'
+  | 'unmatched_payment'
+  | 'paid_not_confirmed'
+  | 'payment_link_dead'
+  | 'unknown_at_provider'
+  | 'booking_invoice_failed'
+  | 'booking_paid_after_release'
+
+/** A payment problem that needs a person. */
+export interface PaymentIncident {
+  id: string
+  kind: PaymentIncidentKind
+  invoiceId: string
+  transactionId: string
+  status: string
+  createdAt: string
+}
+
+export interface ReconciliationRun {
+  checked: number
+  matched: number
+  healed: number
+  newIncidents: number
+  resolvedIncidents: number
+  errors: number
+  partial: boolean
+  providerConfigured?: boolean
+}
+
+export interface ReconciliationOverview {
+  lastRun: (ReconciliationRun & { at: string | null }) | null
+  incidents: PaymentIncident[]
 }
 
 export interface CreateInvoiceInput {
@@ -518,7 +679,7 @@ export interface ChildIntakeForm {
   filledByParentUid?: string
 }
 
-export interface ImprovedInstructionResult {
+interface ImprovedInstructionResult {
   title: string
   description: string
   instructions: string[]
@@ -688,7 +849,13 @@ export class ApiClient {
     const url = `${this.baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`
     let response: Response
     try {
-      response = await fetch(url, { ...options, headers })
+      // `no-store`: every call here is user-specific. Without it the browser's
+      // HTTP cache (keyed by URL only, not by the Authorization header) can
+      // answer `GET /me` for a freshly signed-in user with the PREVIOUS
+      // user's cached response — the "I switched accounts and it logged me
+      // back into the old profile" bug. This client has its own in-memory
+      // cache (cleared whenever the token changes) for the speed-up.
+      response = await fetch(url, { cache: 'no-store', ...options, headers })
     } catch (error) {
       reportApiError(error, endpoint, options, { failureType: 'network' })
       throw error
@@ -854,6 +1021,93 @@ export class ApiClient {
     )
   }
 
+  async getReconciliation(orgId: string): Promise<ReconciliationOverview> {
+    const res = await this.request<{ ok: boolean } & ReconciliationOverview>(
+      `/orgs/${orgId}/billing/reconciliation`
+    )
+    return { lastRun: res.lastRun, incidents: res.incidents }
+  }
+
+  async reconcileNow(orgId: string): Promise<ReconciliationRun> {
+    const res = await this.request<{ ok: boolean; result: ReconciliationRun }>(
+      `/orgs/${orgId}/billing/reconcile`,
+      { method: 'POST' }
+    )
+    return res.result
+  }
+
+  async resolvePaymentIncident(orgId: string, incidentId: string): Promise<void> {
+    await this.request(`/orgs/${orgId}/billing/incidents/${incidentId}/resolve`, { method: 'POST' })
+  }
+
+  async getBillingReminders(orgId: string): Promise<{ enabled: boolean; schedule: number[] }> {
+    const res = await this.request<{ ok: boolean; enabled: boolean; schedule: number[] }>(
+      `/orgs/${orgId}/billing/reminders`
+    )
+    return { enabled: res.enabled, schedule: res.schedule }
+  }
+
+  async setBillingReminders(orgId: string, enabled: boolean): Promise<void> {
+    await this.request(`/orgs/${orgId}/billing/reminders`, {
+      method: 'PUT',
+      body: JSON.stringify({ enabled }),
+    })
+  }
+
+  async getInvoiceSummary(
+    orgId: string,
+    params: { from: string; to: string; branchId?: string }
+  ): Promise<{ summary: InvoiceSummary; truncated: boolean }> {
+    const qs = new URLSearchParams({ from: params.from, to: params.to })
+    if (params.branchId) qs.set('branchId', params.branchId)
+    const res = await this.request<{ ok: boolean; summary: InvoiceSummary; truncated: boolean }>(
+      `/orgs/${orgId}/invoices/summary?${qs}`
+    )
+    return { summary: res.summary, truncated: res.truncated }
+  }
+
+  /** The invoices of a period as a spreadsheet file, ready to be saved. */
+  async downloadInvoicesCsv(
+    orgId: string,
+    params: InvoiceExportParams,
+    retryAuth = true
+  ): Promise<{ blob: Blob; filename: string }> {
+    if (!this.token) await this.resolveToken(false)
+    const qs = new URLSearchParams({ from: params.from, to: params.to })
+    if (params.basis) qs.set('basis', params.basis)
+    if (params.branchId) qs.set('branchId', params.branchId)
+    if (params.lang) qs.set('lang', params.lang)
+
+    const headers = new Headers()
+    if (this.token) headers.set('Authorization', `Bearer ${this.token}`)
+    const response = await fetch(`${this.baseUrl}/orgs/${orgId}/invoices/export?${qs}`, {
+      cache: 'no-store',
+      headers,
+    })
+
+    if (response.status === 401 && retryAuth && this.tokenProvider) {
+      const previous = this.token
+      const refreshed = await this.resolveToken(true)
+      if (refreshed && refreshed !== previous) return this.downloadInvoicesCsv(orgId, params, false)
+    }
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: `HTTP ${response.status}` }))
+      throw new ApiError(error.error || 'Export failed', response.status, error.code)
+    }
+    const named = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')
+    return {
+      blob: await response.blob(),
+      filename: named?.[1] ?? `nuroo-invoices_${params.from}_${params.to}.csv`,
+    }
+  }
+
+  async getInvoiceEvents(orgId: string, invoiceId: string): Promise<InvoiceEvent[]> {
+    const res = await this.request<{ ok: boolean; events: InvoiceEvent[] }>(
+      `/orgs/${orgId}/invoices/${invoiceId}/events`
+    )
+    return res.events
+  }
+
   async createInvoice(
     orgId: string,
     data: CreateInvoiceInput
@@ -863,6 +1117,29 @@ export class ApiClient {
       method: 'POST',
       body: JSON.stringify(data),
     })
+  }
+
+  /**
+   * Records a refund that was made outside Nuroo (in Finik's cabinet, in cash, by transfer).
+   * `requestId` stays the same for one attempt, so a second click records nothing new.
+   */
+  async recordRefund(
+    orgId: string,
+    invoiceId: string,
+    data: { requestId: string; amount: number; reason: string; method: RefundMethod }
+  ): Promise<{ ok: boolean; invoice: Invoice; duplicate: boolean }> {
+    cache.invalidate(`invoices:${orgId}`)
+    return this.request<{ ok: boolean; invoice: Invoice; duplicate: boolean }>(
+      `/orgs/${orgId}/invoices/${invoiceId}/refunds`,
+      { method: 'POST', body: JSON.stringify(data) }
+    )
+  }
+
+  async getInvoiceReceipt(orgId: string, invoiceId: string): Promise<InvoiceReceipt> {
+    const res = await this.request<{ ok: boolean; receipt: InvoiceReceipt }>(
+      `/orgs/${orgId}/invoices/${invoiceId}/receipt`
+    )
+    return res.receipt
   }
 
   async cancelInvoice(
@@ -972,6 +1249,22 @@ export class ApiClient {
       '/invites/accept',
       { method: 'POST', body: JSON.stringify({ code }) }
     )
+  }
+
+  /**
+   * Public staff-invite lookup (no auth): organization name and role for an
+   * invite code, so the registration page can say where the person is being
+   * invited. Resolves to null for any invalid/expired/used code.
+   */
+  async previewInvite(code: string): Promise<{ orgName: string; role: string } | null> {
+    try {
+      const response = await fetch(`${this.baseUrl}/invites/preview/${encodeURIComponent(code)}`)
+      if (!response.ok) return null
+      const data = await response.json()
+      return data?.ok ? { orgName: data.orgName, role: data.role } : null
+    } catch {
+      return null
+    }
   }
 
   // Children
@@ -1144,6 +1437,24 @@ export class ApiClient {
     )
   }
 
+  // Ownership transfer (owner only): one-time code the new owner redeems via acceptInvite
+  async getOrgTransfer(orgId: string) {
+    return this.request<{ ok: boolean; transfer: { code: string; expiresAt: string } | null }>(
+      `/orgs/${orgId}/transfer`
+    )
+  }
+
+  async createOrgTransfer(orgId: string) {
+    return this.request<{ ok: boolean; transfer: { code: string; expiresAt: string } }>(
+      `/orgs/${orgId}/transfer`,
+      { method: 'POST' }
+    )
+  }
+
+  async cancelOrgTransfer(orgId: string) {
+    return this.request<{ ok: boolean }>(`/orgs/${orgId}/transfer`, { method: 'DELETE' })
+  }
+
   // Self-serve: create org and become org admin
   async createMyOrganization(
     name: string,
@@ -1298,7 +1609,13 @@ export class ApiClient {
   // Child pre-registration + personalized invite (QR/link), org-admin only
   async createChild(
     orgId: string,
-    data: { firstName: string; lastName?: string; branchId?: string | null }
+    data: {
+      firstName: string
+      lastName?: string
+      dateOfBirth?: string
+      gender?: 'male' | 'female' | 'other'
+      branchId?: string | null
+    }
   ) {
     cache.invalidate(`children:${orgId}`)
     return this.request<{ ok: boolean; child: { id: string; name: string } }>(
@@ -1308,6 +1625,55 @@ export class ApiClient {
         body: JSON.stringify(data),
       }
     )
+  }
+
+  // Organization-wide parent join link (one link for the parents' WhatsApp group)
+  async getParentJoinLink(orgId: string) {
+    return this.request<ParentJoinLinkView>(`/orgs/${orgId}/parent-join-link`)
+  }
+
+  async createParentJoinLink(orgId: string) {
+    return this.request<ParentJoinLinkView>(`/orgs/${orgId}/parent-join-link`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
+  }
+
+  async rotateParentJoinLink(orgId: string) {
+    return this.request<ParentJoinLinkView>(`/orgs/${orgId}/parent-join-link/rotate`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
+  }
+
+  async updateParentJoinLink(
+    orgId: string,
+    changes: { enabled?: boolean; requireApproval?: boolean }
+  ) {
+    return this.request<ParentJoinLinkView>(`/orgs/${orgId}/parent-join-link`, {
+      method: 'PATCH',
+      body: JSON.stringify(changes),
+    })
+  }
+
+  async getJoinRequests(orgId: string) {
+    return this.request<{ requests: JoinRequestItem[] }>(`/orgs/${orgId}/join-requests`)
+  }
+
+  /** `childId` links the parent to an existing child; null creates a new child record. */
+  async approveJoinRequest(orgId: string, requestId: string, childId: string | null) {
+    cache.invalidate(`children:${orgId}`)
+    return this.request<{ ok: boolean; childId: string }>(
+      `/orgs/${orgId}/join-requests/${requestId}/approve`,
+      { method: 'POST', body: JSON.stringify({ childId }) }
+    )
+  }
+
+  async rejectJoinRequest(orgId: string, requestId: string) {
+    return this.request<{ ok: boolean }>(`/orgs/${orgId}/join-requests/${requestId}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
   }
 
   async reviewChildInviteClaim(orgId: string, childId: string, approve: boolean) {
@@ -1423,6 +1789,201 @@ export class ApiClient {
       `/orgs/${orgId}/connections/${encodeURIComponent(parentUserId)}`,
       { method: 'DELETE' }
     )
+  }
+
+  // News for parents (organization / group / one child)
+  async listOrgPosts(orgId: string, opts: { cursor?: string | null; limit?: number } = {}) {
+    const qs = new URLSearchParams()
+    if (opts.limit) qs.set('limit', String(opts.limit))
+    if (opts.cursor) qs.set('cursor', opts.cursor)
+    const query = qs.toString()
+    return this.request<OrgPostPage>(`/orgs/${orgId}/posts${query ? `?${query}` : ''}`)
+  }
+
+  async createOrgPost(orgId: string, input: CreateOrgPostInput) {
+    return this.request<OrgPost>(`/orgs/${orgId}/posts`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    })
+  }
+
+  async updateOrgPost(
+    orgId: string,
+    postId: string,
+    patch: { title?: string | null; body?: string }
+  ) {
+    return this.request<OrgPost>(`/orgs/${orgId}/posts/${postId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    })
+  }
+
+  async deleteOrgPost(orgId: string, postId: string) {
+    return this.request<{ ok: boolean }>(`/orgs/${orgId}/posts/${postId}`, { method: 'DELETE' })
+  }
+
+  async getPostEngagement(orgId: string, postId: string) {
+    return this.request<PostEngagement>(`/orgs/${orgId}/posts/${postId}/engagement`)
+  }
+
+  // Private replies from families
+  async listReplyThreads(orgId: string, postId: string) {
+    return this.request<{ threads: ReplyThread[] }>(`/orgs/${orgId}/posts/${postId}/threads`)
+  }
+
+  async getReplyThread(orgId: string, postId: string, parentUid: string) {
+    return this.request<{ messages: ReplyMessage[] }>(
+      `/orgs/${orgId}/posts/${postId}/threads/${parentUid}`
+    )
+  }
+
+  async sendReply(orgId: string, postId: string, parentUid: string, body: string) {
+    return this.request<ReplyMessage>(
+      `/orgs/${orgId}/posts/${postId}/threads/${parentUid}/messages`,
+      { method: 'POST', body: JSON.stringify({ body }) }
+    )
+  }
+
+  async markReplyThreadRead(orgId: string, postId: string, parentUid: string) {
+    return this.request<{ ok: boolean }>(
+      `/orgs/${orgId}/posts/${postId}/threads/${parentUid}/read`,
+      { method: 'POST' }
+    )
+  }
+
+  // Photos in news for parents
+  async uploadPostPhoto(orgId: string, file: File) {
+    const formData = new FormData()
+    formData.append('photo', file)
+
+    if (!this.token) await this.resolveToken(false)
+    const headers = new Headers()
+    if (this.token) headers.set('Authorization', `Bearer ${this.token}`)
+
+    const response = await fetch(`${this.baseUrl}/orgs/${orgId}/posts/media`, {
+      method: 'POST',
+      body: formData,
+      headers,
+      cache: 'no-store',
+    })
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: `HTTP ${response.status}` }))
+      throw new ApiError(error.error || 'Upload failed', response.status, error.code)
+    }
+    return response.json() as Promise<{ mediaId: string; width: number; height: number }>
+  }
+
+  /** Starts a chunked video upload. */
+  async startPostVideo(
+    orgId: string,
+    input: { size: number; mime: string; width?: number; height?: number; duration?: number }
+  ) {
+    return this.request<{ uploadId: string; chunkSize: number; totalChunks: number }>(
+      `/orgs/${orgId}/posts/video`,
+      { method: 'POST', body: JSON.stringify(input) }
+    )
+  }
+
+  async uploadPostVideoChunk(orgId: string, uploadId: string, index: number, part: Blob) {
+    if (!this.token) await this.resolveToken(false)
+    const headers = new Headers({ 'Content-Type': 'application/octet-stream' })
+    if (this.token) headers.set('Authorization', `Bearer ${this.token}`)
+    const response = await fetch(
+      `${this.baseUrl}/orgs/${orgId}/posts/video/${uploadId}/chunks/${index}`,
+      { method: 'POST', body: part, headers, cache: 'no-store' }
+    )
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: `HTTP ${response.status}` }))
+      throw new ApiError(error.error || 'Upload failed', response.status, error.code)
+    }
+  }
+
+  /** Joins the parts; the poster frame (a JPEG) travels with this step. */
+  async finishPostVideo(orgId: string, uploadId: string, poster: Blob | null) {
+    const formData = new FormData()
+    if (poster) formData.append('poster', poster, 'poster.jpg')
+    if (!this.token) await this.resolveToken(false)
+    const headers = new Headers()
+    if (this.token) headers.set('Authorization', `Bearer ${this.token}`)
+    const response = await fetch(`${this.baseUrl}/orgs/${orgId}/posts/video/${uploadId}/finish`, {
+      method: 'POST',
+      body: formData,
+      headers,
+      cache: 'no-store',
+    })
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: `HTTP ${response.status}` }))
+      throw new ApiError(error.error || 'Upload failed', response.status, error.code)
+    }
+    return response.json() as Promise<{ mediaId: string; width: number; height: number }>
+  }
+
+  async cancelPostVideo(orgId: string, uploadId: string) {
+    await this.request(`/orgs/${orgId}/posts/video/${uploadId}`, { method: 'DELETE' }).catch(
+      () => undefined
+    )
+  }
+
+  async getPhotoEligibility(
+    orgId: string,
+    audience: CreateOrgPostInput['audience']
+  ): Promise<PhotoEligibility> {
+    return this.request<PhotoEligibility>(`/orgs/${orgId}/posts/photo-eligibility`, {
+      method: 'POST',
+      body: JSON.stringify({ audience }),
+    })
+  }
+
+  async listPhotoConsents(orgId: string) {
+    return this.request<PhotoConsents>(`/orgs/${orgId}/photo-consents`)
+  }
+
+  async setPhotoConsent(orgId: string, childId: string, granted: boolean) {
+    return this.request<{ ok: boolean; granted: boolean }>(
+      `/orgs/${orgId}/children/${childId}/photo-consent`,
+      { method: 'PUT', body: JSON.stringify({ granted }) }
+    )
+  }
+
+  // Images need the user's login, so a plain <img src> cannot load them: fetch
+  // the bytes with the token and hand the page a local object URL.
+  private blobUrls = new Map<string, Promise<string>>()
+
+  /** Forget fetched pictures — call when a different person signs in. */
+  clearBlobCache() {
+    for (const pending of this.blobUrls.values()) {
+      void pending.then((url) => URL.revokeObjectURL(url)).catch(() => undefined)
+    }
+    this.blobUrls.clear()
+  }
+
+  fetchImageUrl(endpoint: string): Promise<string> {
+    const cached = this.blobUrls.get(endpoint)
+    if (cached) return cached
+
+    const load = async (retryAuth: boolean): Promise<string> => {
+      if (!this.token) await this.resolveToken(false)
+      const headers = new Headers()
+      if (this.token) headers.set('Authorization', `Bearer ${this.token}`)
+      const response = await fetch(`${this.baseUrl}${endpoint}`, { headers, cache: 'no-store' })
+      if (response.status === 401 && retryAuth && this.tokenProvider) {
+        await this.resolveToken(true)
+        return load(false)
+      }
+      if (!response.ok) throw new ApiError('Image failed to load', response.status)
+      return URL.createObjectURL(await response.blob())
+    }
+
+    const pending = load(true)
+    this.blobUrls.set(endpoint, pending)
+    // A failed fetch must not be remembered: the next render may retry.
+    pending.catch(() => this.blobUrls.delete(endpoint))
+    return pending
+  }
+
+  /** A post photo as seen by staff (the uploader, or an admin). */
+  postPhotoUrl(orgId: string, mediaId: string, size: 'thumb' | 'full') {
+    return this.fetchImageUrl(`/orgs/${orgId}/posts/media/${mediaId}?size=${size}`)
   }
 
   // Groups
@@ -2516,6 +3077,8 @@ export class ApiClient {
         intakeFormId: string | null
         notes: string | null
         cancelReason: string | null
+        paymentStatus?: 'pending' | 'paid' | 'released' | null
+        paymentDueAt?: string | null
         createdAt: string
         updatedAt: string
       }[]

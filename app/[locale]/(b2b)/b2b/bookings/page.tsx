@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import clsx from 'clsx'
+import { EmptyState, SoftPill } from '@/components/ui/soft'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -72,6 +73,9 @@ interface Booking {
   intakeFormId: string | null
   notes: string | null
   cancelReason: string | null
+  /** payment through Finik: absent when nothing is charged */
+  paymentStatus?: 'pending' | 'paid' | 'released' | null
+  paymentDueAt?: string | null
 }
 
 interface TeamMember {
@@ -103,14 +107,14 @@ type WeekSchedule = Record<string, DaySchedule>
 const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
 
 const STATUS_CONFIG: Record<BookingStatus, { bg: string; text: string; icon: LucideIcon }> = {
-  pending: { bg: 'bg-amber-50', text: 'text-amber-700', icon: AlertCircle },
+  pending: { bg: 'bg-amber-100', text: 'text-amber-700', icon: AlertCircle },
   confirmed: {
-    bg: 'bg-teal-50',
-    text: 'text-teal-700',
+    bg: 'bg-emerald-100',
+    text: 'text-emerald-700',
     icon: CheckCircle2,
   },
   completed: { bg: 'bg-gray-100', text: 'text-gray-600', icon: CheckCircle2 },
-  cancelled: { bg: 'bg-red-50', text: 'text-red-600', icon: XCircle },
+  cancelled: { bg: 'bg-rose-100', text: 'text-rose-600', icon: XCircle },
 }
 
 function formatDate(iso: string, locale: string) {
@@ -387,10 +391,10 @@ function BookingsTab({
             key={f.value}
             onClick={() => setFilter(f.value)}
             className={clsx(
-              'px-4 py-1.5 rounded-full text-sm font-semibold transition-colors',
+              'min-h-[40px] px-5 py-2 rounded-full text-sm font-semibold transition-all',
               filter === f.value
-                ? 'bg-primary-600 text-white'
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                ? 'bg-primary-600 text-white shadow-md shadow-primary-600/20'
+                : 'bg-white text-gray-600 border border-gray-200 hover:border-gray-300 hover:bg-gray-50'
             )}
           >
             {f.label}
@@ -422,11 +426,12 @@ function BookingsTab({
           <Loader2 className="w-8 h-8 text-primary-500 animate-spin" />
         </div>
       ) : bookings.length === 0 ? (
-        <div className="text-center py-16">
-          <CalendarDays className="w-14 h-14 mx-auto mb-4 text-gray-200" />
-          <p className="font-semibold text-gray-500">{t('emptyBookingsTitle')}</p>
-          <p className="text-sm text-gray-400 mt-1">{t('emptyBookingsDescription')}</p>
-        </div>
+        <EmptyState
+          icon={CalendarDays}
+          tone="amber"
+          title={t('emptyBookingsTitle')}
+          hint={t('emptyBookingsDescription')}
+        />
       ) : (
         <div className="space-y-3">
           {bookings.map((b) => {
@@ -435,11 +440,11 @@ function BookingsTab({
             return (
               <div
                 key={b.id}
-                className="bg-white border border-gray-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center gap-4"
+                className="bg-white border border-gray-100 rounded-3xl p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col sm:flex-row sm:items-center gap-4"
               >
                 <div className="flex items-center gap-3 sm:w-44 flex-shrink-0">
-                  <div className="w-10 h-10 rounded-xl bg-primary-50 flex items-center justify-center">
-                    <Calendar className="w-5 h-5 text-primary-600" />
+                  <div className="w-12 h-12 rounded-2xl bg-primary-100 flex items-center justify-center">
+                    <Calendar className="w-6 h-6 text-primary-600" />
                   </div>
                   <div>
                     <p className="text-sm font-bold text-gray-900">{formatDate(b.date, locale)}</p>
@@ -452,6 +457,23 @@ function BookingsTab({
                 <div className="flex-1 min-w-0 space-y-1.5">
                   <div className="flex items-center gap-2 flex-wrap">
                     <StatusBadge status={b.status} label={t(`status.${b.status}`)} />
+                    {b.paymentStatus === 'pending' &&
+                      (b.status === 'pending' || b.status === 'confirmed') && (
+                        <SoftPill tone="amber">
+                          {t('paymentPending')}
+                          {b.paymentDueAt
+                            ? ` · ${new Date(b.paymentDueAt).toLocaleString(locale, {
+                                day: 'numeric',
+                                month: 'short',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}`
+                            : ''}
+                        </SoftPill>
+                      )}
+                    {b.paymentStatus === 'paid' && (
+                      <SoftPill tone="emerald">{t('paymentPaid')}</SoftPill>
+                    )}
                     {b.intakeStatus && b.intakeStatus !== 'not_required' && (
                       <IntakeBadge
                         status={b.intakeStatus}
@@ -477,10 +499,10 @@ function BookingsTab({
                           key={s}
                           onClick={() => handleStatus(b, s)}
                           className={clsx(
-                            'px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors',
+                            'min-h-[40px] px-4 py-2 rounded-2xl text-sm font-semibold transition-colors',
                             s === 'cancelled'
-                              ? 'text-red-600 bg-red-50 hover:bg-red-100'
-                              : 'text-teal-700 bg-teal-50 hover:bg-teal-100'
+                              ? 'text-rose-600 bg-rose-50 hover:bg-rose-100'
+                              : 'text-white bg-primary-600 hover:bg-primary-700 shadow-sm'
                           )}
                         >
                           {t(`actions.${s}`)}
@@ -1914,11 +1936,7 @@ export default function BookingsPage() {
     <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-          <CalendarDays className="w-6 h-6 text-primary-600" />
-          {t('title')}
-        </h1>
-        <p className="text-sm text-gray-400 mt-1">
+        <p className="text-sm text-gray-500">
           {t('subtitlePrefix')}{' '}
           <button
             onClick={() => setTab('services')}
@@ -1938,15 +1956,15 @@ export default function BookingsPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-gray-100 rounded-xl p-1 w-fit">
+      <div className="flex gap-1 bg-gray-100 rounded-2xl p-1.5 w-fit max-w-full overflow-x-auto">
         {TABS.map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
             className={clsx(
-              'px-5 py-2 rounded-lg text-sm font-semibold transition-all',
+              'min-h-[40px] px-5 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap',
               tab === t.id
-                ? 'bg-white text-gray-900 shadow-sm'
+                ? 'bg-white text-primary-700 shadow-sm'
                 : 'text-gray-500 hover:text-gray-700'
             )}
           >

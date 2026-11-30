@@ -53,12 +53,3 @@ export const ORG_CATEGORIES: OrgCategory[] = [
     ky: 'Физикалык терапия',
   },
 ]
-
-/** Resolve a stored category key to a display label in the given locale. */
-export function resolveCategoryLabel(key: string, locale = 'en'): string {
-  const entry = ORG_CATEGORIES.find((c) => c.key === key)
-  if (!entry) return key
-  if (locale === 'ru') return entry.ru
-  if (locale === 'ky') return entry.ky
-  return entry.en
-}

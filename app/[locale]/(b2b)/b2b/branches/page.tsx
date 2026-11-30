@@ -196,15 +196,8 @@ export default function BranchesPage() {
     <PlanGate feature="branches">
       <div className="p-4 sm:p-6 lg:p-8">
         {/* Header */}
-        <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-              <GitBranch className="w-7 h-7 text-primary-600" />
-              {t('title')}
-            </h1>
-            <p className="text-sm text-gray-500 mt-1">{t('subtitle')}</p>
-          </div>
-          {isAdmin && (
+        {isAdmin && (
+          <div className="mb-6 flex justify-end">
             <button
               onClick={openCreate}
               className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors text-sm font-medium"
@@ -212,8 +205,8 @@ export default function BranchesPage() {
               <Plus className="w-4 h-4" />
               {t('addBranch')}
             </button>
-          )}
-        </div>
+          </div>
+        )}
 
         {error && (
           <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">

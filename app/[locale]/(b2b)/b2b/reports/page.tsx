@@ -461,11 +461,7 @@ function ReportsContent() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8">
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-          <BarChart3 className="w-7 h-7 text-primary-600" />
-          {t('title')}
-        </h1>
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-end gap-4">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-sm text-gray-600">{t('period')}</span>
           <select
