@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { requireParentOrgAccess } from '../content/orgContentParent.service.js'
+import { diffIntake, INFO_SOURCES } from './intakeHistory.js'
+import { isSpecialistAssignedToChild } from './childStaffAccess.js'
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -121,6 +123,10 @@ const intakeSchema = z.object({
   // 11. Additional
   additionalInfo: z.string().max(2000).optional(),
 
+  // Who wrote it down, when someone other than the parent filled it in.
+  infoSource: z.enum(INFO_SOURCES).optional(),
+  sourceNote: z.string().max(300).optional(),
+
   // Set to true only when the parent explicitly submits the completed form.
   // Intermediate "next step" saves must NOT set this.
   submitted: z.boolean().optional(),
@@ -142,14 +148,20 @@ async function resolveIntakeAccess(
   uid: string,
   orgId: string,
   childId: string
-): Promise<{ resolvedChildId: string; isParent: boolean } | null> {
+): Promise<{
+  resolvedChildId: string
+  isParent: boolean
+  staffRole?: 'org_admin' | 'specialist'
+} | null> {
   // ── Try org member first (specialist / admin) ──────────────────────────────
   const memberSnap = await db.doc(`organizations/${orgId}/members/${uid}`).get()
   if (memberSnap.exists && memberSnap.data()?.status === 'active') {
+    const rawRole = memberSnap.data()?.role
+    const staffRole = rawRole === 'org_admin' || rawRole === 'admin' ? 'org_admin' : 'specialist'
     // Org member: resolve childId directly or via parentUserId fallback
     const directSnap = await db.doc(`organizations/${orgId}/children/${childId}`).get()
     if (directSnap.exists) {
-      return { resolvedChildId: childId, isParent: false }
+      return { resolvedChildId: childId, isParent: false, staffRole }
     }
     // Fallback: childId is actually a parentUserId
     const byParent = await db
@@ -158,7 +170,7 @@ async function resolveIntakeAccess(
       .limit(1)
       .get()
     if (!byParent.empty) {
-      return { resolvedChildId: byParent.docs[0].id, isParent: false }
+      return { resolvedChildId: byParent.docs[0].id, isParent: false, staffRole }
     }
     return null
   }
@@ -284,6 +296,8 @@ const intakeBodySchema = {
     groupDifficulties: { type: 'string' },
     selfCareSkills: { type: 'array', items: { type: 'string' } },
     additionalInfo: { type: 'string' },
+    infoSource: { type: 'string', enum: [...INFO_SOURCES] },
+    sourceNote: { type: 'string' },
     submitted: { type: 'boolean' },
   },
   additionalProperties: true,
@@ -296,6 +310,10 @@ const intakeDataSchema = {
     filledAt: { type: ['string', 'null'] },
     updatedAt: { type: ['string', 'null'] },
     filledByParentUid: { type: 'string' },
+    completedByStaffUid: { type: 'string' },
+    lastEditedBy: { type: 'string' },
+    lastEditedByRole: { type: 'string' },
+    lastEditedAt: { type: ['string', 'null'] },
   },
   additionalProperties: true,
 } as const
@@ -353,6 +371,8 @@ export const childrenIntakeRoute: import('fastify').FastifyPluginAsync = async (
             ...data,
             filledAt: data.filledAt?.toDate?.()?.toISOString?.() ?? data.filledAt ?? null,
             updatedAt: data.updatedAt?.toDate?.()?.toISOString?.() ?? data.updatedAt ?? null,
+            lastEditedAt:
+              data.lastEditedAt?.toDate?.()?.toISOString?.() ?? data.lastEditedAt ?? null,
           },
         }
       } catch (err: unknown) {
@@ -414,24 +434,70 @@ export const childrenIntakeRoute: import('fastify').FastifyPluginAsync = async (
           return reply.code(400).send({ error: 'Invalid intake data', details: parse.error.errors })
         }
 
+        // A specialist changes only their own children; an administrator any child of the organization.
+        if (!access.isParent && access.staffRole === 'specialist') {
+          const mine = await isSpecialistAssignedToChild(
+            db,
+            request.user.uid,
+            orgId,
+            access.resolvedChildId
+          )
+          if (!mine) {
+            return reply.code(403).send({ error: 'Child is not assigned to you' })
+          }
+        }
+
         const now = new Date()
         const ref = db.doc(`organizations/${orgId}/children/${access.resolvedChildId}/intake/main`)
         const snap = await ref.get()
         const isNew = !snap.exists
+        const before = snap.data()
 
         // Strip the `submitted` flag — it's a signal, not a stored field
         const { submitted, ...formData } = parse.data
+        const byRole = access.isParent ? 'parent' : (access.staffRole ?? 'specialist')
 
         await ref.set(
           {
             ...formData,
             updatedAt: now,
-            // Only set filledAt when the parent explicitly submits the completed form.
+            lastEditedBy: request.user.uid,
+            lastEditedByRole: byRole,
+            lastEditedAt: now,
+            // Only set filledAt when the form is explicitly submitted as complete.
             // Intermediate "Next step" saves must NOT mark the form as filled.
-            ...(submitted ? { filledAt: now, filledByParentUid: request.user.uid } : {}),
+            ...(submitted && access.isParent
+              ? { filledAt: now, filledByParentUid: request.user.uid }
+              : {}),
+            // A specialist who completes it from what the parent told them: marked filled,
+            // without taking the place of a parent who had filled it in themselves.
+            ...(submitted && !access.isParent
+              ? { filledAt: before?.filledAt ?? now, completedByStaffUid: request.user.uid }
+              : {}),
           },
           { merge: true }
         )
+
+        // Every change a specialist or administrator makes is kept: who, what, from what to what,
+        // and where the information came from. (A parent's own step-by-step saves are not logged.)
+        const changes = diffIntake(before, formData)
+        if (!access.isParent && (Object.keys(changes).length > 0 || submitted)) {
+          await ref
+            .collection('history')
+            .add({
+              at: now,
+              byUid: request.user.uid,
+              byRole,
+              changes,
+              infoSource: parse.data.infoSource ?? null,
+              sourceNote: parse.data.sourceNote ?? null,
+              completed: submitted === true,
+            })
+            .catch((err: unknown) => {
+              // the answers are saved; a failed log must not undo them, but it must be seen
+              fastify.log.error({ err, orgId }, '[intake] could not write the change history')
+            })
+        }
 
         fastify.log.info(
           { orgId, resolvedChildId: access.resolvedChildId, isParent: access.isParent, isNew },
@@ -442,6 +508,74 @@ export const childrenIntakeRoute: import('fastify').FastifyPluginAsync = async (
       } catch (err: unknown) {
         fastify.log.error({ err }, 'Failed to save intake form')
         return reply.code(500).send({ error: 'Failed to save intake form' })
+      }
+    }
+  )
+
+  /**
+   * GET /orgs/:orgId/children/:childId/intake/history
+   * Who changed which answers, newest first. For the organization's staff only.
+   */
+  fastify.get<{ Params: { orgId: string; childId: string } }>(
+    '/orgs/:orgId/children/:childId/intake/history',
+    {
+      schema: {
+        tags: ['Children'],
+        summary: "The history of changes to a child's intake form (organization staff)",
+        params: orgIdChildIdParamsSchema,
+        response: { 401: errorResponseSchema, 403: errorResponseSchema, 500: errorResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      try {
+        if (!request.user) return reply.code(401).send({ error: 'Unauthorized' })
+        const { orgId, childId } = request.params
+        const db = getFirestore()
+
+        const access = await resolveIntakeAccess(db, request.user.uid, orgId, childId)
+        if (!access || access.isParent) {
+          return reply.code(403).send({ error: 'No access to this child intake history' })
+        }
+
+        const snap = await db
+          .collection(
+            `organizations/${orgId}/children/${access.resolvedChildId}/intake/main/history`
+          )
+          .orderBy('at', 'desc')
+          .limit(50)
+          .get()
+
+        const uids = [
+          ...new Set(snap.docs.map((d) => String(d.data().byUid ?? '')).filter(Boolean)),
+        ]
+        const names = new Map<string, string>()
+        await Promise.all(
+          uids.map(async (uid) => {
+            const u = (await db.doc(`users/${uid}`).get()).data()
+            names.set(uid, String(u?.name || u?.fullName || u?.displayName || ''))
+          })
+        )
+
+        return {
+          ok: true,
+          entries: snap.docs.map((d) => {
+            const data = d.data()
+            return {
+              id: d.id,
+              at: data.at?.toDate?.()?.toISOString?.() ?? data.at ?? null,
+              byUid: data.byUid ?? null,
+              byName: names.get(String(data.byUid ?? '')) ?? '',
+              byRole: data.byRole ?? null,
+              changes: data.changes ?? {},
+              infoSource: data.infoSource ?? null,
+              sourceNote: data.sourceNote ?? null,
+              completed: data.completed === true,
+            }
+          }),
+        }
+      } catch (err: unknown) {
+        fastify.log.error({ err }, 'Failed to get intake history')
+        return reply.code(500).send({ error: 'Failed to get intake history' })
       }
     }
   )
