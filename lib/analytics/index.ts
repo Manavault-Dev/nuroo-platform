@@ -48,6 +48,16 @@ export const Analytics = {
   paymentRecorded: () => track('payment_recorded'),
   attendanceRecorded: () => track('attendance_recorded'),
 
+  // News for parents — IDs and categories only, never names or post text
+  orgPostPublished: (params: { postType: string; audienceType: string }) =>
+    track('organization_post_published', {
+      post_type: params.postType,
+      audience_type: params.audienceType,
+      source: 'organization_portal',
+    }),
+  orgPostDeleted: () => track('organization_post_deleted', { source: 'organization_portal' }),
+  orgPostReplied: () => track('organization_post_replied', { source: 'organization_portal' }),
+
   // Parent-invitation funnel — the steps before a parent is connected. Surfaces and
   // sources only: never tokens, names or ids.
   parentInviteViewed: (params: { platform: string }) =>

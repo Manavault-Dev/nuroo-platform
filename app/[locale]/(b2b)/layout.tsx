@@ -125,6 +125,8 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
     lastBillingUid.current = activeUid
     setBillingData(null)
     billingFetchedForOrg.current = null
+    // Pictures fetched for the previous person must not linger for the next.
+    apiClient.clearBlobCache()
   }, [activeUid])
 
   // Fetch billing status once per org (not on every navigation)
