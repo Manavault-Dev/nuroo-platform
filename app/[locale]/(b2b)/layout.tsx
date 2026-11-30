@@ -354,8 +354,10 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
                   daysRemaining={subscriptionState.daysRemaining}
                 />
               )}
+              {/* No z-index on <main>: it would make every dialog inside a page (z-50 and up) rank
+                  below the top bar (z-45), and the top of the dialog would hide under it. */}
               <main
-                className="flex-1 overflow-auto relative z-0 min-h-0"
+                className="flex-1 overflow-auto relative min-h-0"
                 style={{ touchAction: 'pan-y' }}
               >
                 {children}
