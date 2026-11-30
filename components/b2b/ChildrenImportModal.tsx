@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslations } from 'next-intl'
 import { X, Upload, Loader2, Check, AlertCircle, Download, Copy } from 'lucide-react'
 import { apiClient, type ImportChildRow, type ImportChildRowData } from '@/lib/b2b/api'
@@ -112,7 +113,9 @@ export function ChildrenImportModal({
     }
   }
 
-  return (
+  // Rendered into <body>: the dashboard's <main> is its own stacking context (z-0),
+  // which would otherwise leave the top bar and sidebar bright above the backdrop.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
@@ -290,6 +293,7 @@ export function ChildrenImportModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

@@ -1363,7 +1363,13 @@ export class ApiClient {
   // Child pre-registration + personalized invite (QR/link), org-admin only
   async createChild(
     orgId: string,
-    data: { firstName: string; lastName?: string; branchId?: string | null }
+    data: {
+      firstName: string
+      lastName?: string
+      dateOfBirth?: string
+      gender?: 'male' | 'female' | 'other'
+      branchId?: string | null
+    }
   ) {
     cache.invalidate(`children:${orgId}`)
     return this.request<{ ok: boolean; child: { id: string; name: string } }>(

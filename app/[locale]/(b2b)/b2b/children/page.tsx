@@ -16,8 +16,12 @@ import {
   Pencil,
   Check,
   X,
+  UserPlus,
+  Upload,
 } from 'lucide-react'
 import { useAlert } from '@/components/ui/AlertDialog'
+import { AddChildModal } from '@/components/b2b/AddChildModal'
+import { ChildrenImportModal } from '@/components/b2b/ChildrenImportModal'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -63,9 +67,11 @@ function StatusPill({ status, label }: { status: Status; label: string }) {
 export default function ChildrenPage() {
   const router = useRouter()
   const t = useTranslations('b2b.pages.children')
-  const { profile, orgId, isLoading } = usePageAuth()
+  const { profile, orgId, isAdmin, isLoading } = usePageAuth()
   const [children, setChildren] = useState<ChildSummary[]>([])
   const [loading, setLoading] = useState(true)
+  const [showAddModal, setShowAddModal] = useState(false)
+  const [showImportModal, setShowImportModal] = useState(false)
   const [query, setQuery] = useState('')
   const [removingChildId, setRemovingChildId] = useState<string | null>(null)
   const [editingChildId, setEditingChildId] = useState<string | null>(null)
@@ -90,6 +96,18 @@ export default function ChildrenPage() {
         .finally(() => setLoading(false))
     }
   }, [isLoading, profile, orgId, router])
+
+  // After adding or importing, reload from the server: the list is derived there
+  // (names, branch scope), so a local push would drift from what a refresh shows.
+  const reloadChildren = () => {
+    if (!orgId) return
+    apiClient
+      .getChildren(orgId)
+      .then((data) => setChildren(data))
+      .catch(() => {
+        // The child was created; a failed refresh heals on the next page load.
+      })
+  }
 
   const handleRemove = async (childId: string, e: React.MouseEvent) => {
     e.preventDefault()
@@ -157,14 +175,28 @@ export default function ChildrenPage() {
   return (
     <div className="p-6 lg:p-8 w-full">
       {/* Header */}
-      <div className="mb-6 flex items-start justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-gray-900">{t('title')}</h1>
-          <p className="text-sm text-gray-400 mt-0.5">
-            {children.length} {children.length === 1 ? t('childAssigned') : t('childrenAssigned')}
-          </p>
+      {isAdmin && (
+        <div className="mb-6 flex justify-end">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowImportModal(true)}
+              className="hidden sm:flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-xl hover:bg-gray-50"
+            >
+              <Upload className="w-4 h-4" />
+              {t('importFromFile')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="flex items-center gap-2 px-3.5 py-2 text-sm font-semibold text-white bg-primary-600 rounded-xl hover:bg-primary-700"
+            >
+              <UserPlus className="w-4 h-4" />
+              {t('addChildButton')}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Stats row */}
       {children.length > 0 && (
@@ -247,8 +279,22 @@ export default function ChildrenPage() {
           <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center mx-auto mb-4">
             <Users className="w-6 h-6 text-gray-400" />
           </div>
-          <h3 className="text-sm font-semibold text-gray-900 mb-1">{t('noChildrenAssigned')}</h3>
-          <p className="text-sm text-gray-400 max-w-xs mx-auto">{t('assignedToOrg')}</p>
+          <h3 className="text-sm font-semibold text-gray-900 mb-1">
+            {isAdmin ? t('emptyTitle') : t('noChildrenAssigned')}
+          </h3>
+          <p className="text-sm text-gray-400 max-w-xs mx-auto">
+            {isAdmin ? t('emptyHint') : t('assignedToOrg')}
+          </p>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="mt-5 inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-primary-600 rounded-xl hover:bg-primary-700"
+            >
+              <UserPlus className="w-4 h-4" />
+              {t('addChildButton')}
+            </button>
+          )}
         </div>
       ) : filtered.length === 0 ? (
         <div className="bg-white border border-gray-100 rounded-xl p-12 text-center">
@@ -378,6 +424,23 @@ export default function ChildrenPage() {
             )
           })}
         </div>
+      )}
+
+      {isAdmin && orgId && (
+        <>
+          <AddChildModal
+            isOpen={showAddModal}
+            onClose={() => setShowAddModal(false)}
+            orgId={orgId}
+            onCreated={reloadChildren}
+          />
+          <ChildrenImportModal
+            isOpen={showImportModal}
+            onClose={() => setShowImportModal(false)}
+            orgId={orgId}
+            onImported={reloadChildren}
+          />
+        </>
       )}
     </div>
   )
