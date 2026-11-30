@@ -983,6 +983,22 @@ export class ApiClient {
     )
   }
 
+  /**
+   * Public staff-invite lookup (no auth): organization name and role for an
+   * invite code, so the registration page can say where the person is being
+   * invited. Resolves to null for any invalid/expired/used code.
+   */
+  async previewInvite(code: string): Promise<{ orgName: string; role: string } | null> {
+    try {
+      const response = await fetch(`${this.baseUrl}/invites/preview/${encodeURIComponent(code)}`)
+      if (!response.ok) return null
+      const data = await response.json()
+      return data?.ok ? { orgName: data.orgName, role: data.role } : null
+    } catch {
+      return null
+    }
+  }
+
   // Children
   async getChildren(orgId: string) {
     return this.cachedRequest<ChildSummary[]>(

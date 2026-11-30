@@ -78,6 +78,66 @@ function buildSpecialistData(
 }
 
 export const invitesAcceptRoute: FastifyPluginAsync = async (fastify) => {
+  // GET /invites/preview/:code — public. Lets the registration page tell a
+  // would-be specialist WHERE they are being invited (organization name and
+  // role) before they create an account. Only the organization's public name
+  // and the role are returned; every failure is the same 404 so the endpoint
+  // cannot be used to tell which codes exist, are expired or are used up.
+  fastify.get<{ Params: { code: string } }>(
+    '/invites/preview/:code',
+    {
+      config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+      schema: {
+        tags: ['Invitations'],
+        summary: 'Preview a staff invite code (organization name and role) before signing up',
+        params: {
+          type: 'object',
+          required: ['code'],
+          properties: { code: { type: 'string', minLength: 1, maxLength: 20 } },
+        },
+        response: {
+          200: {
+            type: 'object',
+            required: ['ok', 'orgName', 'role'],
+            properties: {
+              ok: { type: 'boolean' },
+              orgName: { type: 'string' },
+              role: { type: 'string', enum: ['org_admin', 'specialist'] },
+            },
+          },
+          404: errorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const notFound = () => reply.code(404).send({ error: 'Invalid or expired invite' })
+      const db = getFirestore()
+      const code = normalizeInviteCode(request.params.code)
+
+      const inviteSnap = await db.doc(`${COLLECTIONS.INVITES}/${code}`).get()
+      if (!inviteSnap.exists) return notFound()
+
+      const invite = inviteSnap.data()!
+      if (
+        !validateInviteActive(invite.isActive) ||
+        !validateInviteExpiration(invite.expiresAt) ||
+        !validateInviteUsage(invite.usedCount || 0, invite.maxUses) ||
+        typeof invite.orgId !== 'string'
+      ) {
+        return notFound()
+      }
+
+      const orgSnap = await db.doc(`${COLLECTIONS.ORGANIZATIONS}/${invite.orgId}`).get()
+      if (!orgSnap.exists || !orgSnap.data()?.isActive) return notFound()
+
+      return {
+        ok: true,
+        orgName: (orgSnap.data()?.name as string) || '',
+        role: normalizeRole(invite.role),
+      }
+    }
+  )
+
   fastify.post<{ Body: z.infer<typeof acceptInviteSchema> }>(
     '/invites/accept',
     {
