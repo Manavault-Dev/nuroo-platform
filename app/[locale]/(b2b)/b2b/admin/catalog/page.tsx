@@ -6,7 +6,18 @@ import { useRouter } from '@/i18n/navigation'
 import { useAuth } from '@/lib/b2b/AuthContext'
 import { db as _db } from '@/lib/firebase/config'
 import { doc, getDoc, type Firestore } from 'firebase/firestore'
-import { Building2, Check, Copy, Key, Loader2, MapPinOff, Pencil, Trash2, X } from 'lucide-react'
+import {
+  Building2,
+  Check,
+  Copy,
+  ImagePlus,
+  Key,
+  Loader2,
+  MapPinOff,
+  Pencil,
+  Trash2,
+  X,
+} from 'lucide-react'
 import {
   catalogFetch,
   type BulkResult,
@@ -46,6 +57,7 @@ export default function CatalogAdminPage() {
   const [summary, setSummary] = useState<ImportSummary | null>(null)
 
   const [editing, setEditing] = useState<CatalogListing | null>(null)
+  const [creating, setCreating] = useState(false)
   const [transfer, setTransfer] = useState<{
     name: string
     code: string
@@ -182,14 +194,28 @@ export default function CatalogAdminPage() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto">
-      <h1 className="text-xl font-bold text-gray-900 mb-1">Каталог организаций</h1>
       <p className="text-sm text-gray-500 mb-6">
         Карточки без владельца: сразу видны в маркетплейсе, аккаунт для каждой не нужен. Когда
         организация согласится работать с Nuroo, создайте код передачи и отправьте ей.
       </p>
 
       <section className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 mb-6">
-        <h2 className="font-semibold text-gray-900 mb-1">Добавить организации</h2>
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+          <div>
+            <h2 className="font-semibold text-gray-900">Добавить организацию</h2>
+            <p className="text-xs text-gray-500 mt-0.5">
+              По одной — с логотипом, обложкой и галереей фото. Списком — ниже.
+            </p>
+          </div>
+          <button
+            onClick={() => setCreating(true)}
+            className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white text-sm rounded-lg hover:bg-primary-700"
+          >
+            <ImagePlus className="w-4 h-4" />
+            Добавить с фото
+          </button>
+        </div>
+        <h3 className="text-sm font-medium text-gray-800 mb-1">Загрузить списком</h3>
         <p className="text-xs text-gray-500 mb-3">
           Вставьте строки из Excel или Google Sheets (первая строка: Название, Город, Адрес,
           Телефон, WhatsApp, Сайт, Категории, Описание) или выберите файл CSV. Повторная загрузка
@@ -338,13 +364,18 @@ export default function CatalogAdminPage() {
         </div>
       )}
 
-      {editing && (
+      {(editing || creating) && (
         <CatalogEditModal
           listing={editing}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
+          onClose={() => {
             setEditing(null)
+            setCreating(false)
+          }}
+          onSaved={(warning) => {
+            setEditing(null)
+            setCreating(false)
             void load()
+            if (warning) window.alert(warning)
           }}
         />
       )}

@@ -6,6 +6,7 @@ import { ImagePlus, Loader2, Trash2, X } from 'lucide-react'
 import {
   catalogFetch,
   imageFileToDataUrl,
+  type BulkResult,
   type CatalogListing,
 } from '@/components/b2b/admin/catalogApi'
 
@@ -23,28 +24,34 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
+/**
+ * Edits an existing catalog listing, or — with `listing={null}` — creates a new one
+ * with its logo, cover and gallery in one go (the paste/CSV import has no pictures).
+ */
 export function CatalogEditModal({
   listing,
   onClose,
   onSaved,
 }: {
-  listing: CatalogListing
+  listing: CatalogListing | null
   onClose: () => void
-  onSaved: () => void
+  /** `warning` is set when the listing was saved but something secondary failed. */
+  onSaved: (warning?: string) => void
 }) {
+  const isCreate = listing === null
   const [form, setForm] = useState({
-    name: listing.name,
-    city: listing.city ?? '',
-    address: listing.address ?? '',
-    contactPhone: listing.contactPhone ?? '',
-    whatsappNumber: listing.whatsappNumber ?? '',
-    websiteUrl: listing.websiteUrl ?? '',
-    categories: listing.categories.join(', '),
-    description: listing.description ?? '',
+    name: listing?.name ?? '',
+    city: listing?.city ?? '',
+    address: listing?.address ?? '',
+    contactPhone: listing?.contactPhone ?? '',
+    whatsappNumber: listing?.whatsappNumber ?? '',
+    websiteUrl: listing?.websiteUrl ?? '',
+    categories: listing?.categories.join(', ') ?? '',
+    description: listing?.description ?? '',
   })
-  const [logo, setLogo] = useState<string | null>(listing.logoUrl)
-  const [cover, setCover] = useState<string | null>(listing.coverImageUrl)
-  const [photos, setPhotos] = useState<string[]>(listing.photos)
+  const [logo, setLogo] = useState<string | null>(listing?.logoUrl ?? null)
+  const [cover, setCover] = useState<string | null>(listing?.coverImageUrl ?? null)
+  const [photos, setPhotos] = useState<string[]>(listing?.photos ?? [])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -66,40 +73,95 @@ export function CatalogEditModal({
     setPhotos((prev) => [...prev, ...urls].slice(0, MAX_PHOTOS))
   }
 
+  const splitCategories = (value: string) =>
+    value
+      .split(/[,;]/)
+      .map((c) => c.trim())
+      .filter(Boolean)
+
+  const create = async () => {
+    const row: Record<string, unknown> = { name: form.name.trim() }
+    for (const key of [
+      'city',
+      'address',
+      'contactPhone',
+      'whatsappNumber',
+      'websiteUrl',
+      'description',
+    ] as const) {
+      const value = form[key].trim()
+      if (value) row[key] = value
+    }
+    const categories = splitCategories(form.categories)
+    if (categories.length > 0) row.categories = categories
+    if (logo) row.logoUrl = logo
+
+    const res = await catalogFetch<{ results: BulkResult[] }>('/admin/orgs/import/bulk', {
+      method: 'POST',
+      body: JSON.stringify({ rows: [row] }),
+    })
+    const result = res.results[0]
+    if (!result || result.status === 'error') {
+      throw new Error(result?.error || 'Не удалось создать организацию')
+    }
+    if (result.status === 'duplicate') {
+      throw new Error('Организация с таким названием и адресом уже есть в каталоге')
+    }
+
+    // The import takes the logo; cover and gallery are added right after, onto the
+    // listing it just created. The listing exists either way, so a failure here is
+    // reported as a warning instead of an error (a retry would only hit "duplicate").
+    if (result.orgId && (cover || photos.length > 0)) {
+      try {
+        await catalogFetch(`/admin/orgs/${result.orgId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            ...(cover ? { coverImageUrl: cover } : {}),
+            ...(photos.length > 0 ? { photos } : {}),
+          }),
+        })
+      } catch {
+        return 'Организация создана, но обложку и фото загрузить не удалось. Добавьте их через «Редактировать».'
+      }
+    }
+    return undefined
+  }
+
+  const update = async (current: CatalogListing) => {
+    // Only send what changed: a changed address triggers a new map lookup, and
+    // unchanged images must not be uploaded again.
+    const body: Record<string, unknown> = {}
+    const text = (key: keyof typeof form, original: string | null) => {
+      if (form[key] !== (original ?? '')) body[key] = form[key]
+    }
+    text('name', current.name)
+    text('city', current.city)
+    text('address', current.address)
+    text('contactPhone', current.contactPhone)
+    text('whatsappNumber', current.whatsappNumber)
+    text('websiteUrl', current.websiteUrl)
+    text('description', current.description)
+    if (form.categories !== current.categories.join(', ')) {
+      body.categories = splitCategories(form.categories)
+    }
+    if (logo !== current.logoUrl) body.logoUrl = logo ?? ''
+    if (cover !== current.coverImageUrl) body.coverImageUrl = cover ?? ''
+    if (JSON.stringify(photos) !== JSON.stringify(current.photos)) body.photos = photos
+
+    if (Object.keys(body).length > 0) {
+      await catalogFetch(`/admin/orgs/${current.orgId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      })
+    }
+  }
+
   const save = async () => {
     setSaving(true)
     setError('')
     try {
-      // Only send what changed: a changed address triggers a new map lookup, and
-      // unchanged images must not be uploaded again.
-      const body: Record<string, unknown> = {}
-      const text = (key: keyof typeof form, original: string | null) => {
-        if (form[key] !== (original ?? '')) body[key] = form[key]
-      }
-      text('name', listing.name)
-      text('city', listing.city)
-      text('address', listing.address)
-      text('contactPhone', listing.contactPhone)
-      text('whatsappNumber', listing.whatsappNumber)
-      text('websiteUrl', listing.websiteUrl)
-      text('description', listing.description)
-      if (form.categories !== listing.categories.join(', ')) {
-        body.categories = form.categories
-          .split(/[,;]/)
-          .map((c) => c.trim())
-          .filter(Boolean)
-      }
-      if (logo !== listing.logoUrl) body.logoUrl = logo ?? ''
-      if (cover !== listing.coverImageUrl) body.coverImageUrl = cover ?? ''
-      if (JSON.stringify(photos) !== JSON.stringify(listing.photos)) body.photos = photos
-
-      if (Object.keys(body).length > 0) {
-        await catalogFetch(`/admin/orgs/${listing.orgId}`, {
-          method: 'PATCH',
-          body: JSON.stringify(body),
-        })
-      }
-      onSaved()
+      const warning = isCreate ? await create() : (await update(listing), undefined)
+      onSaved(warning)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось сохранить')
     } finally {
@@ -121,7 +183,9 @@ export function CatalogEditModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-bold text-gray-900">Редактировать карточку</h3>
+          <h3 className="text-lg font-bold text-gray-900">
+            {isCreate ? 'Добавить организацию' : 'Редактировать карточку'}
+          </h3>
           <button
             onClick={onClose}
             aria-label="Закрыть"
@@ -269,7 +333,7 @@ export function CatalogEditModal({
             className="flex items-center gap-2 px-5 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50"
           >
             {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-            Сохранить
+            {isCreate ? 'Добавить в маркетплейс' : 'Сохранить'}
           </button>
         </div>
       </div>
