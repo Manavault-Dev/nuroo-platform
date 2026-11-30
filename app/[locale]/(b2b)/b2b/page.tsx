@@ -1,6 +1,5 @@
 'use client'
 
-import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 import { Link } from '@/i18n/navigation'
 import { apiClient, type ChildSummary } from '@/lib/b2b/api'

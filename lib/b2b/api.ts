@@ -67,7 +67,7 @@ export interface ChildSummary {
   completedTasksCount: number
 }
 
-export interface ParentInfo {
+interface ParentInfo {
   uid: string
   displayName?: string
   email?: string
@@ -85,7 +85,7 @@ export interface ChildDetail extends ChildSummary {
   }>
 }
 
-export interface SpecialistNote {
+interface SpecialistNote {
   id: string
   childId: string
   orgId: string
@@ -117,12 +117,12 @@ export interface ChildTask {
   groupAssignmentId?: string | null
 }
 
-export type ChildTaskResponse = ChildTask & {
+type ChildTaskResponse = ChildTask & {
   createdAt: string
   updatedAt: string
 }
 
-export interface ActivityDay {
+interface ActivityDay {
   date: string
   tasksAttempted: number
   tasksCompleted: number
@@ -189,7 +189,7 @@ export interface AttendanceRecord {
   markedAt?: string | null
 }
 
-export interface FeeRecord {
+interface FeeRecord {
   childId: string
   childName: string
   amount: number
@@ -269,7 +269,7 @@ export interface NotificationItem {
   }
 }
 
-export interface ActivityFeedResponse {
+interface ActivityFeedResponse {
   items: ActivityFeedItem[]
   nextCursor?: string
 }
@@ -521,7 +521,7 @@ export interface ChildIntakeForm {
   filledByParentUid?: string
 }
 
-export interface ImprovedInstructionResult {
+interface ImprovedInstructionResult {
   title: string
   description: string
   instructions: string[]

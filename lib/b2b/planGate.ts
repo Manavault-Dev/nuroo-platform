@@ -23,10 +23,9 @@ import { usePlan } from './planContext'
 import type { GatedFeature } from '@/lib/pricing/planFeatureConfig'
 
 export type NurooPlan = 'nuroo' | 'nuroo_business'
-export type MemberRole = 'independent_specialist' | 'org_admin' | 'org_specialist'
 
 /** Features locked to Nuroo Business */
-export const BUSINESS_ONLY_FEATURES = [
+const BUSINESS_ONLY_FEATURES = [
   'team_management',
   'org_children',
   'team_schedule',

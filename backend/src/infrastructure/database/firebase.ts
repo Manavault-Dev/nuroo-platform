@@ -6,7 +6,6 @@ let app: admin.app.App | null = null
 export function initializeFirebaseAdmin() {
   if (app) return app
 
-  const env = config.NODE_ENV
   const projectId = config.FIREBASE_PROJECT_ID
 
   if (!projectId && !config.GOOGLE_APPLICATION_CREDENTIALS) {

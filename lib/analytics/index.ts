@@ -5,7 +5,7 @@ import { getClientAnalytics } from '@/lib/firebase/config'
 
 // Safe event logger — wraps Firebase Analytics
 // Never include child names, diagnoses, therapy notes, or private content
-export function track(eventName: string, params?: Record<string, string | number | boolean>) {
+function track(eventName: string, params?: Record<string, string | number | boolean>) {
   void getClientAnalytics()
     .then(async (instance) => {
       if (!instance) return

@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import { selectStyles as s } from './Select.styles'
 import type { SelectProps } from './Select.types'
-export type { SelectOption, SelectProps } from './Select.types'
+export type { SelectProps } from './Select.types'
 
 export function Select({
   value,

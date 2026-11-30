@@ -24,7 +24,7 @@ import {
 import type { Assignment, Group, Parent, Submission, TimeT } from './types'
 import { formatDate, initials, pluralChildren, relativeTime } from './utils'
 
-export function StatusBadge({
+function StatusBadge({
   status,
   t,
 }: {

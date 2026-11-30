@@ -29,7 +29,7 @@ export interface Assignment {
   status: 'active' | 'closed'
 }
 
-export interface SubmissionTask {
+interface SubmissionTask {
   taskId: string
   title: string
   submissionText: string | null
@@ -56,15 +56,6 @@ export interface AssignmentDetail extends Assignment {
   contentTaskIds?: string[]
   submissions: Submission[]
   roadmaps?: { id: string; name: string; taskTitles: string[]; taskIds?: string[] }[]
-}
-
-export interface Comment {
-  id: string
-  authorId: string
-  authorName: string
-  authorRole: string
-  text: string
-  createdAt: string | null
 }
 
 export interface Parent {

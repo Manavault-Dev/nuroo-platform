@@ -1,9 +1,9 @@
 // Shared course domain types and constants used across courses pages
 
-export type LessonType = 'text' | 'video' | 'task' | 'pdf'
-export type CourseAccessPolicy = 'FREE' | 'PAID' | 'VERIFIED_SPECIAL_NEEDS' | 'INVITATION_ONLY'
-export type CourseVisibility = 'PRIVATE' | 'PUBLIC' | 'org_only' | 'marketplace'
-export type CourseStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' | 'draft' | 'published' | 'archived'
+type LessonType = 'text' | 'video' | 'task' | 'pdf'
+type CourseAccessPolicy = 'FREE' | 'PAID' | 'VERIFIED_SPECIAL_NEEDS' | 'INVITATION_ONLY'
+type CourseVisibility = 'PRIVATE' | 'PUBLIC' | 'org_only' | 'marketplace'
+type CourseStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' | 'draft' | 'published' | 'archived'
 
 export interface Course {
   id: string

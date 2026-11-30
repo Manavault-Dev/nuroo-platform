@@ -1,11 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import {
-  usePathname as useNextPathname,
-  useRouter as useNextRouter,
-  useParams,
-} from 'next/navigation'
+import { usePathname as useNextPathname, useRouter as useNextRouter } from 'next/navigation'
 import { useMemo } from 'react'
 import type { ComponentProps } from 'react'
 
@@ -17,8 +13,6 @@ function getLocaleFromPathname(pathname: string): string {
   return segment && LOCALES.includes(segment as (typeof LOCALES)[number]) ? segment : DEFAULT_LOCALE
 }
 
-export type Locale = (typeof LOCALES)[number]
-
 export function usePathname(): string {
   const pathname = useNextPathname() ?? ''
   const locale = getLocaleFromPathname(pathname)
@@ -27,12 +21,6 @@ export function usePathname(): string {
     return withoutLocale || '/'
   }
   return pathname || '/'
-}
-
-export function useLocale(): string {
-  const params = useParams()
-  const locale = params?.locale
-  return typeof locale === 'string' && LOCALES.includes(locale as Locale) ? locale : DEFAULT_LOCALE
 }
 
 /** Router that prepends current locale to paths */
@@ -94,9 +82,3 @@ function LocaleLink({ href, ...rest }: ComponentProps<typeof Link>) {
 }
 
 export { LocaleLink as Link }
-
-export function redirect(_url: string): never {
-  throw new Error(
-    'redirect() from i18n/navigation is client-only and not supported. Use redirect() from next/navigation in Server Components.'
-  )
-}

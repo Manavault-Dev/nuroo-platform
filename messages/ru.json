@@ -2510,30 +2510,14 @@
     },
     "voiceAssistant": {
       "title": "Голосовой ассистент",
-      "openAssistant": "Открыть голосовой ассистент",
-      "listening": "Слушаю...",
       "processing": "Обрабатываю команду...",
-      "tapToSpeak": "Нажмите, чтобы говорить",
-      "startListening": "Начать слушать",
-      "stopListening": "Остановить",
-      "mute": "Выключить звук",
-      "unmute": "Включить звук",
       "unnamed": "Без названия",
-      "confirmCreateGroup": "Создать новую группу \"{name}\"?",
-      "confirmAddChild": "Добавить ребёнка \"{name}\" в организацию?",
-      "unknownCommand": "Я не понял \"{command}\". Скажите \"создать группу\" или \"добавить ребёнка\".",
-      "actionCreateGroup": "Создать группу",
-      "actionAddChild": "Добавить ребёнка",
-      "actionCreateChild": "Создать ребёнка",
-      "actionUnknown": "Неизвестное действие",
       "confirm": "Подтвердить",
       "errorRecognition": "Не удалось распознать. Попробуйте ещё раз.",
       "cancel": "Отмена",
       "cancelled": "Команда отменена",
-      "successCreateGroup": "Группа успешно создана!",
       "errorNoSupport": "Голосовое распознавание не поддерживается в этом браузере",
       "errorExecution": "Что-то пошло не так. Попробуйте ещё раз.",
-      "featureNotReady": "Эта функция пока недоступна",
       "exampleCommands": "Попробуйте: \"Создай группу АБВ\" или \"Добавь ребёнка Иван\""
     },
     "connect": {
@@ -2719,30 +2703,14 @@
   },
   "voiceAssistant": {
     "title": "Голосовой ассистент",
-    "openAssistant": "Открыть голосовой ассистент",
-    "listening": "Слушаю...",
     "processing": "Обрабатываю команду...",
-    "tapToSpeak": "Нажмите, чтобы говорить",
-    "startListening": "Начать слушать",
-    "stopListening": "Остановить",
-    "mute": "Выключить звук",
-    "unmute": "Включить звук",
     "unnamed": "Без названия",
-    "confirmCreateGroup": "Создать новую группу \"{name}\"?",
-    "confirmAddChild": "Добавить ребёнка \"{name}\" в организацию?",
-    "unknownCommand": "Я не понял \"{command}\". Скажите \"создать группу\" или \"добавить ребёнка\".",
-    "actionCreateGroup": "Создать группу",
-    "actionAddChild": "Добавить ребёнка",
-    "actionCreateChild": "Создать ребёнка",
-    "actionUnknown": "Неизвестное действие",
     "confirm": "Подтвердить",
     "cancel": "Отмена",
     "cancelled": "Команда отменена",
-    "successCreateGroup": "Группа успешно создана!",
     "errorNoSupport": "Голосовое распознавание не поддерживается в этом браузере",
     "errorRecognition": "Не удалось распознать. Попробуйте ещё раз.",
     "errorExecution": "Что-то пошло не так. Попробуйте ещё раз.",
-    "featureNotReady": "Эта функция пока недоступна",
     "exampleCommands": "Попробуйте: \"Создай группу АБВ\" или \"Добавь ребёнка Иван\""
   },
   "marketplace": {
@@ -2750,8 +2718,6 @@
     "pageSubtitle": "Специалисты, центры и программы — с записью онлайн",
     "searchPlaceholder": "Специалист, центр или программа…",
     "filterAll": "Все",
-    "filterOnline": "Онлайн",
-    "filterOffline": "Офлайн",
     "categoryLabels": {
       "Speech Therapy": "Речь и язык",
       "Early Intervention": "Ранняя интервенция",
@@ -2780,14 +2746,7 @@
       "Feeding Therapy": "Пищевое поведение",
       "Tutoring": "Репетиторство"
     },
-    "noOrgs": "Организации не найдены",
-    "noOrgsHint": "Попробуйте изменить фильтры или вернитесь позже",
-    "rating": "Рейтинг",
-    "reviews": "{count} отзывов",
-    "bookNow": "Записаться",
-    "viewProfile": "Подробнее",
     "specialists": "Специалисты",
-    "specialistsCount": "{count} специалистов",
     "loading": "Загрузка...",
     "loadError": "Не удалось загрузить организации",
     "orgPage": {
@@ -2862,7 +2821,6 @@
     "email_sent_to": "Письмо с инструкциями отправлено на",
     "check_spam": "Не нашли? Проверьте папку «Спам»",
     "enter_email": "Введите адрес электронной почты",
-    "too_many_requests": "Слишком много попыток. Попробуйте позже",
     "send_failed": "Не удалось отправить письмо. Попробуйте позже"
   },
   "error": {
@@ -2886,7 +2844,6 @@
     "successTitle": "Google Calendar подключён",
     "successMessage": "Можете закрыть эту вкладку и вернуться в приложение Nuroo.",
     "errorTitle": "Не удалось подключить Google Calendar",
-    "errorMessage": "Что-то пошло не так. Вернитесь в приложение и попробуйте снова.",
-    "backToApp": "Вернуться в приложение"
+    "errorMessage": "Что-то пошло не так. Вернитесь в приложение и попробуйте снова."
   }
 }

@@ -2510,30 +2510,14 @@
     },
     "voiceAssistant": {
       "title": "Үн жардамчысы",
-      "openAssistant": "Үн жардамчысын ачуу",
-      "listening": "Угуп жатам...",
       "processing": "Команданы иштеп жатам...",
-      "tapToSpeak": "Сүйлөө үчүн басыңыз",
-      "startListening": "Угууну баштоо",
-      "stopListening": "Токтотуу",
-      "mute": "Үндү өчүрүү",
-      "unmute": "Үндү кайгаруу",
       "unnamed": "Аты жок",
-      "confirmCreateGroup": "Жаңы топ \"{name}\" түзүүкү?",
-      "confirmAddChild": "Бала \"{name}\" кошумчалоочусузбу?",
-      "unknownCommand": "Түшүнө албадым \"{command}\". \"Топ түзүү\" же \"Бала кошумчала\" деп айтыңыз.",
-      "actionCreateGroup": "Топ түзүү",
-      "actionAddChild": "Бала кошумчала",
-      "actionCreateChild": "Бала түзүү",
-      "actionUnknown": "Белгисиз аракет",
       "confirm": "Кабыл алуу",
       "errorRecognition": "Түшүнө албады. Кайра аракет кылыңыз.",
       "cancel": "Отмена",
       "cancelled": "Команда отменена",
-      "successCreateGroup": "Топ ийгиликтүү түзүлдү!",
       "errorNoSupport": "Үндү таануу бул браузерде колдоого алынбайт",
       "errorExecution": "Кандайдыр ката кетти. Кайра аракет кылыңыз.",
-      "featureNotReady": "Бул функция азыр жеткиликтүү эмес",
       "exampleCommands": "Сыноо: \"Топ АВС түзүү\" же \"Бала Иван кошумчала\""
     },
     "connect": {
@@ -2719,30 +2703,14 @@
   },
   "voiceAssistant": {
     "title": "Үн жардамчысы",
-    "openAssistant": "Үн жардамчысын ачуу",
-    "listening": "Угуп жатам...",
     "processing": "Команданы иштеп жатам...",
-    "tapToSpeak": "Сүйлөө үчүн басыңыз",
-    "startListening": "Угууну баштоо",
-    "stopListening": "Токтотуу",
-    "mute": "Үндү өчүрүү",
-    "unmute": "Үндү кайгаруу",
     "unnamed": "Аты жок",
-    "confirmCreateGroup": "Жаңы топ \"{name}\" түзүүкү?",
-    "confirmAddChild": "Бала \"{name}\" кошумчалоочусузбу?",
-    "unknownCommand": "Түшүнө албадым \"{command}\". \"Топ түзүү\" же \"Бала кошумчала\" деп айтыңыз.",
-    "actionCreateGroup": "Топ түзүү",
-    "actionAddChild": "Бала кошумчала",
-    "actionCreateChild": "Бала түзүү",
-    "actionUnknown": "Белгисиз аракет",
     "confirm": "Кабыл алуу",
     "cancel": "Отмена",
     "cancelled": "Команда отменена",
-    "successCreateGroup": "Топ ийгиликтүү түзүлдү!",
     "errorNoSupport": "Үндү таануу бул браузерде колдоого алынбайт",
     "errorRecognition": "Түшүнө албады. Кайра аракет кылыңыз.",
     "errorExecution": "Кандайдыр ката кетти. Кайра аракет кылыңыз.",
-    "featureNotReady": "Бул функция азыр жеткиликтүү эмес",
     "exampleCommands": "Сыноо: \"Топ АВС түзүү\" же \"Бала Иван кошумчала\""
   },
   "marketplace": {
@@ -2750,8 +2718,6 @@
     "pageSubtitle": "Адистер, борборлор жана программалар — онлайн жазылуу",
     "searchPlaceholder": "Адис, борбор же программа…",
     "filterAll": "Баары",
-    "filterOnline": "Онлайн",
-    "filterOffline": "Офлайн",
     "categoryLabels": {
       "Speech Therapy": "Сөз терапиясы",
       "Early Intervention": "Эрте интервенция",
@@ -2780,14 +2746,7 @@
       "Feeding Therapy": "Тамактануу терапиясы",
       "Tutoring": "Репетиторлук"
     },
-    "noOrgs": "Уюмдар табылган жок",
-    "noOrgsHint": "Чыпкаларды өзгөртүп же кийинчерээк кайтып келиңиз",
-    "rating": "Рейтинг",
-    "reviews": "{count} пикир",
-    "bookNow": "Жазылуу",
-    "viewProfile": "Толук маалымат",
     "specialists": "Адистер",
-    "specialistsCount": "{count} адис",
     "loading": "Жүктөлүүдө...",
     "loadError": "Уюмдарды жүктөө мүмкүн болгон жок",
     "orgPage": {
@@ -2862,7 +2821,6 @@
     "email_sent_to": "Нускамалар жөнөтүлдү",
     "check_spam": "Таппадыңызбы? Спам папкасын текшериңиз",
     "enter_email": "Электрондук почтаңызды киргизиңиз",
-    "too_many_requests": "Өтө көп аракет. Кийинчерээк кайталаңыз",
     "send_failed": "Кат жөнөтүлгөн жок. Кайталап көрүңүз"
   },
   "error": {
@@ -2886,7 +2844,6 @@
     "successTitle": "Google Calendar туташты",
     "successMessage": "Бул баракты жаап, Nuroo колдонмосуна кайта кирсеңиз болот.",
     "errorTitle": "Google Calendar туташпай калды",
-    "errorMessage": "Бир жерден ката кетти. Колдонмого кайтып, кайра аракет кылыңыз.",
-    "backToApp": "Колдонмого кайтуу"
+    "errorMessage": "Бир жерден ката кетти. Колдонмого кайтып, кайра аракет кылыңыз."
   }
 }

@@ -2510,30 +2510,14 @@
     },
     "voiceAssistant": {
       "title": "Voice Assistant",
-      "openAssistant": "Open voice assistant",
-      "listening": "Listening...",
       "processing": "Processing your command...",
-      "tapToSpeak": "Tap to speak",
-      "startListening": "Start Listening",
-      "stopListening": "Stop Listening",
-      "mute": "Mute",
-      "unmute": "Unmute",
       "unnamed": "Unnamed",
-      "confirmCreateGroup": "Create a new group called \"{name}\"?",
-      "confirmAddChild": "Add a child named \"{name}\" to the organization?",
-      "unknownCommand": "I didn't understand \"{command}\". Try saying \"create group\" or \"add child\".",
-      "actionCreateGroup": "Create Group",
-      "actionAddChild": "Add Child",
-      "actionCreateChild": "Create Child",
-      "actionUnknown": "Unknown Action",
       "confirm": "Confirm",
       "errorRecognition": "Could not understand. Please try again.",
       "cancel": "Cancel",
       "cancelled": "Command cancelled",
-      "successCreateGroup": "Group created successfully!",
       "errorNoSupport": "Voice recognition not supported in this browser",
       "errorExecution": "Something went wrong. Please try again.",
-      "featureNotReady": "This feature is not ready yet",
       "exampleCommands": "Try: \"Create group called ABC\" or \"Add child named John\""
     },
     "connect": {
@@ -2719,30 +2703,14 @@
   },
   "voiceAssistant": {
     "title": "Voice Assistant",
-    "openAssistant": "Open voice assistant",
-    "listening": "Listening...",
     "processing": "Processing your command...",
-    "tapToSpeak": "Tap to speak",
-    "startListening": "Start Listening",
-    "stopListening": "Stop Listening",
-    "mute": "Mute",
-    "unmute": "Unmute",
     "unnamed": "Unnamed",
-    "confirmCreateGroup": "Create a new group called \"{name}\"?",
-    "confirmAddChild": "Add a child named \"{name}\" to the organization?",
-    "unknownCommand": "I didn't understand \"{command}\". Try saying \"create group\" or \"add child\".",
-    "actionCreateGroup": "Create Group",
-    "actionAddChild": "Add Child",
-    "actionCreateChild": "Create Child",
-    "actionUnknown": "Unknown Action",
     "confirm": "Confirm",
     "cancel": "Cancel",
     "cancelled": "Command cancelled",
-    "successCreateGroup": "Group created successfully!",
     "errorNoSupport": "Voice recognition not supported in this browser",
     "errorRecognition": "Could not understand. Please try again.",
     "errorExecution": "Something went wrong. Please try again.",
-    "featureNotReady": "This feature is not ready yet",
     "exampleCommands": "Try: \"Create group called ABC\" or \"Add child named John\""
   },
   "marketplace": {
@@ -2750,8 +2718,6 @@
     "pageSubtitle": "Specialists, centers and programs — book online",
     "searchPlaceholder": "Specialist, center or program…",
     "filterAll": "All",
-    "filterOnline": "Online",
-    "filterOffline": "In-Person",
     "categoryLabels": {
       "Speech Therapy": "Speech Therapy",
       "Early Intervention": "Early Intervention",
@@ -2780,14 +2746,7 @@
       "Feeding Therapy": "Feeding Therapy",
       "Tutoring": "Tutoring"
     },
-    "noOrgs": "No organizations found",
-    "noOrgsHint": "Try changing your filters or come back later",
-    "rating": "Rating",
-    "reviews": "{count} reviews",
-    "bookNow": "Book Now",
-    "viewProfile": "View Profile",
     "specialists": "Specialists",
-    "specialistsCount": "{count} specialists",
     "loading": "Loading...",
     "loadError": "Failed to load organizations",
     "orgPage": {
@@ -2862,7 +2821,6 @@
     "email_sent_to": "Instructions sent to",
     "check_spam": "Can't find it? Check your spam folder",
     "enter_email": "Please enter your email address",
-    "too_many_requests": "Too many attempts. Please try again later",
     "send_failed": "Failed to send email. Please try again"
   },
   "error": {
@@ -2886,7 +2844,6 @@
     "successTitle": "Google Calendar connected",
     "successMessage": "You can close this tab and return to the Nuroo app.",
     "errorTitle": "Couldn't connect Google Calendar",
-    "errorMessage": "Something went wrong. Please return to the app and try again.",
-    "backToApp": "Return to the app"
+    "errorMessage": "Something went wrong. Please return to the app and try again."
   }
 }
