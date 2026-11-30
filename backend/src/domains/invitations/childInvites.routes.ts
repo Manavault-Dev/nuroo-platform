@@ -59,6 +59,25 @@ function normalizePhoneForCompare(input: string): string {
   return input.trim().replace(/[\s\-().]/g, '')
 }
 
+/**
+ * Remembers that a parent looked at this invite, for the admin Pulse funnel
+ * ("sent → opened → connected"). The first open per surface keeps its timestamp;
+ * every open bumps a counter.
+ */
+async function recordInviteOpen(
+  db: admin.firestore.Firestore,
+  token: string,
+  invite: admin.firestore.DocumentData,
+  via: 'web' | 'app'
+): Promise<void> {
+  const now = admin.firestore.Timestamp.now()
+  const field = via === 'app' ? 'appOpened' : 'webOpened'
+  await db.doc(`childInvites/${token}`).update({
+    [`${field}At`]: invite[`${field}At`] ?? now,
+    [`${field}Count`]: admin.firestore.FieldValue.increment(1),
+  })
+}
+
 export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
   // POST /orgs/:orgId/children/:childId/invite — create or regenerate
   fastify.post<{
@@ -247,6 +266,14 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
         tags: ['Invitations'],
         summary: 'Publicly fetch minimal child invite details (org name, child name, status)',
         params: tokenParamsSchema,
+        querystring: {
+          type: 'object',
+          properties: {
+            // Which surface is looking at the invite. Only when given is the open
+            // recorded (the Pulse funnel); the app's post-signup claim sends nothing.
+            via: { type: 'string', enum: ['web', 'app'] },
+          },
+        },
         response: {
           200: {
             type: 'object',
@@ -277,6 +304,14 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
         }
 
         const orgSnap = await db.doc(`organizations/${inviteData.orgId}`).get()
+
+        const via = (request.query as { via?: 'web' | 'app' }).via
+        if (via && inviteData.status === 'pending') {
+          await recordInviteOpen(db, token, inviteData, via).catch((err: unknown) => {
+            // Funnel bookkeeping must never break the parent's page.
+            fastify.log.warn({ err }, 'Failed to record child invite open')
+          })
+        }
 
         return {
           ok: true,

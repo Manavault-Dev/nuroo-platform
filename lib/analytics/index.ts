@@ -48,6 +48,14 @@ export const Analytics = {
   paymentRecorded: () => track('payment_recorded'),
   attendanceRecorded: () => track('attendance_recorded'),
 
+  // Parent-invitation funnel — the steps before a parent is connected. Surfaces and
+  // sources only: never tokens, names or ids.
+  parentInviteViewed: (params: { platform: string }) =>
+    track('parent_invite_viewed', { platform: params.platform, source: 'web_invite_page' }),
+  parentInviteOpenAppClicked: (params: { platform: string }) =>
+    track('parent_invite_open_app_clicked', { platform: params.platform }),
+  parentInviteStoreClicked: (params: { store: 'app_store' | 'google_play'; platform: string }) =>
+    track('parent_invite_store_clicked', { store: params.store, platform: params.platform }),
   // Org / SaaS
   orgCreated: () => track('org_created'),
   specialistInvited: () => track('specialist_invited'),
