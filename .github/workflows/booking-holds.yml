@@ -1,0 +1,44 @@
+name: Booking holds (release unpaid bookings)
+
+# Every hour: a booking that has a price is held for 24 hours while the parent pays through
+# Finik. One whose day has run out unpaid is canceled and its slot goes back to the
+# schedule. Before a booking is released, its payment is looked up at Finik; if Finik cannot
+# be asked, the booking is left alone. Every step is safe to repeat. Choose "dry run" to count.
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only count what would be released, change nothing'
+        type: boolean
+        default: true
+
+concurrency:
+  group: booking-holds
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: Release bookings not paid in time
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the booking-holds cron endpoint
+        id: call
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          # A scheduled run is always real; a manual run follows the checkbox (default: dry).
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
+        run: |
+          STATUS=$(curl -s -o /tmp/response.json -w "%{http_code}" --max-time 290 \
+            -X POST \
+            -H "x-cron-secret: ${CRON_SECRET}" \
+            "https://nuroo-backend-872609122621.us-central1.run.app/internal/cron/booking-holds?dryRun=${DRY_RUN}")
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+          echo "HTTP $STATUS (dryRun=$DRY_RUN)"
+          cat /tmp/response.json || true
+
+      - name: Fail the job if the call failed (so the Actions tab shows red)
+        if: steps.call.outputs.status != '200'
+        run: exit 1

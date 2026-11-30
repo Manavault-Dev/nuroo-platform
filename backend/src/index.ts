@@ -177,6 +177,8 @@ async function buildServer() {
     if (urlPath.startsWith('/api/parent/access/')) return
     if (urlPath.startsWith('/webhooks/')) return
     if (urlPath.startsWith('/internal/cron/trial-notifications')) return // authenticated via its own CRON_SECRET, not Firebase
+    if (urlPath.startsWith('/internal/cron/billing-daily')) return // authenticated via its own CRON_SECRET, not Firebase
+    if (urlPath.startsWith('/internal/cron/booking-holds')) return // same: its own CRON_SECRET
     if (method === 'GET' && urlPath.startsWith('/invites/child/')) return // public child-invite landing lookup — org/child name only, no auth required
     if (method === 'GET' && urlPath.startsWith('/join-links/')) return // public parent join-link landing lookup — org name and logo only, no auth required
     if (method === 'GET' && urlPath.startsWith('/invites/preview/')) return // public staff-invite landing lookup — org name and role only, no auth required
