@@ -127,7 +127,7 @@ async function removeStaleToken(userId: string, token: string): Promise<void> {
       },
       { merge: true }
     )
-    console.log(`[Notifications] Removed stale token for user ${userId}`)
+    console.log('[Notifications] Removed stale token for user %s', userId)
   } catch (err) {
     console.error('[Notifications] Failed to remove stale token:', err)
   }
@@ -237,7 +237,7 @@ export async function pollExpoReceipts(
         const token = tokenByTicketId[id]
         const userId = userIdByTicketId[id]
 
-        console.error(`[Notifications] Receipt error for ticket ${id}:`, receipt.message, errType)
+        console.error('[Notifications] Receipt error for ticket %s:', id, receipt.message, errType)
 
         // FIX B4 + B6: DeviceNotRegistered → clean stale token
         if (errType === 'DeviceNotRegistered' && token && userId) {
@@ -345,7 +345,8 @@ export async function dispatch(payload: CreateNotificationPayload): Promise<void
             userIdByTicketId[ticket.id] = payload.userId
           } else if (ticket.status === 'error') {
             console.error(
-              `[Notifications] Expo ticket error for user ${payload.userId}:`,
+              '[Notifications] Expo ticket error for user %s:',
+              payload.userId,
               ticket.message
             )
             if (ticket.details?.error === 'DeviceNotRegistered' && tokens[i]) {
