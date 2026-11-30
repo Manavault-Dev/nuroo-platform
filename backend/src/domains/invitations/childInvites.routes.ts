@@ -4,6 +4,7 @@ import { randomBytes } from 'crypto'
 import { z } from 'zod'
 
 import { getFirestore } from '../../infrastructure/database/firebase.js'
+import { connectParentToOrg, isParentConnected } from '../children/children.service.js'
 import { requireOrgMember } from '../../infrastructure/auth/rbac.js'
 
 /**
@@ -128,7 +129,8 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
           return reply.code(404).send({ error: 'Child not found' })
         }
         const childData = childSnap.data()!
-        if (childData.parentUserId) {
+        // A child whose parent was disconnected can be invited again.
+        if (isParentConnected(childData)) {
           return reply.code(409).send({ error: 'This child is already connected to a parent' })
         }
 
@@ -319,7 +321,10 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
       if (!orgChildSnap.exists) {
         return reply.code(404).send({ error: 'Child not found' })
       }
-      if (orgChildSnap.data()?.parentUserId) {
+      // Connected means assigned: a child whose parent was disconnected is free again,
+      // and the same parent may retry an accept that did not finish.
+      const existingLink = orgChildSnap.data()
+      if (isParentConnected(existingLink) && existingLink?.parentUserId !== parentUid) {
         return reply.code(409).send({ error: 'This child is already connected to a parent' })
       }
 
@@ -352,8 +357,12 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
 
       await orgChildRef.update({
         parentUserId: parentUid,
+        assigned: true,
         assignedAt: now,
       })
+      // The parent's own record and the organization's parents list, so the app
+      // treats them as connected and opens the organization workspace.
+      await connectParentToOrg(db, { orgId, parentUid, source: 'child_invite' })
 
       const childRef = db.doc(`children/${childId}`)
       const childSnap = await childRef.get()
@@ -480,7 +489,8 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
         }
 
         const orgChildRef = db.doc(`organizations/${orgId}/children/${childId}`)
-        await orgChildRef.update({ parentUserId: claimantUid, assignedAt: now })
+        await orgChildRef.update({ parentUserId: claimantUid, assigned: true, assignedAt: now })
+        await connectParentToOrg(db, { orgId, parentUid: claimantUid, source: 'child_invite' })
 
         const childRef = db.doc(`children/${childId}`)
         const childSnap = await childRef.get()

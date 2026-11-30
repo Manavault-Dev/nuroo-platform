@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { requireOrgMember } from '../../infrastructure/auth/rbac.js'
+import { disconnectParentFromOrg } from '../children/children.service.js'
 
 const parentProfileUpdateSchema = z.object({
   fullName: z.string().min(1).max(200).optional(),
@@ -255,35 +256,14 @@ export const parentsRoute: FastifyPluginAsync = async (fastify) => {
       const db = getFirestore()
 
       try {
-        // 1. Remove parent from both orgParents collections (belt + suspenders)
-        const membershipRefs = [
-          db.doc(`orgParents/${orgId}/parents/${uid}`),
-          db.doc(`organizations/${orgId}/parents/${uid}`),
-        ]
-        await Promise.allSettled(membershipRefs.map((ref) => ref.delete()))
+        // Leaves the organization everywhere it records the parent: the roster
+        // (children released, groups updated, parents list), and the parent's own
+        // record (linked organizations, active organization, connected mode).
+        const { standalone } = await disconnectParentFromOrg(db, orgId, uid)
+        // ... plus the legacy copy of the parents list.
+        await Promise.allSettled([db.doc(`organizations/${orgId}/parents/${uid}`).delete()])
 
-        // 2. Remove org from users/{uid}.linkedOrganizationsById
-        const userRef = db.doc(`users/${uid}`)
-        const userSnap = await userRef.get()
-        const userData = userSnap.exists ? (userSnap.data() as Record<string, any>) : {}
-
-        const byId = (userData.linkedOrganizationsById || {}) as Record<string, unknown>
-        delete byId[orgId]
-        const hasRemainingOrgs = Object.keys(byId).length > 0
-
-        await userRef.set(
-          {
-            linkedOrganizationsById: byId,
-            ...(userData.activeOrgId === orgId ? { activeOrgId: null, activeOrgName: null } : {}),
-            ...(!hasRemainingOrgs
-              ? { parent_mode: 'standalone', onboardingModeSelected: true }
-              : {}),
-            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-          },
-          { merge: true }
-        )
-
-        return { ok: true, standalone: !hasRemainingOrgs }
+        return { ok: true, standalone }
       } catch (err: unknown) {
         fastify.log.error({ err }, '[PARENT] Failed to disconnect from organization')
         return reply.code(500).send({
