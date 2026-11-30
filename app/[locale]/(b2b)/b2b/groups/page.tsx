@@ -6,6 +6,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { useTranslations, useLocale } from 'next-intl'
 import { useRouter } from '@/i18n/navigation'
 import { usePageAuth } from '@/lib/b2b/usePageAuth'
+import { useOpenFromQuery } from '@/lib/b2b/useOpenFromQuery'
 import { apiClient } from '@/lib/b2b/api'
 import type {
   Assignment,
@@ -115,6 +116,11 @@ export default function GroupsPage() {
 
   // Group form modal
   const [showGroupModal, setShowGroupModal] = useState(false)
+  // The dashboard's "Create group" lands here with the form already open.
+  useOpenFromQuery('new', () => {
+    resetGroupForm()
+    setShowGroupModal(true)
+  })
   const [editingGroup, setEditingGroup] = useState<Group | null>(null)
   const [groupName, setGroupName] = useState('')
   const [groupDescription, setGroupDescription] = useState('')

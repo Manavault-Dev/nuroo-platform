@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react'
 import { usePageAuth } from '@/lib/b2b/usePageAuth'
+import { useOpenFromQuery } from '@/lib/b2b/useOpenFromQuery'
 import { apiClient } from '@/lib/b2b/api'
 import { Analytics } from '@/lib/analytics'
 import { useAlert } from '@/components/ui/AlertDialog'
@@ -104,6 +105,9 @@ export default function NewsPage() {
   const [composer, setComposer] = useState<
     { mode: 'create' } | { mode: 'edit'; post: OrgPost } | null
   >(null)
+
+  // The dashboard's "New post" lands here with the form already open.
+  useOpenFromQuery('new', () => setComposer({ mode: 'create' }))
 
   const loadFirstPage = useCallback(async () => {
     if (!orgId) return

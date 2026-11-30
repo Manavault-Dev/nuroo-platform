@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { usePageAuth } from '@/lib/b2b/usePageAuth'
+import { useOpenFromQuery } from '@/lib/b2b/useOpenFromQuery'
 import { getIdToken } from '@/lib/b2b/authClient'
 import NextImage from 'next/image'
 import { Select } from '@/components/ui/Select'
@@ -91,6 +92,8 @@ export default function EventsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
+  // The dashboard's "Create event" lands here with the form already open.
+  useOpenFromQuery('new', () => openCreate())
   const [editing, setEditing] = useState<OrgEvent | null>(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [saving, setSaving] = useState(false)

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
 import { usePageAuth } from '@/lib/b2b/usePageAuth'
+import { useOpenFromQuery } from '@/lib/b2b/useOpenFromQuery'
 import { apiClient, type ChildSummary } from '@/lib/b2b/api'
 import {
   Users,
@@ -78,6 +79,8 @@ export default function ChildrenPage() {
   const [children, setChildren] = useState<ChildSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [showAddModal, setShowAddModal] = useState(false)
+  // The dashboard's "Add child" lands here with the form already open.
+  useOpenFromQuery('add', () => setShowAddModal(true))
   const [showImportModal, setShowImportModal] = useState(false)
   const [query, setQuery] = useState('')
   const [removingChildId, setRemovingChildId] = useState<string | null>(null)
