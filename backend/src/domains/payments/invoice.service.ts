@@ -9,6 +9,7 @@ import type {
 import { config } from '../../config/index.js'
 import { recordInvoiceEvent } from './invoiceEvents.js'
 import { resolveSourceType, type InvoiceSourceType } from './invoiceSource.js'
+import { isRefundMethod, type Refund } from './invoiceRefunds.js'
 
 export interface InvoiceDoc {
   id: string
@@ -33,12 +34,28 @@ export interface InvoiceDoc {
   sourceType: InvoiceSourceType
   /** the booking, course or event it is for, when there is one */
   sourceId?: string
+  /** money given back, newest last; the invoice itself stays paid */
+  refunds: Refund[]
   /** the child's name when the invoice was made, for a child the organization does not list */
   childName?: string
   createdBy: string
   createdAt: Date
   updatedAt: Date
   paidAt?: Date
+}
+
+function parseRefunds(raw: unknown): Refund[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((r) => r && typeof r.amount === 'number')
+    .map((r) => ({
+      id: String(r.id ?? ''),
+      amount: r.amount,
+      reason: String(r.reason ?? ''),
+      method: isRefundMethod(r.method) ? r.method : 'other',
+      at: r.at?.toDate ? r.at.toDate() : new Date(r.at),
+      byUid: String(r.byUid ?? ''),
+    }))
 }
 
 export function docToInvoice(
@@ -65,6 +82,7 @@ export function docToInvoice(
     provider: d.provider ?? undefined,
     sourceType: resolveSourceType(d),
     sourceId: d.sourceId ?? undefined,
+    refunds: parseRefunds(d.refunds),
     childName: d.childName ?? undefined,
     createdBy: d.createdBy,
     createdAt: d.createdAt?.toDate() ?? new Date(),

@@ -33,6 +33,21 @@ const MOBILE_DEEP_LINK_SCHEME = 'nuroo'
  * The Firestore writes run fire-and-forget — we return the upgraded list immediately
  * and let the writes complete in the background.
  */
+/** A parent sees that money was given back and how much, not the organization's reasons or who recorded it. */
+function forParent(invoices: InvoiceDoc[]): InvoiceDoc[] {
+  return invoices.map((inv) => ({
+    ...inv,
+    refunds: inv.refunds.map(({ id, amount, method, at }) => ({
+      id,
+      amount,
+      method,
+      at,
+      reason: '',
+      byUid: '',
+    })),
+  }))
+}
+
 async function lazyUpgradeInvoices(
   db: FirebaseFirestore.Firestore,
   invoices: InvoiceDoc[]
@@ -275,7 +290,7 @@ export const parentApiRoutes: FastifyPluginAsync = async (fastify) => {
             parentId: parentUid,
             limit: limit ? parseInt(limit, 10) : 50,
           })
-          return { ok: true, invoices: await lazyUpgradeInvoices(db, invoices) }
+          return { ok: true, invoices: forParent(await lazyUpgradeInvoices(db, invoices)) }
         }
 
         // No orgId: discover all orgs the parent is linked to.
@@ -334,7 +349,7 @@ export const parentApiRoutes: FastifyPluginAsync = async (fastify) => {
         // Sort by createdAt desc
         allInvoices.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
 
-        return { ok: true, invoices: await lazyUpgradeInvoices(db, allInvoices) }
+        return { ok: true, invoices: forParent(await lazyUpgradeInvoices(db, allInvoices)) }
       } catch (error: unknown) {
         console.error('Error getting parent invoices:', error)
         return reply
