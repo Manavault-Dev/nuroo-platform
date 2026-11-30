@@ -1159,7 +1159,45 @@
             "teeth": "Brush their teeth"
           }
         },
-        "editName": "Edit name"
+        "editName": "Edit name",
+        "intakeEditor": {
+          "titleEdit": "Child's questionnaire",
+          "titleFill": "Fill in the questionnaire for the parent",
+          "hint": "Enter the answers from what the parents told you. The parent will see them in their questionnaire in the app.",
+          "parentSees": "The parent will see these answers in their own questionnaire and can correct them. Every change you make is kept in the history.",
+          "sourceLabel": "Where the information comes from",
+          "noteLabel": "Note (optional)",
+          "notePlaceholder": "For example: from the mother, at a meeting",
+          "sources": {
+            "parent_words": "From the parents' words",
+            "documents": "From documents",
+            "specialist_observation": "From the specialist's observation"
+          },
+          "discard": "There are unsaved changes. Close without saving?",
+          "notYourChild": "This child is not assigned to you, so you cannot change the questionnaire. Ask an administrator.",
+          "invalid": "Could not save: check that no answer is too long.",
+          "saveFailed": "Could not save. Please try again.",
+          "notSpecified": "Not specified",
+          "tooLong": "Answer too long: at most {max} characters.",
+          "changesCount": "{count, plural, one {# answer changed} other {# answers changed}}",
+          "noChanges": "No changes yet",
+          "save": "Save",
+          "saveAndComplete": "Save and mark as completed",
+          "close": "Close",
+          "historyTitle": "Questionnaire change history",
+          "historyFailed": "Could not load the history.",
+          "historyEmpty": "No staff changes yet.",
+          "someone": "A team member",
+          "markedCompleted": "Marked the questionnaire as completed",
+          "roleAdmin": "administrator",
+          "roleSpecialist": "specialist",
+          "fillForParent": "Fill in the questionnaire for the parent",
+          "fillForParentHint": "If the parent cannot fill it in themselves, enter the answers from what they tell you.",
+          "notCompleted": "Not completed",
+          "history": "History",
+          "edit": "Edit",
+          "editedByStaff": "Last changed by the {who}. Source: {source}"
+        }
       },
       "integrations": {
         "title": "Integrations",

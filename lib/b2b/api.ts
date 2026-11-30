@@ -673,10 +673,33 @@ export interface ChildIntakeForm {
   selfCareSkills?: string[]
   // 11. Additional
   additionalInfo?: string
+  // Who wrote it down, when someone other than the parent filled it in
+  infoSource?: 'parent_words' | 'documents' | 'specialist_observation'
+  sourceNote?: string
   // Metadata
   filledAt?: string | null
   updatedAt?: string | null
   filledByParentUid?: string
+  completedByStaffUid?: string
+  lastEditedBy?: string
+  lastEditedByRole?: 'parent' | 'specialist' | 'org_admin'
+  lastEditedAt?: string | null
+  /** only for the save: marks the questionnaire as completed */
+  submitted?: boolean
+}
+
+/** One entry in the history of changes to a child's questionnaire. */
+export interface IntakeHistoryEntry {
+  id: string
+  at: string | null
+  byUid: string | null
+  byName: string
+  byRole: 'specialist' | 'org_admin' | null
+  /** answer by answer: what it was and what it became */
+  changes: Record<string, { from: unknown; to: unknown }>
+  infoSource: 'parent_words' | 'documents' | 'specialist_observation' | null
+  sourceNote: string | null
+  completed: boolean
 }
 
 interface ImprovedInstructionResult {
@@ -2949,6 +2972,13 @@ export class ApiClient {
       `/orgs/${orgId}/children/${childId}/intake`
     )
     return res.intake
+  }
+
+  async getChildIntakeHistory(orgId: string, childId: string): Promise<IntakeHistoryEntry[]> {
+    const res = await this.request<{ ok: boolean; entries: IntakeHistoryEntry[] }>(
+      `/orgs/${orgId}/children/${childId}/intake/history`
+    )
+    return res.entries
   }
 
   async saveChildIntake(

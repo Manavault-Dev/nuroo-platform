@@ -21,12 +21,17 @@ export function createMemoryDb() {
     return {
       id: path.split('/').pop()!,
       path,
+      collection: (sub: string) => query(`${path}/${sub}`),
       get: async () => ({
         exists: store.has(path),
         id: path.split('/').pop(),
         data: () => store.get(path),
       }),
-      set: async (d: Data) => void store.set(path, stored(d)),
+      set: async (d: Data, opts?: { merge?: boolean }) =>
+        void store.set(
+          path,
+          opts?.merge ? { ...(store.get(path) ?? {}), ...stored(d) } : stored(d)
+        ),
       update: async (d: Data) => {
         if (!store.has(path)) throw new Error(`NOT_FOUND ${path}`)
         store.set(path, { ...store.get(path)!, ...stored(d) })
@@ -39,14 +44,15 @@ export function createMemoryDb() {
     filters: Array<[string, string, unknown]> = [],
     order: string | null = null,
     max = Infinity,
-    idsOnly = false
+    idsOnly = false,
+    desc = false
   ): unknown {
     return {
       where: (f: string, op: string, v: unknown) =>
-        query(path, [...filters, [f, op, v]], order, max, idsOnly),
-      orderBy: (f: string) => query(path, filters, f, max, idsOnly),
-      limit: (n: number) => query(path, filters, order, n, idsOnly),
-      select: () => query(path, filters, order, max, true),
+        query(path, [...filters, [f, op, v]], order, max, idsOnly, desc),
+      orderBy: (f: string, dir?: string) => query(path, filters, f, max, idsOnly, dir === 'desc'),
+      limit: (n: number) => query(path, filters, order, n, idsOnly, desc),
+      select: () => query(path, filters, order, max, true, desc),
       get: async () => {
         const prefix = `${path}/`
         let rows = [...store.entries()]
@@ -62,7 +68,9 @@ export function createMemoryDb() {
             })
           )
         if (order)
-          rows = rows.sort((a, b) => Number(time(a[1][order!])) - Number(time(b[1][order!])))
+          rows = rows.sort(
+            (a, b) => (Number(time(a[1][order!])) - Number(time(b[1][order!]))) * (desc ? -1 : 1)
+          )
         const docs = rows.slice(0, max).map(([p, d]) => ({
           id: p.slice(prefix.length),
           data: () => (idsOnly ? {} : d),
