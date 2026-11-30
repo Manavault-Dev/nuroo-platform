@@ -365,7 +365,12 @@
       "mainNav": "Навигация",
       "more": "Дагы",
       "integrations": "Интеграциялар",
-      "events": "Иш-чаралар"
+      "events": "Иш-чаралар",
+      "platformAdminRole": "Платформанын администратору",
+      "switchToOrg": "Уюмумдун кабинети",
+      "switchToPlatform": "Платформа админкасы",
+      "pinMenu": "Менюну бекитүү",
+      "collapseMenu": "Менюну жыйноо"
     },
     "header": {
       "news": "Ата-энелерге жаңылыктар",

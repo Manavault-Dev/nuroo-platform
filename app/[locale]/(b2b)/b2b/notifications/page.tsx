@@ -77,13 +77,7 @@ export default function NotificationsPage() {
   return (
     <div className="p-4 sm:p-6 lg:p-8">
       {/* Page header */}
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <Bell className="w-7 h-7 text-primary-600" />
-            {t('title')}
-          </h1>
-        </div>
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-end gap-4">
         <div className="flex items-center gap-3">
           {unreadCount > 0 && (
             <button

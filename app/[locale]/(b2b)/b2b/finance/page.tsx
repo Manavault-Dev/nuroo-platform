@@ -536,22 +536,6 @@ export default function FinancePage() {
   return (
     <PlanGate feature="org_finance">
       <div className="p-4 sm:p-6 lg:p-8">
-        <div className="mb-6 flex items-center gap-3">
-          {isAdmin ? (
-            <Wallet className="w-7 h-7 text-primary-600" />
-          ) : (
-            <Users className="w-7 h-7 text-primary-600" />
-          )}
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">
-              {isAdmin ? t('title') : t('attendance')}
-            </h1>
-            <p className="text-sm text-gray-500">
-              {isAdmin ? t('subtitle') : t('attendanceSubtitle')}
-            </p>
-          </div>
-        </div>
-
         {visibleTabs.length > 1 && (
           <div className="flex border-b border-gray-200 mb-6">
             {visibleTabs.map((tab) => (

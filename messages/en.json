@@ -365,7 +365,12 @@
       "mainNav": "Navigation",
       "more": "More",
       "integrations": "Integrations",
-      "events": "Events"
+      "events": "Events",
+      "platformAdminRole": "Platform administrator",
+      "switchToOrg": "My organization’s cabinet",
+      "switchToPlatform": "Platform admin",
+      "pinMenu": "Pin menu open",
+      "collapseMenu": "Collapse menu"
     },
     "header": {
       "news": "News for parents",

@@ -5,7 +5,7 @@ import { useRouter, Link } from '@/i18n/navigation'
 import { useAuth } from '@/lib/b2b/AuthContext'
 import { getIdToken } from '@/lib/b2b/authClient'
 import { usePlatformAdminState } from '@/lib/b2b/usePlatformAdmin'
-import { AlertTriangle, CheckCircle2, Gift, Loader2, Search } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Loader2, Search } from 'lucide-react'
 
 const API_URL = `${(process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:3101').replace(/\/+$/, '')}/v1`
 
@@ -163,19 +163,9 @@ export default function OrgAccessAdminPage() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-4xl">
-      <div className="flex items-center gap-3 mb-2">
-        <div className="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center">
-          <Gift className="w-5 h-5 text-gray-600" />
-        </div>
-        <div>
-          <h1 className="text-lg font-semibold text-gray-900">Доступ организаций</h1>
-          <p className="text-sm text-gray-500">
-            Бесплатный доступ для пилотов. Данные и права организации не меняются.
-          </p>
-        </div>
-      </div>
       <p className="text-sm text-gray-500 mb-5">
-        Чтобы открыть доступ всем сразу — включите «Ранний доступ» в{' '}
+        Бесплатный доступ для пилотов. Данные и права организации не меняются. Чтобы открыть доступ
+        всем сразу — включите «Ранний доступ» в{' '}
         <Link href="/b2b/admin/system" className="text-primary-600 hover:underline">
           App Control
         </Link>

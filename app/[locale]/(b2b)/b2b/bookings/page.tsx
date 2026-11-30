@@ -1914,11 +1914,7 @@ export default function BookingsPage() {
     <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-          <CalendarDays className="w-6 h-6 text-primary-600" />
-          {t('title')}
-        </h1>
-        <p className="text-sm text-gray-400 mt-1">
+        <p className="text-sm text-gray-500">
           {t('subtitlePrefix')}{' '}
           <button
             onClick={() => setTab('services')}

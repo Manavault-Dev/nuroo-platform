@@ -14,6 +14,8 @@ import { SubscriptionBanner } from '@/components/ui/SubscriptionBanner'
 import { SubscriptionPaywall } from '@/components/ui/SubscriptionPaywall'
 import { getSubscriptionState } from '@/lib/b2b/subscriptionState'
 import { usePlatformAdmin } from '@/lib/b2b/usePlatformAdmin'
+import { usePlatformAdminView } from '@/lib/b2b/platformAdminView'
+import { useSidebarPinned } from '@/lib/b2b/useSidebarPinned'
 import { apiClient, type BillingStatusResponse } from '@/lib/b2b/api'
 import { PlanProvider } from '@/lib/b2b/planContext'
 import { initClientSentry, runWhenIdle, shouldLoadClientSentry } from '@/lib/sentryClient'
@@ -62,6 +64,7 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [isClosing, setIsClosing] = useState(false)
   const [overlayVisible, setOverlayVisible] = useState(false)
+  const [sidebarPinned, toggleSidebarPinned] = useSidebarPinned()
 
   // ── Subscription state ───────────────────────────────────────────────────
   const [billingData, setBillingData] = useState<BillingStatusResponse | null>(null)
@@ -157,6 +160,18 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
 
   // Derive plan id: trial users get enterprise-level access (no restrictions)
   const isPlatformAdmin = usePlatformAdmin(user?.uid)
+  const { view: adminView } = usePlatformAdminView()
+
+  // A platform admin's home is the platform tools, not an organization's dashboard.
+  useEffect(() => {
+    if (
+      isPlatformAdmin &&
+      adminView === 'platform' &&
+      (pathForMatch === '/b2b' || pathForMatch === '/b2b/')
+    ) {
+      router.replace('/b2b/admin/pulse')
+    }
+  }, [isPlatformAdmin, adminView, pathForMatch, router])
   const isEarlyAccess = billingData?.source === 'early_access'
   const isTrial =
     isEarlyAccess ||
@@ -315,14 +330,19 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
               isMobileOpen={sidebarOpen}
               isClosing={isClosing}
               onMobileClose={closeSidebar}
+              pinned={sidebarPinned}
+              onTogglePinned={toggleSidebarPinned}
             />
             {/* md:z-40 lifts the content (and every modal inside it) above the fixed
                 sidebar (z-30). Without it the whole content stacking context sat
                 under the sidebar, so dialogs were clipped by it. */}
-            <div className="flex-1 flex flex-col min-w-0 relative isolate pt-14 md:ml-[17rem] md:pt-0 md:z-40">
+            <div
+              className={`flex-1 flex flex-col min-w-0 relative isolate pt-14 md:pt-0 md:z-40 md:transition-[margin] md:duration-200 md:ease-out ${sidebarPinned ? 'md:ml-[17rem]' : 'md:ml-[4.5rem]'}`}
+            >
               <Header
                 profile={profile}
                 isSidebarOpen={sidebarOpen}
+                isOrgAdmin={canManageBilling}
                 onMenuClick={sidebarOpen ? closeSidebar : openSidebar}
               />
               {showSubscriptionBanner && (

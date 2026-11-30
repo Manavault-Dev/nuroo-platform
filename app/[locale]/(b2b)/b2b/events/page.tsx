@@ -282,14 +282,8 @@ export default function EventsPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Мероприятия</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Мастер-классы, вебинары, открытые занятия
-          </p>
-        </div>
-        {isAdmin && (
+      {isAdmin && (
+        <div className="flex justify-end mb-8">
           <button
             onClick={openCreate}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-colors"
@@ -297,8 +291,8 @@ export default function EventsPage() {
             <Plus className="w-4 h-4" />
             Создать
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {error && (
         <div className="mb-5 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">

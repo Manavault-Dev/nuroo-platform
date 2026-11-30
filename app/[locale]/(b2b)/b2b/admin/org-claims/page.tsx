@@ -149,9 +149,6 @@ export default function OrgClaimsAdminPage() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-3xl mx-auto">
-      <h1 className="text-xl font-bold text-gray-900 dark:text-white mb-1">
-        Заявки на подключение организаций
-      </h1>
       <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
         Запросы владельцев импортированных листингов. Одобрение даёт роль org_admin и запускает
         бесплатный пробный период; отказ снова делает листинг доступным для подключения.

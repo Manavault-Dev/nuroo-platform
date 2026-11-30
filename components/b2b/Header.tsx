@@ -7,6 +7,7 @@ import { LogOut, User, Menu, X } from 'lucide-react'
 import { useAuth } from '@/lib/b2b/AuthContext'
 import { type SpecialistProfile } from '@/lib/b2b/api'
 import { LocaleSwitcher } from '@/components/layout/LocaleSwitcher'
+import { resolvePageTitle } from '@/lib/b2b/pageTitles'
 
 const NotificationBell = dynamic(
   () => import('./NotificationBell').then((mod) => ({ default: mod.NotificationBell })),
@@ -20,30 +21,21 @@ interface HeaderProps {
   profile: SpecialistProfile | null
   isSidebarOpen?: boolean
   onMenuClick?: () => void
+  /** an organization admin (the finance page is called differently for others) */
+  isOrgAdmin?: boolean
 }
 
-const PAGE_PATH_KEYS: Record<string, string> = {
-  '/b2b': 'dashboard',
-  '/b2b/children': 'children',
-  '/b2b/groups': 'groups',
-  '/b2b/team': 'team',
-  '/b2b/invites': 'invites',
-  '/b2b/organization': 'organization',
-  '/b2b/settings': 'settings',
-  '/b2b/content': 'content',
-  '/b2b/reports': 'reports',
-  '/b2b/assignments': 'assignments',
-  '/b2b/admin': 'admin',
-  '/b2b/onboarding': 'onboarding',
-  '/b2b/brand': 'brand',
-  '/b2b/notifications': 'notifications',
-}
-
-export function Header({ profile, isSidebarOpen = false, onMenuClick }: HeaderProps) {
+export function Header({
+  profile,
+  isSidebarOpen = false,
+  onMenuClick,
+  isOrgAdmin = false,
+}: HeaderProps) {
   const router = useRouter()
   const pathname = usePathname()
   const { logout } = useAuth()
   const t = useTranslations('b2b.header')
+  const tMenu = useTranslations('b2b.sidebar')
 
   const handleSignOut = async () => {
     await logout()
@@ -52,16 +44,9 @@ export function Header({ profile, isSidebarOpen = false, onMenuClick }: HeaderPr
 
   const pathForMatch = pathname.replace(/^\/[a-z]{2}(?=\/|$)/, '') || pathname
   const getPageTitle = () => {
-    if (PAGE_PATH_KEYS[pathForMatch]) {
-      return t(PAGE_PATH_KEYS[pathForMatch] as keyof typeof PAGE_PATH_KEYS)
-    }
-    const basePath = Object.keys(PAGE_PATH_KEYS).find(
-      (path) => path !== '/b2b' && pathForMatch.startsWith(path)
-    )
-    if (basePath) {
-      return t(PAGE_PATH_KEYS[basePath] as keyof typeof PAGE_PATH_KEYS)
-    }
-    return t('dashboard')
+    const title = resolvePageTitle(pathForMatch, { isOrgAdmin })
+    if (title.source === 'text') return title.text
+    return title.source === 'sidebar' ? tMenu(title.key) : t(title.key)
   }
 
   return (

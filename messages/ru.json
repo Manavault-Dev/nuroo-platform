@@ -365,7 +365,12 @@
       "mainNav": "Навигация",
       "more": "Ещё",
       "integrations": "Интеграции",
-      "events": "Мероприятия"
+      "events": "Мероприятия",
+      "platformAdminRole": "Администратор платформы",
+      "switchToOrg": "Кабинет моей организации",
+      "switchToPlatform": "Админка платформы",
+      "pinMenu": "Закрепить меню",
+      "collapseMenu": "Свернуть меню"
     },
     "header": {
       "news": "Новости родителям",
