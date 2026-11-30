@@ -394,6 +394,132 @@ export interface Invoice {
   periodStart?: string
   periodEnd?: string
   branchId?: string | null
+  /** what the invoice is for */
+  sourceType?: InvoiceSourceType
+  sourceId?: string
+  /** money given back; the invoice itself stays paid */
+  refunds?: InvoiceRefund[]
+}
+
+export type RefundMethod = 'provider_cabinet' | 'cash' | 'bank_transfer' | 'other'
+
+export interface InvoiceRefund {
+  id: string
+  amount: number
+  method: RefundMethod
+  /** the organization's reason; a parent does not see it */
+  reason?: string
+  at: string
+}
+
+/** A confirmation of payment (not a fiscal receipt). */
+export interface InvoiceReceipt {
+  number: string
+  invoiceId: string
+  orgName: string
+  parentName: string
+  childName: string
+  description: string
+  amount: number
+  currency: string
+  paidAt: string | null
+  providerPaymentId: string | null
+  fiscal: false
+  refunds: Array<{ id: string; amount: number; method: RefundMethod; at: string }>
+  refundedTotal: number
+  netAmount: number
+}
+
+export type InvoiceSourceType = 'monthly_tuition' | 'booking' | 'course' | 'event_ticket' | 'manual'
+
+/** One entry in the history of an invoice. */
+export interface InvoiceEvent {
+  id: string
+  type: 'created' | 'status_changed' | 'ignored' | 'reminder_sent' | 'refunded'
+  cause:
+    | 'manual'
+    | 'monthly_generation'
+    | 'provider_webhook'
+    | 'reconciliation'
+    | 'staff_refund'
+    | 'booking_checkout'
+    | 'staff_cancel'
+    | 'overdue_check'
+    | 'reminder_schedule'
+  actorRole: 'staff' | 'system' | 'provider'
+  actorId: string | null
+  from: string | null
+  to: string | null
+  transactionId: string | null
+  amount: number | null
+  sourceType: string | null
+  note: string | null
+  at: string
+}
+
+export interface MoneyBucket {
+  count: number
+  amount: number
+}
+
+/** Received, expected and overdue money for a period. */
+export interface InvoiceSummary {
+  from: string
+  to: string
+  received: MoneyBucket
+  expected: MoneyBucket
+  overdue: MoneyBucket
+  refunded: MoneyBucket
+  bySource: Partial<
+    Record<
+      InvoiceSourceType,
+      { received: MoneyBucket; expected: MoneyBucket; overdue: MoneyBucket; refunded: MoneyBucket }
+    >
+  >
+}
+
+export interface InvoiceExportParams {
+  from: string
+  to: string
+  /** list by the due date (default) or by the day the money arrived */
+  basis?: 'due' | 'paid'
+  branchId?: string
+  lang?: 'ru' | 'en'
+}
+
+export type PaymentIncidentKind =
+  | 'invoice_not_found'
+  | 'unmatched_payment'
+  | 'paid_not_confirmed'
+  | 'payment_link_dead'
+  | 'unknown_at_provider'
+  | 'booking_invoice_failed'
+  | 'booking_paid_after_release'
+
+/** A payment problem that needs a person. */
+export interface PaymentIncident {
+  id: string
+  kind: PaymentIncidentKind
+  invoiceId: string
+  transactionId: string
+  status: string
+  createdAt: string
+}
+
+export interface ReconciliationRun {
+  checked: number
+  matched: number
+  healed: number
+  newIncidents: number
+  resolvedIncidents: number
+  errors: number
+  partial: boolean
+  providerConfigured?: boolean
+}
+
+export interface ReconciliationOverview {
+  lastRun: (ReconciliationRun & { at: string | null }) | null
+  incidents: PaymentIncident[]
 }
 
 export interface CreateInvoiceInput {
@@ -895,6 +1021,93 @@ export class ApiClient {
     )
   }
 
+  async getReconciliation(orgId: string): Promise<ReconciliationOverview> {
+    const res = await this.request<{ ok: boolean } & ReconciliationOverview>(
+      `/orgs/${orgId}/billing/reconciliation`
+    )
+    return { lastRun: res.lastRun, incidents: res.incidents }
+  }
+
+  async reconcileNow(orgId: string): Promise<ReconciliationRun> {
+    const res = await this.request<{ ok: boolean; result: ReconciliationRun }>(
+      `/orgs/${orgId}/billing/reconcile`,
+      { method: 'POST' }
+    )
+    return res.result
+  }
+
+  async resolvePaymentIncident(orgId: string, incidentId: string): Promise<void> {
+    await this.request(`/orgs/${orgId}/billing/incidents/${incidentId}/resolve`, { method: 'POST' })
+  }
+
+  async getBillingReminders(orgId: string): Promise<{ enabled: boolean; schedule: number[] }> {
+    const res = await this.request<{ ok: boolean; enabled: boolean; schedule: number[] }>(
+      `/orgs/${orgId}/billing/reminders`
+    )
+    return { enabled: res.enabled, schedule: res.schedule }
+  }
+
+  async setBillingReminders(orgId: string, enabled: boolean): Promise<void> {
+    await this.request(`/orgs/${orgId}/billing/reminders`, {
+      method: 'PUT',
+      body: JSON.stringify({ enabled }),
+    })
+  }
+
+  async getInvoiceSummary(
+    orgId: string,
+    params: { from: string; to: string; branchId?: string }
+  ): Promise<{ summary: InvoiceSummary; truncated: boolean }> {
+    const qs = new URLSearchParams({ from: params.from, to: params.to })
+    if (params.branchId) qs.set('branchId', params.branchId)
+    const res = await this.request<{ ok: boolean; summary: InvoiceSummary; truncated: boolean }>(
+      `/orgs/${orgId}/invoices/summary?${qs}`
+    )
+    return { summary: res.summary, truncated: res.truncated }
+  }
+
+  /** The invoices of a period as a spreadsheet file, ready to be saved. */
+  async downloadInvoicesCsv(
+    orgId: string,
+    params: InvoiceExportParams,
+    retryAuth = true
+  ): Promise<{ blob: Blob; filename: string }> {
+    if (!this.token) await this.resolveToken(false)
+    const qs = new URLSearchParams({ from: params.from, to: params.to })
+    if (params.basis) qs.set('basis', params.basis)
+    if (params.branchId) qs.set('branchId', params.branchId)
+    if (params.lang) qs.set('lang', params.lang)
+
+    const headers = new Headers()
+    if (this.token) headers.set('Authorization', `Bearer ${this.token}`)
+    const response = await fetch(`${this.baseUrl}/orgs/${orgId}/invoices/export?${qs}`, {
+      cache: 'no-store',
+      headers,
+    })
+
+    if (response.status === 401 && retryAuth && this.tokenProvider) {
+      const previous = this.token
+      const refreshed = await this.resolveToken(true)
+      if (refreshed && refreshed !== previous) return this.downloadInvoicesCsv(orgId, params, false)
+    }
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: `HTTP ${response.status}` }))
+      throw new ApiError(error.error || 'Export failed', response.status, error.code)
+    }
+    const named = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')
+    return {
+      blob: await response.blob(),
+      filename: named?.[1] ?? `nuroo-invoices_${params.from}_${params.to}.csv`,
+    }
+  }
+
+  async getInvoiceEvents(orgId: string, invoiceId: string): Promise<InvoiceEvent[]> {
+    const res = await this.request<{ ok: boolean; events: InvoiceEvent[] }>(
+      `/orgs/${orgId}/invoices/${invoiceId}/events`
+    )
+    return res.events
+  }
+
   async createInvoice(
     orgId: string,
     data: CreateInvoiceInput
@@ -904,6 +1117,29 @@ export class ApiClient {
       method: 'POST',
       body: JSON.stringify(data),
     })
+  }
+
+  /**
+   * Records a refund that was made outside Nuroo (in Finik's cabinet, in cash, by transfer).
+   * `requestId` stays the same for one attempt, so a second click records nothing new.
+   */
+  async recordRefund(
+    orgId: string,
+    invoiceId: string,
+    data: { requestId: string; amount: number; reason: string; method: RefundMethod }
+  ): Promise<{ ok: boolean; invoice: Invoice; duplicate: boolean }> {
+    cache.invalidate(`invoices:${orgId}`)
+    return this.request<{ ok: boolean; invoice: Invoice; duplicate: boolean }>(
+      `/orgs/${orgId}/invoices/${invoiceId}/refunds`,
+      { method: 'POST', body: JSON.stringify(data) }
+    )
+  }
+
+  async getInvoiceReceipt(orgId: string, invoiceId: string): Promise<InvoiceReceipt> {
+    const res = await this.request<{ ok: boolean; receipt: InvoiceReceipt }>(
+      `/orgs/${orgId}/invoices/${invoiceId}/receipt`
+    )
+    return res.receipt
   }
 
   async cancelInvoice(

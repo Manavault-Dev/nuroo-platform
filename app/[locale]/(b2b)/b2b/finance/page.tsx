@@ -14,6 +14,14 @@ import {
   type Branch,
 } from '@/lib/b2b/api'
 import { PageSpinner, Spinner } from '@/components/ui/Spinner'
+import { InvoiceHistoryModal } from '@/components/b2b/InvoiceHistoryModal'
+import { ReceiptModal } from '@/components/b2b/ReceiptModal'
+import { RefundModal } from '@/components/b2b/RefundModal'
+import { canRefund, refundedTotal } from '@/lib/b2b/refunds'
+import { InvoiceReportCard } from '@/components/b2b/InvoiceReportCard'
+import { ReminderSwitch } from '@/components/b2b/ReminderSwitch'
+import { ReconciliationCard } from '@/components/b2b/ReconciliationCard'
+import { sourceLabelKey } from '@/lib/b2b/invoiceHistory'
 import {
   Wallet,
   Users,
@@ -34,8 +42,16 @@ import {
   ShieldCheck,
   Pencil,
   GitBranch,
+  History,
+  Receipt as ReceiptIcon,
+  Undo2,
 } from 'lucide-react'
 import { PlanGate } from '@/components/b2b/PlanGate'
+import {
+  primaryButtonClass,
+  secondaryButtonClass,
+  EmptyState as SoftEmptyState,
+} from '@/components/ui/soft'
 
 type Tab = 'attendance' | 'invoices'
 type AttendanceStatus = 'present' | 'absent' | 'late' | null
@@ -98,6 +114,9 @@ export default function FinancePage() {
   const [createInvoiceError, setCreateInvoiceError] = useState<string | null>(null)
   const [cancellingInvoice, setCancellingInvoice] = useState<string | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [historyFor, setHistoryFor] = useState<string | null>(null)
+  const [receiptFor, setReceiptFor] = useState<string | null>(null)
+  const [refundFor, setRefundFor] = useState<Invoice | null>(null)
 
   // Billing profiles state
   const [billingProfiles, setBillingProfiles] = useState<ChildBillingProfile[]>([])
@@ -490,7 +509,8 @@ export default function FinancePage() {
       // Fallback for orphan invoices where the child was removed from the org
       const child: ChildSummary = children.find((c) => c.id === cid) ?? {
         id: cid,
-        name: cid,
+        // a child the organization does not list (a booking from the marketplace), or none at all
+        name: invoices.find((i) => i.childId === cid && i.childName)?.childName ?? (cid ? cid : ''),
         parentId: undefined,
         completedTasksCount: 0,
       }
@@ -537,15 +557,15 @@ export default function FinancePage() {
     <PlanGate feature="org_finance">
       <div className="p-4 sm:p-6 lg:p-8">
         {visibleTabs.length > 1 && (
-          <div className="flex border-b border-gray-200 mb-6">
+          <div className="mb-6 flex w-fit max-w-full gap-1 overflow-x-auto rounded-2xl bg-gray-100 p-1.5">
             {visibleTabs.map((tab) => (
               <button
                 key={tab}
                 onClick={() => handleTabChange(tab)}
-                className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 transition-colors ${
+                className={`flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-xl px-5 py-2 text-sm font-semibold transition-all ${
                   activeTab === tab
-                    ? 'border-primary-600 text-primary-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700'
+                    ? 'bg-white text-primary-700 shadow-sm'
+                    : 'text-gray-500 hover:text-gray-700'
                 }`}
               >
                 {tab === 'attendance' ? (
@@ -579,7 +599,7 @@ export default function FinancePage() {
                 type="date"
                 value={attendanceDate}
                 onChange={(e) => setAttendanceDate(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none"
+                className="border border-gray-200 rounded-xl px-3 py-2.5 text-sm shadow-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none"
               />
             </div>
 
@@ -588,12 +608,9 @@ export default function FinancePage() {
                 <Spinner size="lg" />
               </div>
             ) : attendanceRecords.length === 0 ? (
-              <EmptyState
-                icon={<Users className="w-12 h-12 text-gray-300" />}
-                label={t('noChildren')}
-              />
+              <SoftEmptyState icon={Users} tone="sky" title={t('noChildren')} />
             ) : (
-              <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+              <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50 border-b border-gray-200">
@@ -651,7 +668,7 @@ export default function FinancePage() {
                               <button
                                 onClick={() => saveAttendance(record)}
                                 disabled={isSaving || !pending.status}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary-600 text-white rounded-lg text-xs font-medium hover:bg-primary-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                                className="inline-flex min-h-[36px] items-center gap-1.5 px-4 py-1.5 bg-primary-600 text-white rounded-xl text-xs font-semibold hover:bg-primary-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                               >
                                 {isSaving ? (
                                   <Spinner size="sm" className="!text-white" />
@@ -697,9 +714,15 @@ export default function FinancePage() {
 
         {activeTab === 'invoices' && (
           <div>
+            {orgId && <ReminderSwitch orgId={orgId} />}
+            {orgId && finikConfigured !== false && (
+              <ReconciliationCard orgId={orgId} onOpenInvoice={setHistoryFor} />
+            )}
+            {orgId && <InvoiceReportCard orgId={orgId} branchId={branchFilter || undefined} />}
+
             {/* Finik status banner */}
             {finikConfigured === false && (
-              <div className="mb-6 flex items-start gap-4 p-4 bg-amber-50 border border-amber-200 rounded-xl">
+              <div className="mb-6 flex items-start gap-4 p-4 bg-amber-50 border border-amber-200 rounded-2xl">
                 <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                 <div className="flex-1">
                   <p className="text-sm font-semibold text-amber-800">{t('finikNotConfigured')}</p>
@@ -715,7 +738,7 @@ export default function FinancePage() {
               </div>
             )}
             {finikConfigured === true && finikInfo && (
-              <div className="mb-6 flex items-center gap-3 px-4 py-3 bg-green-50 border border-green-200 rounded-xl">
+              <div className="mb-6 flex items-center gap-3 px-4 py-3 bg-emerald-50 border border-emerald-200 rounded-2xl">
                 <ShieldCheck className="w-5 h-5 text-green-600 shrink-0" />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-green-800">{t('finikConnected')}</p>
@@ -801,23 +824,17 @@ export default function FinancePage() {
               <button
                 onClick={handleGenerateInvoices}
                 disabled={generatingInvoices}
-                className="flex items-center gap-1.5 px-3 py-2 border border-gray-300 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors disabled:opacity-50"
+                className={`${secondaryButtonClass} disabled:opacity-50`}
                 title={t('generateInvoicesTitle')}
               >
                 {generatingInvoices ? <Spinner size="sm" /> : <RefreshCw className="w-4 h-4" />}
                 {t('generateInvoices')}
               </button>
-              <button
-                onClick={() => setShowSetupBillingModal(true)}
-                className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-medium hover:bg-primary-700 transition-colors"
-              >
+              <button onClick={() => setShowSetupBillingModal(true)} className={primaryButtonClass}>
                 <Repeat className="w-4 h-4" />
                 {t('setupMonthlyPayment')}
               </button>
-              <button
-                onClick={handleOpenCreateInvoice}
-                className="flex items-center gap-1.5 px-3 py-2 border border-gray-300 text-gray-600 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors"
-              >
+              <button onClick={handleOpenCreateInvoice} className={secondaryButtonClass}>
                 <Plus className="w-4 h-4" />
                 {t('createOneTimeInvoice')}
               </button>
@@ -853,18 +870,21 @@ export default function FinancePage() {
                 <Spinner size="lg" />
               </div>
             ) : childPaymentGroups.length === 0 ? (
-              <div className="bg-gray-50 rounded-xl p-10 text-center border border-dashed border-gray-300">
-                <Repeat className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-                <p className="text-gray-500 font-medium mb-1">{t('noPaymentsYet')}</p>
-                <p className="text-xs text-gray-400 mb-4">{t('noPaymentsHint')}</p>
-                <button
-                  onClick={() => setShowSetupBillingModal(true)}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-medium hover:bg-primary-700 transition-colors"
-                >
-                  <Repeat className="w-4 h-4" />
-                  {t('setupMonthlyPayment')}
-                </button>
-              </div>
+              <SoftEmptyState
+                icon={Repeat}
+                tone="emerald"
+                title={t('noPaymentsYet')}
+                hint={t('noPaymentsHint')}
+                action={
+                  <button
+                    onClick={() => setShowSetupBillingModal(true)}
+                    className={primaryButtonClass}
+                  >
+                    <Repeat className="w-4 h-4" />
+                    {t('setupMonthlyPayment')}
+                  </button>
+                }
+              />
             ) : (
               <div className="space-y-3">
                 {childPaymentGroups.map(({ child, profile, childInvoices: cInvoices }) => {
@@ -904,15 +924,17 @@ export default function FinancePage() {
                   return (
                     <div
                       key={child.id}
-                      className="bg-white rounded-xl border border-gray-200 overflow-hidden"
+                      className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden"
                     >
                       {/* Child header */}
                       <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-100">
-                        <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-700 flex items-center justify-center text-sm font-bold shrink-0">
-                          {child.name[0]?.toUpperCase()}
+                        <div className="w-11 h-11 rounded-full bg-gradient-to-br from-primary-100 to-sky-100 text-primary-700 flex items-center justify-center text-sm font-bold shrink-0">
+                          {(child.name || '·')[0]?.toUpperCase()}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-gray-900 truncate">{child.name}</p>
+                          <p className="font-semibold text-gray-900 truncate">
+                            {child.name || t('noChild')}
+                          </p>
                           {profile ? (
                             <p className="text-xs text-gray-500">
                               {profile.amount.toLocaleString('ru-RU')} {profile.currency}/
@@ -971,7 +993,7 @@ export default function FinancePage() {
                               {isCancelUpdating ? <Spinner size="sm" /> : t('cancelProfile')}
                             </button>
                           )}
-                          {!profile && (
+                          {!profile && child.id && (
                             <button
                               onClick={() => {
                                 setBillingProfileForm((f) => ({ ...f, childId: child.id }))
@@ -1064,6 +1086,17 @@ export default function FinancePage() {
                                         'ru-RU',
                                         { day: 'numeric', month: 'short', year: 'numeric' }
                                       )}
+                                      {sourceLabelKey(invoice) !== 'sourceMonthly' && (
+                                        <span>· {t(sourceLabelKey(invoice))}</span>
+                                      )}
+                                      {refundedTotal(invoice) > 0 && (
+                                        <span className="text-amber-700">
+                                          ·{' '}
+                                          {t('refundedNote', {
+                                            amount: refundedTotal(invoice).toLocaleString('ru-RU'),
+                                          })}
+                                        </span>
+                                      )}
                                     </span>
                                   </div>
                                   <span className="font-semibold text-gray-800 shrink-0">
@@ -1075,6 +1108,34 @@ export default function FinancePage() {
                                     {isCfg.label}
                                   </span>
                                   <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                      onClick={() => setHistoryFor(invoice.id)}
+                                      aria-label={t('historyButton')}
+                                      title={t('historyButton')}
+                                      className="flex items-center p-1.5 border border-gray-200 text-gray-500 rounded-lg hover:bg-gray-50 transition-colors"
+                                    >
+                                      <History className="w-3.5 h-3.5" />
+                                    </button>
+                                    {effectiveStatus === 'paid' && (
+                                      <button
+                                        onClick={() => setReceiptFor(invoice.id)}
+                                        aria-label={t('receiptButton')}
+                                        title={t('receiptButton')}
+                                        className="flex items-center p-1.5 border border-gray-200 text-gray-500 rounded-lg hover:bg-gray-50 transition-colors"
+                                      >
+                                        <ReceiptIcon className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                    {canRefund(invoice) && (
+                                      <button
+                                        onClick={() => setRefundFor(invoice)}
+                                        aria-label={t('refundButton')}
+                                        title={t('refundButton')}
+                                        className="flex items-center p-1.5 border border-gray-200 text-gray-500 rounded-lg hover:bg-gray-50 transition-colors"
+                                      >
+                                        <Undo2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
                                     {['pending', 'overdue'].includes(effectiveStatus) &&
                                       invoice.paymentUrl && (
                                         <button
@@ -1124,6 +1185,36 @@ export default function FinancePage() {
                   )
                 })}
               </div>
+            )}
+
+            {receiptFor && orgId && (
+              <ReceiptModal
+                orgId={orgId}
+                invoiceId={receiptFor}
+                onClose={() => setReceiptFor(null)}
+              />
+            )}
+
+            {refundFor && orgId && (
+              <RefundModal
+                orgId={orgId}
+                invoice={refundFor}
+                onClose={() => setRefundFor(null)}
+                onDone={(updated) => {
+                  setInvoices((list) =>
+                    list.map((i) => (i.id === updated.id ? { ...i, ...updated } : i))
+                  )
+                  setRefundFor(null)
+                }}
+              />
+            )}
+
+            {historyFor && orgId && (
+              <InvoiceHistoryModal
+                orgId={orgId}
+                invoiceId={historyFor}
+                onClose={() => setHistoryFor(null)}
+              />
             )}
 
             {/* ── SETUP BILLING PROFILE MODAL ────────────────────────────────── */}
@@ -1451,6 +1542,13 @@ export default function FinancePage() {
   )
 }
 
+const SUMMARY_TINT: Record<string, string> = {
+  'text-primary-600': 'bg-primary-100',
+  'text-amber-600': 'bg-amber-100',
+  'text-red-600': 'bg-rose-100',
+  'text-gray-900': 'bg-sky-100',
+}
+
 function SummaryCard({
   icon,
   value,
@@ -1463,19 +1561,18 @@ function SummaryCard({
   valueClass: string
 }) {
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
-      <div className="flex items-center justify-between mb-2">{icon}</div>
-      <p className={`text-2xl font-bold ${valueClass}`}>{value}</p>
-      <p className="text-xs text-gray-500 mt-1">{label}</p>
-    </div>
-  )
-}
-
-function EmptyState({ icon, label }: { icon: React.ReactNode; label: string }) {
-  return (
-    <div className="bg-gray-50 rounded-xl p-16 text-center">
-      <div className="flex justify-center mb-3">{icon}</div>
-      <p className="text-gray-500">{label}</p>
+    <div className="flex items-center gap-3.5 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+      <span
+        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${SUMMARY_TINT[valueClass] ?? 'bg-gray-100'}`}
+      >
+        {icon}
+      </span>
+      <div className="min-w-0">
+        <p className="text-xs font-medium leading-tight text-gray-500">{label}</p>
+        <p className={`mt-0.5 text-2xl font-bold leading-none tabular-nums ${valueClass}`}>
+          {value}
+        </p>
+      </div>
     </div>
   )
 }
