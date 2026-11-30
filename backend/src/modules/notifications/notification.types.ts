@@ -31,6 +31,9 @@ export type NotificationType =
   // ── Organization ownership claims ─────────────────────────────────────────
   | 'org_claim_approved' // claimant ← admin approved the claim, access granted
   | 'org_claim_rejected' // claimant ← admin could not confirm the claim
+  // ── Parent join link ──────────────────────────────────────────────────────
+  | 'join_request' // staff ← a parent asked to join through the group link and needs a decision
+  | 'join_decided' // parent ← the organization confirmed or declined the request
 
 export type NotificationCategory =
   | 'assignments'
@@ -134,4 +137,6 @@ export const TYPE_TO_CATEGORY: Record<NotificationType, NotificationCategory> = 
   consultation_reminder_1h: 'reminders',
   org_claim_approved: 'organizationUpdates',
   org_claim_rejected: 'organizationUpdates',
+  join_request: 'organizationUpdates',
+  join_decided: 'organizationUpdates',
 }

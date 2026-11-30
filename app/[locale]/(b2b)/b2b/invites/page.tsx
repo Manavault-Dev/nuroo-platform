@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
 import { usePageAuth } from '@/lib/b2b/usePageAuth'
-import { apiClient } from '@/lib/b2b/api'
+import { apiClient, type ParentJoinLinkView } from '@/lib/b2b/api'
 import {
   Key,
   Plus,
@@ -20,6 +20,9 @@ import { useBranding } from '@/lib/b2b/brandingContext'
 import { resolveBrandingAccent } from '@/lib/b2b/themePresets'
 import { useAlert } from '@/components/ui/AlertDialog'
 import { ChildrenImportModal } from '@/components/b2b/ChildrenImportModal'
+import { ParentJoinLinkCard } from '@/components/b2b/ParentJoinLinkCard'
+import { JoinRequestsPanel } from '@/components/b2b/JoinRequestsPanel'
+import { Analytics } from '@/lib/analytics'
 import QRCode from 'qrcode'
 
 interface ChildInvite {
@@ -68,13 +71,13 @@ function valueOrDefault(value: number | null | undefined, fallback: number) {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback
 }
 
-type TabKey = 'child' | 'parent' | 'specialist'
+type TabKey = 'group' | 'child' | 'parent' | 'specialist'
 
 export default function InvitesPage() {
   const router = useRouter()
   const t = useTranslations('b2b.pages.invites')
   const { profile, orgId: currentOrgId, isAdmin, isLoading } = usePageAuth()
-  const [activeTab, setActiveTab] = useState<TabKey>('child')
+  const [activeTab, setActiveTab] = useState<TabKey>('group')
   const [invites, setInvites] = useState<InviteCode[]>([])
   const [parentInvites, setParentInvites] = useState<InviteCode[]>([])
   const [creating, setCreating] = useState(false)
@@ -113,6 +116,22 @@ export default function InvitesPage() {
       }
     }
   }, [isLoading, profile, isSpecialist, router])
+
+  const tJoin = useTranslations('b2b.pages.invites.joinLink')
+  const [joinView, setJoinView] = useState<ParentJoinLinkView | undefined>(undefined)
+  const [joinRefresh, setJoinRefresh] = useState(0)
+
+  useEffect(() => {
+    if (!currentOrgId || !isSpecialist) return
+    let cancelled = false
+    apiClient
+      .getParentJoinLink(currentOrgId)
+      .then((view) => !cancelled && setJoinView(view))
+      .catch(() => !cancelled && setJoinView({ link: null, pendingCount: 0 }))
+    return () => {
+      cancelled = true
+    }
+  }, [currentOrgId, isSpecialist, joinRefresh])
 
   const handleCreateInvite = async (role: 'specialist' | 'org_admin' = 'specialist') => {
     if (!currentOrgId || !isAdmin) return
@@ -161,6 +180,8 @@ export default function InvitesPage() {
       const { token, link } = await apiClient.createChildInvite(currentOrgId, child.id, {
         groupLabel: childGroupLabel.trim() || undefined,
       })
+      Analytics.organizationChildAdded({ source: 'invites_page' })
+      Analytics.organizationParentInviteCreated({ source: 'invites_page' })
 
       setChildInvites([
         {
@@ -260,7 +281,8 @@ export default function InvitesPage() {
     return null
   }
 
-  const tabs: { key: TabKey; label: string }[] = [
+  const tabs: { key: TabKey; label: string; badge?: number }[] = [
+    { key: 'group', label: tJoin('tabLabel'), badge: joinView?.pendingCount },
     { key: 'child', label: tChild('title') },
     { key: 'parent', label: t('parentInvites') },
     ...(isAdmin ? [{ key: 'specialist' as TabKey, label: t('specialistInvites') }] : []),
@@ -285,11 +307,33 @@ export default function InvitesPage() {
             }`}
           >
             {tab.label}
+            {!!tab.badge && (
+              <span className="ml-2 inline-flex min-w-5 justify-center rounded-full bg-primary-600 px-1.5 text-xs font-semibold text-white">
+                {tab.badge}
+              </span>
+            )}
           </button>
         ))}
       </div>
 
       <div className="w-full max-w-4xl space-y-6">
+        {activeTab === 'group' && currentOrgId && (
+          <div className="space-y-6">
+            <ParentJoinLinkCard
+              orgId={currentOrgId}
+              orgName={currentOrg?.orgName ?? ''}
+              isAdmin={!!isAdmin}
+              view={joinView}
+              onChanged={setJoinView}
+            />
+            <JoinRequestsPanel
+              orgId={currentOrgId}
+              refreshKey={joinRefresh}
+              onDecided={() => setJoinRefresh((n) => n + 1)}
+            />
+          </div>
+        )}
+
         {isAdmin && activeTab === 'specialist' && (
           <div>
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap mb-4">
@@ -708,6 +752,11 @@ export default function InvitesPage() {
           onClose={() => setShowImportModal(false)}
           orgId={currentOrgId}
           onImported={(createdRows) => {
+            Analytics.organizationChildAdded({ source: 'file_import', count: createdRows.length })
+            Analytics.organizationParentInviteCreated({
+              source: 'file_import',
+              count: createdRows.length,
+            })
             setChildInvites([
               ...createdRows.map((c) => ({
                 childId: c.childId,

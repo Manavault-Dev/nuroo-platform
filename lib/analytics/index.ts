@@ -56,6 +56,34 @@ export const Analytics = {
     track('parent_invite_open_app_clicked', { platform: params.platform }),
   parentInviteStoreClicked: (params: { store: 'app_store' | 'google_play'; platform: string }) =>
     track('parent_invite_store_clicked', { store: params.store, platform: params.platform }),
+  // Organization group link — the one link a specialist posts in the parents' chat.
+  parentJoinLinkViewed: (params: { platform: string }) =>
+    track('parent_join_link_viewed', { platform: params.platform, source: 'web_join_page' }),
+  parentJoinLinkOpenAppClicked: (params: { platform: string }) =>
+    track('parent_join_link_open_app_clicked', { platform: params.platform }),
+  parentJoinLinkStoreClicked: (params: { store: 'app_store' | 'google_play'; platform: string }) =>
+    track('parent_join_link_store_clicked', { store: params.store, platform: params.platform }),
+  organizationJoinLinkShared: (params: { method: 'whatsapp' | 'copy' | 'qr' }) =>
+    track('organization_join_link_shared', { method: params.method }),
+  organizationJoinRequestDecided: (params: { decision: 'approved' | 'rejected' }) =>
+    track('organization_join_request_decided', { decision: params.decision }),
+  organizationChildAdded: (params: {
+    source: 'add_child_modal' | 'invites_page' | 'file_import'
+    count?: number
+  }) =>
+    track('organization_child_added', {
+      source: params.source,
+      ...(params.count !== undefined ? { count: params.count } : {}),
+    }),
+  organizationParentInviteCreated: (params: {
+    source: 'add_child_modal' | 'invites_page' | 'file_import'
+    count?: number
+  }) =>
+    track('organization_parent_invite_created', {
+      source: params.source,
+      ...(params.count !== undefined ? { count: params.count } : {}),
+    }),
+
   // Org / SaaS
   orgCreated: () => track('org_created'),
   specialistInvited: () => track('specialist_invited'),

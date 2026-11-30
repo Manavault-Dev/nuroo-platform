@@ -56,6 +56,28 @@ export interface SpecialistProfile {
   }>
 }
 
+export interface ParentJoinLinkView {
+  link: { code: string; url: string; enabled: boolean; requireApproval: boolean } | null
+  pendingCount: number
+}
+
+type JoinRequestReason =
+  | 'approval_required'
+  | 'ambiguous_match'
+  | 'already_connected'
+  | 'limit_reached'
+
+export interface JoinRequestItem {
+  id: string
+  parentName: string
+  parentEmail: string
+  childName: string
+  dateOfBirth: string
+  reason: JoinRequestReason | string
+  suggestedChild: { id: string; name: string } | null
+  createdAt: string | null
+}
+
 export interface ChildSummary {
   id: string
   name: string
@@ -1351,6 +1373,55 @@ export class ApiClient {
         body: JSON.stringify(data),
       }
     )
+  }
+
+  // Organization-wide parent join link (one link for the parents' WhatsApp group)
+  async getParentJoinLink(orgId: string) {
+    return this.request<ParentJoinLinkView>(`/orgs/${orgId}/parent-join-link`)
+  }
+
+  async createParentJoinLink(orgId: string) {
+    return this.request<ParentJoinLinkView>(`/orgs/${orgId}/parent-join-link`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
+  }
+
+  async rotateParentJoinLink(orgId: string) {
+    return this.request<ParentJoinLinkView>(`/orgs/${orgId}/parent-join-link/rotate`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
+  }
+
+  async updateParentJoinLink(
+    orgId: string,
+    changes: { enabled?: boolean; requireApproval?: boolean }
+  ) {
+    return this.request<ParentJoinLinkView>(`/orgs/${orgId}/parent-join-link`, {
+      method: 'PATCH',
+      body: JSON.stringify(changes),
+    })
+  }
+
+  async getJoinRequests(orgId: string) {
+    return this.request<{ requests: JoinRequestItem[] }>(`/orgs/${orgId}/join-requests`)
+  }
+
+  /** `childId` links the parent to an existing child; null creates a new child record. */
+  async approveJoinRequest(orgId: string, requestId: string, childId: string | null) {
+    cache.invalidate(`children:${orgId}`)
+    return this.request<{ ok: boolean; childId: string }>(
+      `/orgs/${orgId}/join-requests/${requestId}/approve`,
+      { method: 'POST', body: JSON.stringify({ childId }) }
+    )
+  }
+
+  async rejectJoinRequest(orgId: string, requestId: string) {
+    return this.request<{ ok: boolean }>(`/orgs/${orgId}/join-requests/${requestId}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
   }
 
   async reviewChildInviteClaim(orgId: string, childId: string, approve: boolean) {
