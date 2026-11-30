@@ -416,36 +416,8 @@ export async function markOverdueInvoicesForOrg(
 
   if (marked > 0) {
     console.info(JSON.stringify({ event: 'invoice_marked_overdue', orgId, count: marked }))
-
-    // Notify each parent whose invoice went overdue
-    const overdueSnap = await db
-      .collection(`organizations/${orgId}/invoices`)
-      .where('status', '==', 'overdue')
-      .get()
-    const notifiedParents = new Set<string>()
-    for (const d of overdueSnap.docs) {
-      const data = d.data()
-      const parentId = data.parentId as string | undefined
-      if (!parentId || notifiedParents.has(parentId)) continue
-      notifiedParents.add(parentId)
-      try {
-        await sendNotification({
-          userId: parentId,
-          orgId,
-          role: 'parent',
-          type: 'invoice_overdue',
-          category: 'billingUpdates',
-          title: '⚠️ Просроченный платёж',
-          body: `У вас есть просроченный счёт. Пожалуйста, оплатите как можно скорее.`,
-          metadata: { orgId, parentId },
-          channel: 'both',
-          priority: 'high',
-          dedupKey: `invoice_overdue_${orgId}_${parentId}_${todayISO}`,
-        })
-      } catch {
-        /* best-effort */
-      }
-    }
+    // Parents are told about overdue invoices by the reminder schedule (invoiceReminders),
+    // once per stage — not on every run of this check.
   }
 
   return { marked }
