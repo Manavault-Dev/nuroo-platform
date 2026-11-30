@@ -36,6 +36,10 @@ export type AuditAction =
   | 'organization.transfer_accepted'
   | 'organization.admin_updated'
   | 'organization.admin_removed'
+  | 'post.created'
+  | 'post.updated'
+  | 'post.deleted'
+  | 'child.photo_consent_changed'
 
 export interface WriteAuditOptions {
   db: Firestore

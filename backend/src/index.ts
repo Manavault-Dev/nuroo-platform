@@ -29,6 +29,7 @@ import { childrenDomain } from './domains/children/index.js'
 import { groupsDomain } from './domains/groups/index.js'
 import { contentDomain } from './domains/content/index.js'
 import { activityDomain } from './domains/activity/index.js'
+import { orgPostsDomain } from './domains/orgPosts/index.js'
 import { paymentsDomain } from './domains/payments/index.js'
 import { coursesDomain } from './domains/courses/index.js'
 import { verificationsDomain } from './domains/verifications/index.js'
@@ -265,6 +266,7 @@ async function buildServer() {
     groupsDomain,
     contentDomain,
     activityDomain,
+    orgPostsDomain,
     paymentsDomain,
     coursesDomain,
     verificationsDomain,
