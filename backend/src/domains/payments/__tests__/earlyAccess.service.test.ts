@@ -29,8 +29,11 @@ vi.mock('../../../infrastructure/database/firebase.js', () => ({
 
 import {
   evaluateEarlyAccess,
+  evaluatePlatformAccess,
   getEarlyAccess,
+  getPlatformEarlyAccess,
   invalidateEarlyAccessCache,
+  platformFreeByDefault,
 } from '../earlyAccess.service.js'
 
 const ts = (date: Date) => ({ toDate: () => date })
@@ -41,10 +44,14 @@ beforeEach(() => {
   failPlatformRead = false
   platformReads.mockClear()
   invalidateEarlyAccessCache()
+  // These suites describe the platform when it CHARGES (the free default is off).
+  // The free-by-default behaviour has its own suite at the bottom of the file.
+  vi.stubEnv('PLATFORM_FREE_ACCESS', 'false')
 })
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.unstubAllEnvs()
 })
 
 describe('evaluateEarlyAccess', () => {
@@ -199,5 +206,96 @@ describe('getEarlyAccess', () => {
     const result = await getEarlyAccess('org1', { billing: { status: 'expired' } })
 
     expect(result.active).toBe(true)
+  })
+})
+
+describe('free by default (the platform has no paywall until someone turns it on)', () => {
+  beforeEach(() => {
+    vi.unstubAllEnvs() // PLATFORM_FREE_ACCESS not set
+  })
+
+  it('is free when nothing is configured at all', async () => {
+    docs['organizations/org1'] = { name: 'Org', billing: { status: 'expired' } }
+
+    expect(await getEarlyAccess('org1')).toEqual({ active: true, scope: 'platform', endsAt: null })
+  })
+
+  it('is free for an organization with no billing data whatsoever', async () => {
+    docs['organizations/fresh'] = { name: 'Fresh' }
+
+    expect((await getEarlyAccess('fresh')).active).toBe(true)
+  })
+
+  it('stays free when the platform setting cannot be read (no paywall from a hiccup)', async () => {
+    docs['organizations/org1'] = { billing: { status: 'expired' } }
+    failPlatformRead = true
+
+    expect((await getEarlyAccess('org1')).active).toBe(true)
+  })
+
+  it('an explicit "enabled: false" turns the free period off', async () => {
+    docs['organizations/org1'] = { billing: { status: 'expired' } }
+    docs['system/appConfig'] = { earlyAccess: { enabled: false } }
+
+    expect((await getEarlyAccess('org1')).active).toBe(false)
+  })
+
+  it('an explicit end date in the past ends it too', async () => {
+    docs['organizations/org1'] = {}
+    docs['system/appConfig'] = { earlyAccess: { enabled: true, endsAt: ts(inDays(-1)) } }
+
+    expect((await getEarlyAccess('org1')).active).toBe(false)
+  })
+
+  it('keeps an explicit end date in the future', async () => {
+    const endsAt = inDays(30)
+    docs['organizations/org1'] = {}
+    docs['system/appConfig'] = { earlyAccess: { enabled: true, endsAt: ts(endsAt) } }
+
+    expect(await getEarlyAccess('org1')).toMatchObject({ active: true, endsAt })
+  })
+
+  it('a malformed setting (typo, wrong type, unreadable date) falls back to free instead of locking', async () => {
+    docs['organizations/org1'] = {}
+    for (const bad of [
+      { enabled: 'false' },
+      { enabled: 0 },
+      { endsAt: ts(inDays(-5)) },
+      { enabled: true, endsAt: 'not-a-date' },
+    ]) {
+      invalidateEarlyAccessCache()
+      docs['system/appConfig'] = { earlyAccess: bad }
+      expect((await getEarlyAccess('org1')).active).toBe(true)
+    }
+  })
+
+  it('PLATFORM_FREE_ACCESS=false switches the default off for a deployment', async () => {
+    vi.stubEnv('PLATFORM_FREE_ACCESS', 'false')
+    docs['organizations/org1'] = { billing: { status: 'expired' } }
+
+    expect(platformFreeByDefault()).toBe(false)
+    expect((await getEarlyAccess('org1')).active).toBe(false)
+  })
+
+  it('any other value of PLATFORM_FREE_ACCESS keeps it free', () => {
+    for (const v of ['true', '1', '', 'yes']) {
+      vi.stubEnv('PLATFORM_FREE_ACCESS', v)
+      expect(platformFreeByDefault()).toBe(true)
+    }
+  })
+
+  it('an explicit setting beats the default in both directions', () => {
+    expect(evaluatePlatformAccess({ enabled: true }, new Date(), false).active).toBe(true)
+    expect(evaluatePlatformAccess({ enabled: false }, new Date(), true).active).toBe(false)
+  })
+
+  it('a deliberate suspension still wins over free access', async () => {
+    docs['organizations/bad'] = { billing: { status: 'suspended' } }
+
+    expect((await getEarlyAccess('bad')).active).toBe(false)
+  })
+
+  it('the reminder job sees the platform as free with no end date', async () => {
+    expect(await getPlatformEarlyAccess()).toEqual({ active: true, endsAt: null })
   })
 })

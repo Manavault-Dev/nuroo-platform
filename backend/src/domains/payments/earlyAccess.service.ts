@@ -13,6 +13,14 @@ import { getFirestore } from '../../infrastructure/database/firebase.js'
  *   - platform-wide:  system/appConfig.earlyAccess      { enabled, endsAt }
  *   - per organization: organizations/{id}.earlyAccess  { enabled, endsAt, … }
  *
+ * The platform is FREE BY DEFAULT: with no platform setting at all, every
+ * organization has full access, so a missing or unreadable flag can never put
+ * the paywall back in front of a pilot customer. Charging starts only when
+ * someone says so, explicitly:
+ *   - system/appConfig.earlyAccess.enabled = false   (turns the free period off), or
+ *   - the environment variable PLATFORM_FREE_ACCESS=false (same, per deployment).
+ * An explicit platform setting always wins over the default.
+ *
  * `endsAt` empty = no end date. A date in the past = the period is over.
  *
  * Never granted here: an organization an admin has deliberately suspended
@@ -65,6 +73,27 @@ export function evaluateEarlyAccess(
   return { active: now.getTime() < endsAt.getTime(), endsAt }
 }
 
+/** Is the platform free when nothing says otherwise? On, unless PLATFORM_FREE_ACCESS=false. */
+export function platformFreeByDefault(): boolean {
+  return process.env.PLATFORM_FREE_ACCESS?.trim().toLowerCase() !== 'false'
+}
+
+/**
+ * The platform-wide switch: an explicit, readable setting decides; anything
+ * else (nothing set, malformed, unreadable end date) falls back to the default.
+ */
+export function evaluatePlatformAccess(
+  raw: { enabled?: unknown; endsAt?: DateLike } | null | undefined,
+  now: Date = new Date(),
+  freeByDefault: boolean = platformFreeByDefault()
+): { active: boolean; endsAt: Date | null } {
+  if (raw && typeof raw === 'object' && typeof raw.enabled === 'boolean') {
+    if (!raw.enabled) return { active: false, endsAt: null }
+    if (toDate(raw.endsAt) !== 'invalid') return evaluateEarlyAccess(raw, now)
+  }
+  return freeByDefault ? { active: true, endsAt: null } : { active: false, endsAt: null }
+}
+
 async function readPlatformSetting(): Promise<unknown> {
   const now = Date.now()
   if (platformCache && now - platformCache.at < PLATFORM_CACHE_TTL_MS) return platformCache.raw
@@ -74,7 +103,8 @@ async function readPlatformSetting(): Promise<unknown> {
     const snap = await getFirestore().doc('system/appConfig').get()
     raw = snap.exists ? (snap.data()?.earlyAccess ?? null) : null
   } catch {
-    // If the setting cannot be read, behave as if it is off (never grant by accident).
+    // If the setting cannot be read, fall back to the default — never flip a
+    // pilot customer to a paywall because of a hiccup.
     raw = null
   }
   platformCache = { at: now, raw }
@@ -83,7 +113,7 @@ async function readPlatformSetting(): Promise<unknown> {
 
 /** The platform-wide switch on its own (used by the reminder job). */
 export async function getPlatformEarlyAccess(): Promise<{ active: boolean; endsAt: Date | null }> {
-  return evaluateEarlyAccess(
+  return evaluatePlatformAccess(
     (await readPlatformSetting()) as { enabled?: unknown; endsAt?: DateLike } | null
   )
 }
@@ -107,7 +137,7 @@ export async function getEarlyAccess(
 
   const now = new Date()
   const orgResult = evaluateEarlyAccess(org.earlyAccess, now)
-  const platformResult = evaluateEarlyAccess(
+  const platformResult = evaluatePlatformAccess(
     (await readPlatformSetting()) as { enabled?: unknown; endsAt?: DateLike } | null,
     now
   )

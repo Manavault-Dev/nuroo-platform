@@ -69,6 +69,8 @@ describe('GET /orgs/:orgId/billing/status — Early Access Mode', () => {
 
   beforeEach(async () => {
     vi.resetModules()
+    // This suite describes the platform when it CHARGES (free default off).
+    vi.stubEnv('PLATFORM_FREE_ACCESS', 'false')
     const expiredTrial = {
       status: 'trialing',
       trialEndsAt: ts(inDays(-40)),
@@ -84,6 +86,7 @@ describe('GET /orgs/:orgId/billing/status — Early Access Mode', () => {
   })
 
   afterEach(async () => {
+    vi.unstubAllEnvs()
     await app.close()
   })
 
@@ -197,5 +200,60 @@ describe('GET /orgs/:orgId/billing/status — Early Access Mode', () => {
 
     expect(body.active).toBe(false)
     expect(body.source).not.toBe('early_access')
+  })
+})
+
+describe('GET /orgs/:orgId/billing/status — free by default (no paywall)', () => {
+  let app: FastifyInstance
+
+  beforeEach(async () => {
+    vi.resetModules()
+    vi.unstubAllEnvs() // PLATFORM_FREE_ACCESS not set, no flags anywhere
+    const expiredTrial = { status: 'trialing', trialEndsAt: ts(inDays(-40)), plan: 'enterprise' }
+    docs = {
+      'organizations/oldOrg': { name: 'Old org', createdBy: 'owner1', billing: expiredTrial },
+      'organizations/noBilling': { name: 'No billing', createdBy: 'owner1' },
+      'organizations/otherOrg': { name: 'Other org', createdBy: 'owner2', billing: expiredTrial },
+    }
+    member('oldOrg', 'owner1')
+    member('noBilling', 'owner1')
+    member('otherOrg', 'owner2')
+    app = await buildApp('owner1')
+  })
+
+  afterEach(async () => {
+    await app.close()
+  })
+
+  it('an expired trial with no flags anywhere is active, so the web shows no paywall', async () => {
+    const res = await app.inject({ method: 'GET', url: '/orgs/oldOrg/billing/status' })
+    const body = res.json()
+
+    expect(res.statusCode).toBe(200)
+    expect(body.active).toBe(true)
+    expect(body.source).toBe('early_access')
+    expect(body.billingStatus).toBe('early_access')
+    expect(body.expiresAt).toBeNull()
+  })
+
+  it('an organization that never had any billing is active too', async () => {
+    const body = (await app.inject({ method: 'GET', url: '/orgs/noBilling/billing/status' })).json()
+
+    expect(body.active).toBe(true)
+    expect(body.source).toBe('early_access')
+  })
+
+  it('an explicit "enabled: false" brings the paywall back (the architecture is intact)', async () => {
+    docs['system/appConfig'] = { earlyAccess: { enabled: false } }
+
+    const body = (await app.inject({ method: 'GET', url: '/orgs/oldOrg/billing/status' })).json()
+
+    expect(body.active).toBe(false)
+  })
+
+  it('free access is not access to somebody else’s organization', async () => {
+    const res = await app.inject({ method: 'GET', url: '/orgs/otherOrg/billing/status' })
+
+    expect(res.statusCode).toBe(403)
   })
 })
