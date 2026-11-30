@@ -1,3 +1,4 @@
+import { recordInvoiceEvent } from './invoiceEvents.js'
 import admin from 'firebase-admin'
 import type { FastifyPluginAsync } from 'fastify'
 import { getFirestore } from '../../infrastructure/database/firebase.js'
@@ -108,9 +109,19 @@ export const billingProfileRoutes: FastifyPluginAsync = async (fastify) => {
           periodStart: periodStartISO,
           periodEnd: periodEndISO,
           provider: 'finik',
+          sourceType: 'monthly_tuition',
           createdBy: user.uid,
           createdAt: nowTs,
           updatedAt: nowTs,
+        })
+        await recordInvoiceEvent(db, orgId, invoiceRef.id, {
+          type: 'created',
+          cause: 'manual',
+          actorRole: 'staff',
+          actorId: user.uid,
+          to: 'upcoming',
+          amount: body.amount,
+          sourceType: 'monthly_tuition',
         })
       } catch (err) {
         fastify.log.warn({

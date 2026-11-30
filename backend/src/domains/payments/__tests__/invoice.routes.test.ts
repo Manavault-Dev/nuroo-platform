@@ -34,6 +34,11 @@ vi.mock('../invoice.service.js', () => ({
   cancelInvoice: (...args: unknown[]) => mockCancelInvoice(...args),
 }))
 
+const mockListInvoiceEvents = vi.fn()
+vi.mock('../invoiceEvents.js', () => ({
+  listInvoiceEvents: (...args: unknown[]) => mockListInvoiceEvents(...args),
+}))
+
 let childBranchId: string | null = null
 
 vi.mock('../../../infrastructure/database/firebase.js', () => ({
@@ -378,5 +383,105 @@ describe('invoiceRoutes', () => {
       expect(second.statusCode).toBe(409)
       expect(second.json()).toMatchObject({ code: 'INVALID_STATUS' })
     })
+  })
+
+  describe('what an invoice is for', () => {
+    it('lets a person say an invoice is for a booking, a course or an event, and which one', async () => {
+      mockCreateInvoice.mockResolvedValue({ invoiceId: 'inv1' })
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/orgs/org1/invoices',
+        payload: { ...VALID_BODY, sourceType: 'booking', sourceId: 'bk42' },
+      })
+
+      expect(res.statusCode).toBe(201)
+      expect(mockCreateInvoice).toHaveBeenCalledWith(
+        expect.anything(),
+        'org1',
+        expect.objectContaining({ sourceType: 'booking', sourceId: 'bk42' }),
+        'member1'
+      )
+    })
+
+    it('does not let a person make a "monthly tuition" invoice: the system makes those', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/orgs/org1/invoices',
+        payload: { ...VALID_BODY, sourceType: 'monthly_tuition' },
+      })
+
+      expect(res.statusCode).toBe(400)
+      expect(mockCreateInvoice).not.toHaveBeenCalled()
+    })
+
+    it('lists by source, and refuses a source it does not know', async () => {
+      mockListInvoices.mockResolvedValue([])
+
+      const ok = await app.inject({ method: 'GET', url: '/orgs/org1/invoices?sourceType=course' })
+      const bad = await app.inject({ method: 'GET', url: '/orgs/org1/invoices?sourceType=gift' })
+
+      expect(ok.statusCode).toBe(200)
+      expect(mockListInvoices).toHaveBeenCalledWith(
+        expect.anything(),
+        'org1',
+        expect.objectContaining({ sourceType: 'course' })
+      )
+      expect(bad.statusCode).toBe(400)
+      expect(bad.json()).toMatchObject({ code: 'INVALID_SOURCE_TYPE' })
+    })
+  })
+
+  describe('GET /orgs/:orgId/invoices/:invoiceId/events', () => {
+    it('returns the history of the invoice', async () => {
+      mockGetInvoice.mockResolvedValue({ invoiceId: 'inv1', branchId: null })
+      mockListInvoiceEvents.mockResolvedValue([{ id: 'e1', type: 'created' }])
+
+      const res = await app.inject({ method: 'GET', url: '/orgs/org1/invoices/inv1/events' })
+
+      expect(res.statusCode).toBe(200)
+      expect(res.json()).toEqual({ ok: true, events: [{ id: 'e1', type: 'created' }] })
+    })
+
+    it('is a 404 for an invoice that is not in the organization', async () => {
+      mockGetInvoice.mockResolvedValue(null)
+
+      const res = await app.inject({ method: 'GET', url: '/orgs/org1/invoices/nope/events' })
+
+      expect(res.statusCode).toBe(404)
+      expect(mockListInvoiceEvents).not.toHaveBeenCalled()
+    })
+
+    it('keeps another branch’s invoice history from a branch-scoped member', async () => {
+      currentMember = { uid: 'member1', role: 'specialist', branchId: 'branchA' }
+      mockGetInvoice.mockResolvedValue({ invoiceId: 'inv1', branchId: 'branchB' })
+
+      const res = await app.inject({ method: 'GET', url: '/orgs/org1/invoices/inv1/events' })
+
+      expect(res.statusCode).toBe(403)
+      expect(mockListInvoiceEvents).not.toHaveBeenCalled()
+    })
+
+    it('stops at the member check when there is no access', async () => {
+      requireOrgMemberImpl = vi.fn(async (_req, reply) => {
+        ;(reply as { code: (n: number) => { send: (b: unknown) => void } })
+          .code(403)
+          .send({ error: 'no' })
+        return null
+      })
+
+      const res = await app.inject({ method: 'GET', url: '/orgs/org1/invoices/inv1/events' })
+
+      expect(res.statusCode).toBe(403)
+      expect(mockListInvoiceEvents).not.toHaveBeenCalled()
+    })
+  })
+
+  it('tells the service who canceled the invoice', async () => {
+    mockCancelInvoice.mockResolvedValue({ invoiceId: 'inv1', status: 'canceled' })
+
+    await app.inject({ method: 'PATCH', url: '/orgs/org1/invoices/inv1/cancel' })
+
+    expect(mockCancelInvoice).toHaveBeenCalledWith(expect.anything(), 'org1', 'inv1', 'member1')
   })
 })
