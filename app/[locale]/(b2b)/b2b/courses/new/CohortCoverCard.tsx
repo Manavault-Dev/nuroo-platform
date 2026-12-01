@@ -2,11 +2,11 @@
 
 import { ImagePlus, X } from 'lucide-react'
 import { IconBadge } from '@/components/ui/soft'
-import { isLocalPreviewUrl } from '@/lib/b2b/previewUrl'
+import { ImageFilePreview } from '@/components/ui/ImageFilePreview'
 import type { NewCohortCtx } from './useNewCohortPage'
 
 export function CohortCoverCard({ ctx }: { ctx: NewCohortCtx }) {
-  const { coverInputRef, coverPreview, handleCoverChange, removeCover } = ctx
+  const { coverInputRef, coverFile, handleCoverChange, removeCover } = ctx
 
   return (
     <>
@@ -23,10 +23,13 @@ export function CohortCoverCard({ ctx }: { ctx: NewCohortCtx }) {
           className="hidden"
           onChange={handleCoverChange}
         />
-        {isLocalPreviewUrl(coverPreview) ? (
+        {coverFile ? (
           <div className="relative w-full h-48 rounded-2xl overflow-hidden border border-gray-100">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={coverPreview} alt="Обложка" className="w-full h-full object-cover" />
+            <ImageFilePreview
+              file={coverFile}
+              label="Обложка"
+              failedText="Не удалось показать предпросмотр. Файл всё равно будет загружен."
+            />
             <button
               type="button"
               onClick={removeCover}
