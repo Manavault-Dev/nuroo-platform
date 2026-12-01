@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useLocale, useTranslations } from 'next-intl'
-import { Info, Loader2, X } from 'lucide-react'
+import { Info, Undo2 } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { Field, inputClass, selectClass, textareaClass } from '@/components/ui/Field'
+import { Modal, ModalBody, ModalFooter, ModalHeader } from '@/components/ui/Modal'
 import { apiClient, ApiError, type Invoice, type RefundMethod } from '@/lib/b2b/api'
 import {
   REFUND_METHODS,
@@ -83,124 +85,90 @@ export function RefundModal({ orgId, invoice, onClose, onDone }: Props) {
 
   const fieldError = touched && problem ? t(`problem.${problem}`, { left: money(left) }) : null
 
-  return createPortal(
-    <div className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4">
-      <div
-        className="absolute inset-0 bg-black/40"
-        onClick={() => !saving && onClose()}
-        aria-hidden="true"
-      />
-      <form
-        onSubmit={submit}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="refund-title"
-        className="relative flex max-h-[90vh] w-full flex-col rounded-t-3xl bg-white shadow-2xl sm:max-w-md sm:rounded-2xl"
-      >
-        <div className="flex items-center justify-between px-6 pb-2 pt-5">
-          <h2 id="refund-title" className="text-lg font-semibold text-gray-900">
-            {t('title')}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            aria-label={t('close')}
-            className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+  return (
+    <Modal onClose={() => !saving && onClose()} labelledBy="refund-title">
+      <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+        <ModalHeader
+          title={t('title')}
+          titleId="refund-title"
+          subtitle={`${invoice.description} · ${t('paidOf', { amount: money(invoice.amount) })}`}
+          icon={Undo2}
+          tone="amber"
+          onClose={onClose}
+          closeLabel={t('close')}
+          disabled={saving}
+        />
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-4">
-          <p className="text-sm text-gray-500">
-            {invoice.description} · {t('paidOf', { amount: money(invoice.amount) })}
-          </p>
-
-          <div className="flex gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
-            <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <p>{t('notice')}</p>
-          </div>
-
-          <div>
-            <label htmlFor="refund-amount" className="block text-sm font-medium text-gray-700">
-              {t('amount')}
-            </label>
-            <div className="mt-1 flex items-center gap-2">
-              <input
-                id="refund-amount"
-                inputMode="decimal"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                aria-invalid={touched && (problem === 'amount' || problem === 'tooMuch')}
-                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm tabular-nums"
-              />
-              <span className="text-sm text-gray-500">KGS</span>
+        <ModalBody>
+          <div className="space-y-4">
+            <div className="flex gap-2.5 rounded-2xl bg-amber-50 p-3.5 text-xs text-amber-800">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <p>{t('notice')}</p>
             </div>
-            <p className="mt-1 text-xs text-gray-400">{t('left', { amount: money(left) })}</p>
-          </div>
 
-          <div>
-            <label htmlFor="refund-method" className="block text-sm font-medium text-gray-700">
-              {t('method')}
-            </label>
-            <select
-              id="refund-method"
-              value={method}
-              onChange={(e) => setMethod(e.target.value as RefundMethod)}
-              className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm"
+            <Field
+              label={t('amount')}
+              htmlFor="refund-amount"
+              hint={t('left', { amount: money(left) })}
             >
-              {REFUND_METHODS.map((m) => (
-                <option key={m} value={m}>
-                  {t(`methods.${m}`)}
-                </option>
-              ))}
-            </select>
+              <div className="flex items-center gap-2">
+                <input
+                  id="refund-amount"
+                  inputMode="decimal"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  aria-invalid={touched && (problem === 'amount' || problem === 'tooMuch')}
+                  className={`${inputClass} tabular-nums`}
+                />
+                <span className="text-sm text-gray-500">KGS</span>
+              </div>
+            </Field>
+
+            <Field label={t('method')} htmlFor="refund-method">
+              <select
+                id="refund-method"
+                value={method}
+                onChange={(e) => setMethod(e.target.value as RefundMethod)}
+                className={selectClass}
+              >
+                {REFUND_METHODS.map((m) => (
+                  <option key={m} value={m}>
+                    {t(`methods.${m}`)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label={t('reason')} htmlFor="refund-reason">
+              <textarea
+                id="refund-reason"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                maxLength={300}
+                rows={3}
+                placeholder={t('reasonPlaceholder')}
+                aria-invalid={touched && problem === 'reason'}
+                className={textareaClass}
+              />
+            </Field>
+
+            {(fieldError || error) && (
+              <p role="alert" className="text-sm text-rose-600">
+                {error ?? fieldError}
+              </p>
+            )}
           </div>
+        </ModalBody>
 
-          <div>
-            <label htmlFor="refund-reason" className="block text-sm font-medium text-gray-700">
-              {t('reason')}
-            </label>
-            <textarea
-              id="refund-reason"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              maxLength={300}
-              rows={3}
-              placeholder={t('reasonPlaceholder')}
-              aria-invalid={touched && problem === 'reason'}
-              className="mt-1 w-full resize-none rounded-xl border border-gray-200 px-3 py-2.5 text-sm"
-            />
-          </div>
-
-          {(fieldError || error) && (
-            <p role="alert" className="text-sm text-rose-600">
-              {error ?? fieldError}
-            </p>
-          )}
-        </div>
-
-        <div className="flex gap-2 border-t border-gray-100 px-6 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            className="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
-          >
+        <ModalFooter>
+          <Button variant="secondary" block onClick={onClose} disabled={saving}>
             {t('cancel')}
-          </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-black disabled:opacity-60"
-          >
-            {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+          </Button>
+          <Button type="submit" block loading={saving}>
             {t('submit')}
-          </button>
-        </div>
+          </Button>
+        </ModalFooter>
       </form>
-    </div>,
-    document.body
+    </Modal>
   )
 }

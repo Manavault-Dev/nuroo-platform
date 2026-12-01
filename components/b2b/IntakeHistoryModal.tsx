@@ -1,9 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useLocale, useTranslations } from 'next-intl'
-import { Loader2, X } from 'lucide-react'
+import { History, Loader2 } from 'lucide-react'
+import { Modal, ModalBody, ModalHeader } from '@/components/ui/Modal'
 import { apiClient, type IntakeHistoryEntry } from '@/lib/b2b/api'
 import { INTAKE_FIELDS, INTAKE_OPTION_KEYS } from '@/lib/b2b/intakeForm'
 
@@ -62,29 +62,18 @@ export function IntakeHistoryModal({ orgId, childId, onClose }: Props) {
         }).format(new Date(iso))
       : ''
 
-  return createPortal(
-    <div className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden="true" />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="intake-history-title"
-        className="relative flex max-h-[88vh] w-full flex-col rounded-t-3xl bg-white shadow-2xl sm:max-w-xl sm:rounded-3xl"
-      >
-        <div className="flex items-center justify-between px-6 pb-3 pt-5">
-          <h2 id="intake-history-title" className="text-lg font-bold text-gray-900">
-            {te('historyTitle')}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={te('close')}
-            className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+  return (
+    <Modal onClose={onClose} size="xl" labelledBy="intake-history-title">
+      <ModalHeader
+        title={te('historyTitle')}
+        titleId="intake-history-title"
+        icon={History}
+        tone="violet"
+        onClose={onClose}
+        closeLabel={te('close')}
+      />
+      <ModalBody>
+        <div className="pb-1">
           {failed ? (
             <p role="alert" className="py-8 text-center text-sm text-rose-600">
               {te('historyFailed')}
@@ -132,8 +121,7 @@ export function IntakeHistoryModal({ orgId, childId, onClose }: Props) {
             </ol>
           )}
         </div>
-      </div>
-    </div>,
-    document.body
+      </ModalBody>
+    </Modal>
   )
 }

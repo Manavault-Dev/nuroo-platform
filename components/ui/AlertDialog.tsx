@@ -44,10 +44,10 @@ const ICONS = {
 } as const
 
 const ICON_COLORS: Record<AlertType, string> = {
-  success: 'text-green-500',
-  error: 'text-red-500',
-  warning: 'text-yellow-500',
-  info: 'text-blue-500',
+  success: 'bg-emerald-100 text-emerald-600',
+  error: 'bg-rose-100 text-rose-600',
+  warning: 'bg-amber-100 text-amber-600',
+  info: 'bg-sky-100 text-sky-600',
 }
 
 const DEFAULT_TITLE_KEY: Record<AlertType, string> = {
@@ -146,15 +146,17 @@ export function AlertProvider({ children }: { children: ReactNode }) {
       {children}
       {config.open && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4"
           onClick={handleOverlayClick}
         >
           <div
-            className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 animate-in fade-in zoom-in-95"
+            className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 animate-in fade-in zoom-in-95"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-4">
-              <div className={`shrink-0 mt-0.5 ${ICON_COLORS[config.type]}`}>
+              <div
+                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${ICON_COLORS[config.type]}`}
+              >
                 <Icon className="w-6 h-6" />
               </div>
               <div className="flex-1 min-w-0">
@@ -162,7 +164,7 @@ export function AlertProvider({ children }: { children: ReactNode }) {
                   <h3 className="text-lg font-semibold text-gray-900">{config.title}</h3>
                   <button
                     onClick={close}
-                    className="shrink-0 text-gray-400 hover:text-gray-600 transition-colors"
+                    className="shrink-0 rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -177,10 +179,10 @@ export function AlertProvider({ children }: { children: ReactNode }) {
                   onClick={action.onClick}
                   className={
                     action.variant === 'danger'
-                      ? 'px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium transition-colors'
+                      ? 'min-h-[44px] px-5 py-2 bg-rose-500 hover:bg-rose-600 text-white rounded-2xl text-sm font-semibold shadow-md shadow-rose-500/20 transition-colors'
                       : action.variant === 'ghost'
-                        ? 'px-4 py-2 text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium transition-colors'
-                        : 'px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-sm font-medium transition-colors'
+                        ? 'min-h-[44px] px-5 py-2 text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-2xl text-sm font-semibold transition-colors'
+                        : 'min-h-[44px] px-5 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-2xl text-sm font-semibold shadow-md shadow-primary-600/20 transition-colors'
                   }
                 >
                   {action.label}

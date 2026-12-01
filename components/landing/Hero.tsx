@@ -132,6 +132,8 @@ export async function Hero({ marketplace }: { marketplace?: LandingMarketplaceDa
     <section className="relative pt-28 pb-0 md:pt-32 bg-white dark:bg-gray-950 overflow-hidden">
       <div className="absolute inset-0 pointer-events-none" aria-hidden>
         <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-teal-50/50 dark:bg-teal-950/20 rounded-full blur-3xl" />
+        <div className="absolute top-24 -right-24 w-80 h-80 bg-violet-100/50 dark:bg-violet-950/20 rounded-full blur-3xl" />
+        <div className="absolute top-72 -left-24 w-72 h-72 bg-amber-100/40 dark:bg-amber-950/10 rounded-full blur-3xl" />
       </div>
 
       <div className="container-custom relative z-10">
@@ -157,7 +159,7 @@ export async function Hero({ marketplace }: { marketplace?: LandingMarketplaceDa
               <Link
                 href={`/${locale}/marketplace`}
                 prefetch={false}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-base transition-colors shadow-sm"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-base transition-all shadow-lg shadow-teal-600/25 hover:-translate-y-0.5"
               >
                 <Search className="w-4 h-4" />
                 {t('ctaPrimary')}
@@ -165,7 +167,7 @@ export async function Hero({ marketplace }: { marketplace?: LandingMarketplaceDa
               <Link
                 href={`/${locale}/b2b/register`}
                 prefetch={false}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-900 dark:text-white font-semibold text-base transition-colors"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-900 dark:text-white font-semibold text-base transition-all hover:-translate-y-0.5"
               >
                 {t('ctaSecondary')}
               </Link>
@@ -182,12 +184,12 @@ export async function Hero({ marketplace }: { marketplace?: LandingMarketplaceDa
           {/* RIGHT — product composition */}
           <div className="relative pb-8 lg:pb-16 flex flex-col items-end gap-4">
             {/* Search bar */}
-            <div className="w-full bg-white dark:bg-gray-900 rounded-2xl shadow-lg border border-gray-100 dark:border-gray-800 px-4 py-3 flex items-center gap-3">
+            <div className="w-full bg-white dark:bg-gray-900 rounded-3xl shadow-xl shadow-teal-900/5 border border-gray-100 dark:border-gray-800 px-5 py-3.5 flex items-center gap-3">
               <Search className="w-4 h-4 text-gray-400 flex-shrink-0" />
               <span className="text-sm text-gray-400 flex-1">
                 Поиск центров, специалистов, программ...
               </span>
-              <span className="hidden sm:inline-flex items-center px-3 py-1.5 rounded-lg bg-teal-600 text-white text-xs font-semibold">
+              <span className="hidden sm:inline-flex items-center px-3.5 py-1.5 rounded-xl bg-teal-600 text-white text-xs font-semibold">
                 Бишкек
               </span>
             </div>
@@ -219,7 +221,7 @@ export async function Hero({ marketplace }: { marketplace?: LandingMarketplaceDa
                     key={card.name}
                     href={`/${locale}${card.href}`}
                     prefetch={false}
-                    className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 overflow-hidden shadow-sm hover:shadow-md transition-shadow"
+                    className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 overflow-hidden shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all"
                   >
                     <div
                       className={`relative w-full aspect-square overflow-hidden ${
@@ -263,7 +265,7 @@ export async function Hero({ marketplace }: { marketplace?: LandingMarketplaceDa
               </div>
 
               {/* Booking calendar */}
-              <div className="w-[140px] flex-shrink-0 bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 p-3 shadow-sm">
+              <div className="w-[140px] flex-shrink-0 bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-3 shadow-sm">
                 <div className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 mb-2">
                   Выберите время
                 </div>
@@ -315,7 +317,7 @@ export async function Hero({ marketplace }: { marketplace?: LandingMarketplaceDa
             </div>
 
             {/* Booking confirmed card */}
-            <div className="self-end bg-white dark:bg-gray-900 rounded-2xl shadow-lg border border-gray-100 dark:border-gray-800 px-4 py-3 flex items-center gap-3 hero-float-card">
+            <div className="self-end bg-white dark:bg-gray-900 rounded-3xl shadow-xl shadow-teal-900/5 border border-gray-100 dark:border-gray-800 px-4 py-3 flex items-center gap-3 hero-float-card">
               <div className="w-8 h-8 rounded-full bg-teal-100 dark:bg-teal-900/50 flex items-center justify-center flex-shrink-0">
                 <CheckCircle className="w-4 h-4 text-teal-600" />
               </div>

@@ -5,38 +5,10 @@ import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  Activity,
-  Baby,
-  BarChart3,
-  Building2,
-  CalendarCheck,
-  CalendarHeart,
-  ChevronRight,
-  ClipboardCheck,
-  CreditCard,
-  Gift,
-  GraduationCap,
-  Inbox,
-  LayoutDashboard,
-  Megaphone,
-  MonitorPlay,
-  Network,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plug,
-  Settings,
-  Shield,
-  ShieldCheck,
-  UserCheck,
-  UserPlus,
-  UserRoundCheck,
-  UsersRound,
-  Users,
-  Wallet,
-  X,
-} from 'lucide-react'
+import { Building2, PanelLeftClose, PanelLeftOpen, Plug, Shield, X } from 'lucide-react'
 import { clsx } from 'clsx'
+import { buildNavGroups } from '@/components/b2b/sidebarNav'
+import { NavLink, logoCropStyle } from '@/components/b2b/sidebarParts'
 import { PoweredByNuroo } from '@/components/b2b/PoweredByNuroo'
 import { isRailExpanded } from '@/lib/b2b/sidebarRail'
 import { type SpecialistProfile } from '@/lib/b2b/api'
@@ -48,8 +20,7 @@ import { doc, getDoc, type Firestore } from 'firebase/firestore'
 
 const db = _db as Firestore
 import { usePlan } from '@/lib/b2b/planContext'
-import { type PlanId } from '@/lib/pricing/planFeatureConfig'
-import { usePlanGate, type BusinessFeature } from '@/lib/b2b/planGate'
+import { usePlanGate } from '@/lib/b2b/planGate'
 
 interface SidebarProps {
   profile: SpecialistProfile | null
@@ -60,104 +31,6 @@ interface SidebarProps {
   /** computer screens: the full menu is pinned open (default) or a rail of icons */
   pinned?: boolean
   onTogglePinned?: () => void
-}
-
-interface NavItem {
-  href: string
-  labelKey: string
-  icon: React.ElementType
-  /** Legacy billing plan gate (starter/growth/enterprise) */
-  requiredPlan?: PlanId
-  /** Nuroo product plan gate — locks item for nuroo ($15) users */
-  businessFeature?: BusinessFeature
-  /** Hide this item for nuroo (specialist) plan users — show only for nuroo_business */
-  businessOnly?: boolean
-}
-
-interface NavGroup {
-  labelKey: string
-  items: NavItem[]
-}
-
-function valueOrDefault(value: number | null | undefined, fallback: number) {
-  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
-}
-
-function logoCropStyle(
-  image:
-    | ReturnType<typeof useBranding>['branding']
-    | {
-        logoPositionX?: number | null
-        logoPositionY?: number | null
-        logoScale?: number | null
-      }
-    | null
-    | undefined
-) {
-  return {
-    objectPosition: `${valueOrDefault(image?.logoPositionX, 50)}% ${valueOrDefault(
-      image?.logoPositionY,
-      50
-    )}%`,
-    transform: `scale(${valueOrDefault(image?.logoScale, 1)})`,
-  }
-}
-
-function NavLink({
-  item,
-  active,
-  onClick,
-  isLocked,
-  collapsed,
-}: {
-  item: NavItem
-  active: boolean
-  onClick?: () => void
-  isLocked?: boolean
-  /** computer rail: only the icon shows */
-  collapsed?: boolean
-}) {
-  const Icon = item.icon
-  return (
-    <Link
-      href={item.href}
-      onClick={onClick}
-      aria-label={item.labelKey}
-      title={collapsed ? item.labelKey : undefined}
-      className={clsx(
-        'flex items-center gap-3.5 px-4 py-3 rounded-xl text-[16px] font-medium transition-colors min-h-[48px] group',
-        collapsed && 'md:justify-center md:px-0 md:gap-0',
-        active ? 'b2b-nav-active font-bold' : 'b2b-nav-link',
-        isLocked && 'opacity-70'
-      )}
-    >
-      <Icon
-        className={clsx(
-          'w-[21px] h-[21px] shrink-0 transition-colors',
-          active ? 'b2b-nav-icon-active' : 'b2b-nav-icon-idle'
-        )}
-      />
-      <span className={clsx('flex-1 truncate', collapsed && 'md:hidden')}>{item.labelKey}</span>
-      {isLocked && (
-        <span
-          className={clsx(
-            collapsed && 'md:hidden',
-            'flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-purple-50 text-purple-500 dark:bg-purple-900/30 dark:text-purple-300 leading-none whitespace-nowrap shrink-0 border border-purple-100 dark:border-purple-700'
-          )}
-        >
-          🔒
-        </span>
-      )}
-      {!isLocked && active && (
-        <ChevronRight
-          className={clsx(
-            'w-[17px] h-[17px] b2b-nav-icon-active shrink-0 opacity-60',
-            collapsed && 'md:hidden'
-          )}
-        />
-      )}
-    </Link>
-  )
 }
 
 export function Sidebar({
@@ -208,165 +81,14 @@ export function Sidebar({
     return pathForMatch.startsWith(path)
   }
 
-  const withOrg = (path: string) => (currentOrgId ? `${path}?orgId=${currentOrgId}` : path)
-
-  // ── Navigation groups ─────────────────────────────────────────────────────
-
-  const coreGroup: NavGroup = {
-    labelKey: 'core',
-    items: [
-      {
-        href: currentOrgId ? `/b2b?orgId=${currentOrgId}` : '/b2b',
-        labelKey: t('dashboard'),
-        icon: LayoutDashboard,
-      },
-      { href: withOrg('/b2b/children'), labelKey: t('children'), icon: Baby },
-      { href: withOrg('/b2b/groups'), labelKey: t('groups'), icon: Users },
-      { href: withOrg('/b2b/news'), labelKey: t('news'), icon: Megaphone },
-      {
-        href: withOrg('/b2b/assignments'),
-        labelKey: t('assignments'),
-        icon: ClipboardCheck,
-      },
-    ],
-  }
-
-  const operationsGroup: NavGroup = {
-    labelKey: 'operations',
-    items: [
-      {
-        href: withOrg('/b2b/reports'),
-        labelKey: t('reports'),
-        icon: BarChart3,
-        businessFeature: 'reports' as BusinessFeature,
-      },
-      { href: withOrg('/b2b/courses'), labelKey: t('courses'), icon: GraduationCap },
-      { href: withOrg('/b2b/video-courses'), labelKey: 'Видеокурсы', icon: MonitorPlay },
-      { href: withOrg('/b2b/bookings'), labelKey: t('bookings'), icon: CalendarCheck },
-      { href: withOrg('/b2b/events'), labelKey: t('events'), icon: CalendarHeart },
-      ...(!isOrgAdmin
-        ? [
-            {
-              href: `${withOrg('/b2b/finance')}${currentOrgId ? '&tab=attendance' : '?tab=attendance'}`,
-              labelKey: t('attendance'),
-              icon: UserRoundCheck,
-              requiredPlan: 'enterprise' as PlanId,
-              businessFeature: 'attendance' as BusinessFeature,
-            },
-          ]
-        : []),
-      ...(isOrgAdmin
-        ? [
-            {
-              href: `${withOrg('/b2b/finance')}${currentOrgId ? '&tab=invoices' : '?tab=invoices'}`,
-              labelKey: t('finance'),
-              icon: Wallet,
-              requiredPlan: 'enterprise' as PlanId,
-              businessFeature: 'org_finance' as BusinessFeature,
-            },
-            {
-              href: withOrg('/b2b/branches'),
-              labelKey: t('branches'),
-              icon: Network,
-              requiredPlan: 'enterprise' as PlanId,
-              businessFeature: 'branches' as BusinessFeature,
-            },
-            {
-              href: withOrg('/b2b/leads'),
-              labelKey: 'Заявки',
-              icon: Inbox,
-              requiredPlan: 'growth' as PlanId,
-              businessFeature: 'advanced_crm' as BusinessFeature,
-            },
-          ]
-        : []),
-    ],
-  }
-
-  const teamGroup: NavGroup = {
-    labelKey: 'teamSection',
-    items: [
-      ...(isOrgAdmin
-        ? [
-            {
-              href: withOrg('/b2b/team'),
-              labelKey: t('specialists'),
-              icon: UsersRound,
-              businessFeature: 'team_management' as BusinessFeature,
-            },
-          ]
-        : []),
-      {
-        href: withOrg('/b2b/invites'),
-        labelKey: t('inviteCodes'),
-        icon: UserPlus,
-      },
-    ],
-  }
-
-  const adminGroup: NavGroup | null = isOrgAdmin
-    ? {
-        labelKey: 'adminSection',
-        items: [
-          {
-            href: withOrg('/b2b/organization'),
-            labelKey: isBusiness ? t('organization') : t('profile'),
-            icon: Building2,
-          },
-          { href: withOrg('/b2b/billing'), labelKey: t('billing'), icon: CreditCard },
-        ],
-      }
-    : null
-
-  const settingsItem: NavItem = {
-    href: '/b2b/settings',
-    labelKey: t('settings'),
-    icon: Settings,
-  }
-
-  const platformAdminGroup: NavGroup | null = isPlatformAdmin
-    ? {
-        labelKey: 'System',
-        items: [
-          {
-            href: '/b2b/admin/pulse',
-            labelKey: 'Пульс',
-            icon: Activity,
-          },
-          {
-            href: '/b2b/admin/system',
-            labelKey: 'App Control',
-            icon: ShieldCheck,
-          },
-          {
-            href: '/b2b/admin/catalog',
-            labelKey: 'Каталог организаций',
-            icon: Building2,
-          },
-          {
-            href: '/b2b/admin/org-claims',
-            labelKey: 'Заявки на подключение',
-            icon: UserCheck,
-          },
-          {
-            href: '/b2b/admin/access',
-            labelKey: 'Доступ организаций',
-            icon: Gift,
-          },
-        ],
-      }
-    : null
-
-  const groups =
-    platformMode && platformAdminGroup
-      ? [platformAdminGroup]
-      : [
-          coreGroup,
-          operationsGroup,
-          teamGroup,
-          ...(adminGroup ? [adminGroup] : []),
-          ...(platformAdminGroup ? [platformAdminGroup] : []),
-        ]
+  const { groups, settingsItem } = buildNavGroups({
+    t,
+    currentOrgId,
+    isOrgAdmin,
+    isBusiness,
+    isPlatformAdmin,
+    platformMode,
+  })
 
   const mobileOpen = isMobileOpen && !isClosing
 
@@ -412,7 +134,7 @@ export function Sidebar({
         <button
           type="button"
           onClick={onMobileClose}
-          className="b2b-sidebar-close-btn flex items-center justify-center w-10 h-10 rounded-lg text-gray-400 hover:bg-gray-100 transition-colors"
+          className="b2b-sidebar-close-btn flex items-center justify-center w-10 h-10 rounded-xl text-gray-400 hover:bg-gray-100 transition-colors"
           aria-label={t('closeMenu')}
         >
           <X className="w-4 h-4" />
@@ -437,7 +159,7 @@ export function Sidebar({
             aria-label={displayName}
           >
             {displayLogo ? (
-              <div className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl">
+              <div className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-2xl shadow-sm ring-1 ring-black/5">
                 <img
                   src={displayLogo}
                   alt={displayName}
@@ -451,7 +173,7 @@ export function Sidebar({
                 alt="Nuroo"
                 width={48}
                 height={48}
-                className="rounded-xl flex-shrink-0"
+                className="rounded-2xl flex-shrink-0 shadow-sm"
                 unoptimized
               />
             )}
@@ -490,7 +212,7 @@ export function Sidebar({
               aria-label={pinned ? t('collapseMenu') : t('pinMenu')}
               title={collapsed ? t('pinMenu') : undefined}
               className={clsx(
-                'b2b-nav-link mb-2 hidden md:flex items-center gap-3.5 rounded-xl px-4 min-h-[40px] w-full text-sm font-medium transition-colors',
+                'b2b-nav-link mb-2 hidden md:flex items-center gap-3.5 rounded-2xl px-4 min-h-[40px] w-full text-sm font-medium transition-colors',
                 collapsed && 'md:justify-center md:px-0 md:gap-0'
               )}
             >
@@ -514,11 +236,11 @@ export function Sidebar({
               aria-label={t('switchToPlatform')}
               title={collapsed ? t('switchToPlatform') : undefined}
               className={clsx(
-                'mb-3 flex items-center gap-2 rounded-xl border border-primary-100 bg-primary-50 px-3.5 py-2.5 text-sm font-semibold text-primary-700 hover:bg-primary-100 transition-colors',
+                'mb-3 flex items-center gap-2.5 rounded-2xl border border-primary-100 bg-primary-50 px-4 py-3 text-sm font-semibold text-primary-700 shadow-sm hover:bg-primary-100 transition-colors',
                 collapsed && 'md:justify-center md:px-0 md:gap-0'
               )}
             >
-              <Shield className="w-4 h-4 shrink-0" />
+              <Shield className="w-[18px] h-[18px] shrink-0" />
               <span className={clsx(collapsed && 'md:hidden')}>{t('switchToPlatform')}</span>
             </Link>
           )}
@@ -579,7 +301,7 @@ export function Sidebar({
                 aria-label={t('switchToOrg')}
                 title={collapsed ? t('switchToOrg') : undefined}
                 className={clsx(
-                  'flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition-colors',
+                  'flex items-center gap-2.5 px-4 py-3 rounded-2xl text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition-colors',
                   collapsed && 'md:justify-center md:px-0 md:gap-0'
                 )}
               >
@@ -607,13 +329,13 @@ export function Sidebar({
                     href={`/b2b?orgId=${org.orgId}`}
                     onClick={onMobileClose}
                     className={clsx(
-                      'flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors',
+                      'flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-[13px] transition-colors',
                       org.orgId === currentOrgId
                         ? 'b2b-org-switch-active bg-primary-50 text-primary-700 font-medium'
                         : 'b2b-org-switch-link text-gray-500 hover:bg-gray-50 hover:text-gray-700'
                     )}
                   >
-                    <Building2 className="w-3 h-3 shrink-0" />
+                    <Building2 className="w-3.5 h-3.5 shrink-0" />
                     <span className="flex-1 truncate">{org.orgName}</span>
                     {org.role === 'admin' && (
                       <span className="text-[10px] text-primary-500 font-medium">{t('admin')}</span>
@@ -629,7 +351,7 @@ export function Sidebar({
           <div className={clsx('shrink-0 px-4 pb-3', collapsed && 'md:hidden')}>
             <Link
               href="/b2b/billing"
-              className="flex flex-col gap-0.5 w-full rounded-xl bg-gradient-to-r from-violet-500 to-purple-600 px-4 py-3 text-white shadow-sm hover:from-violet-600 hover:to-purple-700 transition-all"
+              className="flex flex-col gap-0.5 w-full rounded-2xl bg-gradient-to-r from-violet-500 to-purple-600 px-4 py-3.5 text-white shadow-md shadow-violet-500/25 hover:from-violet-600 hover:to-purple-700 transition-all"
             >
               <span className="text-[13px] font-bold leading-tight">Nuroo Business</span>
               <span className="text-[11px] opacity-80 leading-tight">

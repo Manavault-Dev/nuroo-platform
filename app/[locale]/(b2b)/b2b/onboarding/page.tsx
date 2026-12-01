@@ -1,5 +1,6 @@
 'use client'
 
+import { IconBadge, primaryButtonClass } from '@/components/ui/soft'
 import { useState, FormEvent } from 'react'
 import { useRouter } from '@/i18n/navigation'
 import {
@@ -202,17 +203,15 @@ export default function OnboardingPage() {
     return (
       <Shell>
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-xl bg-primary-100 flex items-center justify-center">
-            <Building2 className="w-5 h-5 text-primary-600" />
-          </div>
+          <IconBadge icon={Building2} tone="teal" size="lg" />
           <div>
-            <h2 className="text-xl font-bold text-gray-900">Создайте ваш профиль</h2>
+            <h2 className="text-2xl font-bold text-gray-900">Создайте ваш профиль</h2>
             <p className="text-sm text-gray-500">Это займёт меньше минуты</p>
           </div>
         </div>
 
         {error && (
-          <div className="flex items-start gap-2 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-4 text-sm">
+          <div className="flex items-start gap-2 bg-rose-50 border border-rose-100 text-rose-700 px-4 py-3 rounded-2xl mb-4 text-sm">
             <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
             {error}
           </div>
@@ -229,7 +228,7 @@ export default function OnboardingPage() {
               onChange={(e) => setOrgName(e.target.value)}
               placeholder="Центр «Шаг вперёд» или Айгерим Манасова"
               autoFocus
-              className="w-full px-4 py-3.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-base bg-gray-50 focus:bg-white transition-colors"
+              className="w-full px-4 py-3.5 border border-gray-200 rounded-2xl shadow-sm focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 text-base bg-white transition-colors"
             />
           </div>
 
@@ -244,13 +243,15 @@ export default function OnboardingPage() {
                     key={opt.value}
                     type="button"
                     onClick={() => setOrgType(active ? null : opt.value)}
-                    className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-sm font-medium text-left transition-all ${
+                    className={`flex min-h-[48px] items-center gap-2.5 px-3.5 py-2.5 rounded-2xl border text-sm font-semibold text-left transition-all ${
                       active
-                        ? 'border-primary-400 bg-primary-50 text-primary-700'
-                        : 'border-gray-100 bg-gray-50 text-gray-700 hover:border-gray-200 hover:bg-white'
+                        ? 'border-primary-400 bg-primary-50 text-primary-700 shadow-sm'
+                        : 'border-gray-100 bg-white text-gray-700 hover:border-primary-200 hover:shadow-sm'
                     }`}
                   >
-                    <Icon className="w-4 h-4 flex-shrink-0" />
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary-100">
+                      <Icon className="w-4 h-4 text-primary-600" />
+                    </span>
                     <span className="leading-tight flex-1">{opt.label}</span>
                   </button>
                 )
@@ -265,7 +266,7 @@ export default function OnboardingPage() {
               options={COUNTRY_OPTIONS}
               onChange={setCountry}
               placeholder="Выберите страну"
-              buttonClassName="py-3.5 text-base bg-gray-50 hover:bg-white rounded-xl"
+              buttonClassName="py-3.5 text-base rounded-2xl"
             />
           </div>
 
@@ -294,10 +295,10 @@ export default function OnboardingPage() {
                       key={cat.id}
                       type="button"
                       onClick={() => toggleCategory(cat.id)}
-                      className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-sm font-medium text-left transition-all ${
+                      className={`flex min-h-[48px] items-center gap-2.5 px-3 py-2.5 rounded-2xl border text-sm font-semibold text-left transition-all ${
                         active
-                          ? 'border-primary-400 bg-primary-50 text-primary-700'
-                          : 'border-gray-100 bg-white text-gray-700 hover:border-gray-200 hover:bg-gray-50'
+                          ? 'border-primary-400 bg-primary-50 text-primary-700 shadow-sm'
+                          : 'border-gray-100 bg-white text-gray-700 hover:border-primary-200 hover:shadow-sm'
                       }`}
                     >
                       <div
@@ -318,7 +319,7 @@ export default function OnboardingPage() {
                   onChange={(e) => setCustomCategory(e.target.value)}
                   placeholder="Напишите вашу специализацию..."
                   maxLength={80}
-                  className="w-full mt-2 px-4 py-3 rounded-xl border border-primary-300 bg-white text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-primary-400 transition"
+                  className="w-full mt-2 px-4 py-3 rounded-2xl border border-primary-300 bg-white text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-primary-400 transition"
                   autoFocus
                 />
               )}
@@ -336,7 +337,7 @@ export default function OnboardingPage() {
           <button
             type="submit"
             disabled={loading || !orgName.trim() || !country}
-            className="w-full inline-flex items-center justify-center py-3.5 bg-primary-600 text-white font-semibold text-base rounded-xl hover:bg-primary-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm shadow-primary-200"
+            className={`${primaryButtonClass} w-full py-3.5 text-base disabled:cursor-not-allowed disabled:opacity-40`}
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
             Создать аккаунт
@@ -363,17 +364,15 @@ export default function OnboardingPage() {
     return (
       <Shell>
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-xl bg-teal-50 flex items-center justify-center">
-            <Key className="w-5 h-5 text-teal-600" />
-          </div>
+          <IconBadge icon={Key} tone="violet" size="lg" />
           <div>
-            <h2 className="text-xl font-bold text-gray-900">Войти по приглашению</h2>
+            <h2 className="text-2xl font-bold text-gray-900">Войти по приглашению</h2>
             <p className="text-sm text-gray-500">Введите код, который прислал вам администратор</p>
           </div>
         </div>
 
         {error && (
-          <div className="flex items-start gap-2 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-4 text-sm">
+          <div className="flex items-start gap-2 bg-rose-50 border border-rose-100 text-rose-700 px-4 py-3 rounded-2xl mb-4 text-sm">
             <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
             {error}
           </div>
@@ -385,12 +384,12 @@ export default function OnboardingPage() {
             value={inviteCode}
             onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
             placeholder="ABCD-1234"
-            className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-center text-lg font-mono tracking-widest uppercase"
+            className="w-full px-4 py-4 border border-gray-200 rounded-2xl shadow-sm focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 text-center text-xl font-mono tracking-widest uppercase"
           />
           <button
             type="submit"
             disabled={loading || !inviteCode.trim()}
-            className="w-full inline-flex items-center justify-center py-3.5 bg-teal-600 text-white font-semibold rounded-xl hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="inline-flex min-h-[48px] w-full items-center justify-center rounded-2xl bg-violet-600 py-3.5 font-semibold text-white shadow-md shadow-violet-600/20 transition-all hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
             Присоединиться
@@ -419,21 +418,19 @@ function Shell({ children }: { children: React.ReactNode }) {
   const [loggingOut, setLoggingOut] = useState(false)
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-secondary-50 py-12 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-sky-50 py-12 px-4">
       <div className="w-full max-w-2xl">
         {/* Logo */}
-        <div className="text-center mb-4">
-          <Image
-            src="/Logo.svg"
-            alt="Nuroo"
-            width={56}
-            height={56}
-            className="mx-auto rounded-xl"
-            priority
-          />
+        <div className="mb-5 flex items-center justify-center gap-3">
+          <span className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-black/5">
+            <Image src="/Logo.svg" alt="" width={36} height={36} priority />
+          </span>
+          <span className="text-2xl font-bold tracking-tight text-gray-900">Nuroo</span>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-8">{children}</div>
+        <div className="rounded-3xl border border-gray-100 bg-white p-7 shadow-xl shadow-gray-900/5 sm:p-9">
+          {children}
+        </div>
 
         <div className="text-center mt-6">
           <button

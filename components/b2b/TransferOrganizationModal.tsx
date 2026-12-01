@@ -1,10 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useLocale, useTranslations } from 'next-intl'
 import { Check, Copy, Loader2, Repeat, X } from 'lucide-react'
 import { apiClient } from '@/lib/b2b/api'
+import { Modal, ModalBody } from '@/components/ui/Modal'
 
 interface TransferOrganizationModalProps {
   orgId: string
@@ -85,18 +85,10 @@ export function TransferOrganizationModal({
 
   // Rendered into <body>: the dashboard content sits in its own stacking
   // context (`isolate`), which would otherwise leave the sidebar on top.
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="transfer-org-title"
-        className="bg-white rounded-xl shadow-xl max-w-md w-full p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
+  return (
+    <Modal onClose={onClose} labelledBy="transfer-org-title">
+      <ModalBody pad="full">
+        {' '}
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center space-x-2">
             <Repeat className="w-5 h-5 text-primary-600" />
@@ -112,18 +104,15 @@ export function TransferOrganizationModal({
             <X className="w-5 h-5" />
           </button>
         </div>
-
         <p className="text-gray-600 mb-3">{t('description', { name: orgName })}</p>
-        <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-5">
+        <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-5">
           {t('warning')}
         </p>
-
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm mb-4">
+          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm mb-4">
             {error}
           </div>
         )}
-
         {loading ? (
           <div className="flex justify-center py-6">
             <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
@@ -132,14 +121,14 @@ export function TransferOrganizationModal({
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">{t('codeLabel')}</label>
             <div className="flex items-center space-x-2">
-              <div className="flex-1 bg-gray-50 border border-gray-300 rounded-lg px-4 py-3">
+              <div className="flex-1 bg-gray-50 border border-gray-300 rounded-xl px-4 py-3">
                 <code className="text-2xl font-bold text-gray-900 tracking-wider">
                   {transfer.code}
                 </code>
               </div>
               <button
                 onClick={handleCopy}
-                className="flex items-center justify-center w-12 h-12 bg-primary-100 hover:bg-primary-200 text-primary-700 rounded-lg transition-colors"
+                className="flex items-center justify-center w-12 h-12 bg-primary-100 hover:bg-primary-200 text-primary-700 rounded-xl transition-colors"
                 title={t('copy')}
                 aria-label={t('copy')}
               >
@@ -157,14 +146,14 @@ export function TransferOrganizationModal({
               <button
                 onClick={handleCancel}
                 disabled={busy}
-                className="px-4 py-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                className="px-4 py-2 text-red-600 hover:bg-red-50 rounded-xl transition-colors disabled:opacity-50"
               >
                 {t('cancelCode')}
               </button>
               <button
                 onClick={handleCreate}
                 disabled={busy}
-                className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
+                className="px-4 py-2 border border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-50"
               >
                 {t('newCode')}
               </button>
@@ -175,15 +164,14 @@ export function TransferOrganizationModal({
             <button
               onClick={handleCreate}
               disabled={busy}
-              className="flex items-center gap-2 px-6 py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="flex items-center gap-2 px-6 py-3 bg-primary-600 text-white rounded-2xl min-h-[44px] shadow-md shadow-primary-600/20 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {busy && <Loader2 className="w-4 h-4 animate-spin" />}
               {busy ? t('creating') : t('create')}
             </button>
           </div>
         )}
-      </div>
-    </div>,
-    document.body
+      </ModalBody>
+    </Modal>
   )
 }
