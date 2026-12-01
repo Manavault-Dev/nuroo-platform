@@ -2,6 +2,7 @@
 
 import { ImagePlus, X } from 'lucide-react'
 import { IconBadge } from '@/components/ui/soft'
+import { isLocalPreviewUrl } from '@/lib/b2b/previewUrl'
 import type { NewCohortCtx } from './useNewCohortPage'
 
 export function CohortCoverCard({ ctx }: { ctx: NewCohortCtx }) {
@@ -22,7 +23,7 @@ export function CohortCoverCard({ ctx }: { ctx: NewCohortCtx }) {
           className="hidden"
           onChange={handleCoverChange}
         />
-        {coverPreview ? (
+        {isLocalPreviewUrl(coverPreview) ? (
           <div className="relative w-full h-48 rounded-2xl overflow-hidden border border-gray-100">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={coverPreview} alt="Обложка" className="w-full h-full object-cover" />

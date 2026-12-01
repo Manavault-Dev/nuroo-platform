@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation'
 import { usePageAuth } from '@/lib/b2b/usePageAuth'
 import { apiClient, type Branch } from '@/lib/b2b/api'
 import { FormData } from './newCohortHelpers'
+import { imagePreviewUrl, releasePreviewUrl } from '@/lib/b2b/previewUrl'
 
 export function useNewCohortPage() {
   const searchParams = useSearchParams()
@@ -60,11 +61,18 @@ export function useNewCohortPage() {
       setError('Файл слишком большой. Максимум 8 МБ')
       return
     }
+    const preview = imagePreviewUrl(file)
+    if (!preview) {
+      setError('Только изображения: JPG, PNG, WebP')
+      return
+    }
+    releasePreviewUrl(coverPreview)
     setCoverFile(file)
-    setCoverPreview(URL.createObjectURL(file))
+    setCoverPreview(preview)
   }
 
   const removeCover = () => {
+    releasePreviewUrl(coverPreview)
     setCoverFile(null)
     setCoverPreview(null)
     if (coverInputRef.current) coverInputRef.current.value = ''
