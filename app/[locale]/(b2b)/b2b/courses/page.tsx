@@ -96,7 +96,7 @@ function CohortCard({
                 {t(`cohortStatus.${cohort.status}`)}
               </span>
               {cohort.category && (
-                <span className="text-xs text-gray-400 border border-gray-200 px-2 py-0.5 rounded-full">
+                <span className="text-xs font-medium text-gray-500 border border-gray-200 px-2.5 py-1 rounded-full">
                   {cohort.category}
                 </span>
               )}
@@ -106,7 +106,7 @@ function CohortCard({
                 </span>
               )}
               {branchName && (
-                <span className="inline-flex items-center gap-1 text-xs text-purple-600 bg-purple-50 border border-purple-100 px-2 py-0.5 rounded-full">
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-purple-600 bg-purple-50 border border-purple-100 px-2.5 py-1 rounded-full">
                   <GitBranch className="w-3 h-3" />
                   {branchName}
                 </span>
@@ -122,8 +122,8 @@ function CohortCard({
           <ChevronRight className="w-5 h-5 text-gray-300 group-hover:text-primary-400 shrink-0 mt-1 transition-colors" />
         </div>
 
-        <div className="mt-3 flex flex-wrap gap-3 text-xs text-gray-500">
-          <span className="flex items-center gap-1.5">
+        <div className="mt-4 flex flex-wrap gap-2 text-xs font-medium text-gray-600">
+          <span className="flex items-center gap-1.5 rounded-full bg-gray-50 px-3 py-1.5">
             {cohort.format === 'online' ? (
               <Video className="w-3.5 h-3.5 text-blue-400" />
             ) : (
@@ -131,19 +131,19 @@ function CohortCard({
             )}
             {t(`cohortFormat.${cohort.format}`)}
           </span>
-          <span className="flex items-center gap-1.5">
+          <span className="flex items-center gap-1.5 rounded-full bg-gray-50 px-3 py-1.5">
             <Calendar className="w-3.5 h-3.5 text-gray-400" />
             {cohort.startDate} — {cohort.endDate}
           </span>
-          <span className="flex items-center gap-1.5">
+          <span className="flex items-center gap-1.5 rounded-full bg-gray-50 px-3 py-1.5">
             <Clock className="w-3.5 h-3.5 text-gray-400" />
             {t(`cohortSchedule.${cohort.scheduleType}`)}
           </span>
         </div>
 
         {/* Enrollment bar */}
-        <div className="mt-3">
-          <div className="flex justify-between text-xs text-gray-500 mb-1">
+        <div className="mt-4">
+          <div className="flex justify-between text-xs font-medium text-gray-500 mb-1.5">
             <span className="flex items-center gap-1">
               <Users className="w-3.5 h-3.5" />
               {cohort.enrolledCount} / {cohort.maxParticipants}
@@ -171,7 +171,7 @@ function CohortCard({
                     e.preventDefault()
                     onPublish(cohort)
                   }}
-                  className="text-xs text-emerald-600 hover:text-emerald-800 flex items-center gap-1 transition-colors font-medium"
+                  className="text-xs text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-full px-3 py-1.5 flex items-center gap-1 transition-colors font-semibold"
                 >
                   <Rocket className="w-3.5 h-3.5" />
                   {t('openEnrollment')}
@@ -183,7 +183,7 @@ function CohortCard({
                     e.preventDefault()
                     onCancel(cohort)
                   }}
-                  className="text-xs text-red-500 hover:text-red-700 flex items-center gap-1 transition-colors"
+                  className="text-xs text-red-600 bg-red-50 hover:bg-red-100 rounded-full px-3 py-1.5 flex items-center gap-1 transition-colors font-semibold"
                 >
                   <Ban className="w-3.5 h-3.5" />
                   {t('cancelCohort.confirm')}
@@ -195,7 +195,7 @@ function CohortCard({
                     e.preventDefault()
                     onDelete(cohort)
                   }}
-                  className="text-xs text-red-600 hover:text-red-800 flex items-center gap-1 transition-colors font-medium"
+                  className="text-xs text-red-600 bg-red-50 hover:bg-red-100 rounded-full px-3 py-1.5 flex items-center gap-1 transition-colors font-semibold"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   Удалить
@@ -304,7 +304,7 @@ export default function CoursesPage() {
   const archiveCohorts = cohorts.filter((c) => c.status === 'cancelled' || c.status === 'completed')
 
   return (
-    <div className="p-6 max-w-4xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-4xl mx-auto">
       {/* Header */}
       {(isAdmin || isSpecialist) && (
         <div className="flex justify-end mb-6">
@@ -319,13 +319,13 @@ export default function CoursesPage() {
       )}
 
       {branches.length > 0 && (
-        <div className="mb-4 flex items-center gap-2">
-          <GitBranch className="w-4 h-4 text-gray-400" />
+        <div className="mb-5 flex w-fit items-center gap-2 rounded-2xl border border-gray-100 bg-white px-4 py-2 shadow-sm">
+          <GitBranch className="w-4 h-4 text-purple-500" />
           <span className="text-sm text-gray-500">Филиал:</span>
           <select
             value={branchFilter}
             onChange={(e) => setBranchFilter(e.target.value)}
-            className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400"
+            className="rounded-xl bg-gray-50 px-3 py-1.5 text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-400"
           >
             <option value="">Все филиалы</option>
             {branches.map((b) => (
@@ -338,7 +338,7 @@ export default function CoursesPage() {
       )}
 
       {error && (
-        <div className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 mb-5">
+        <div className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-2xl text-red-700 mb-5">
           <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
           <p className="text-sm">{error}</p>
         </div>
@@ -385,7 +385,7 @@ export default function CoursesPage() {
 
           {archiveCohorts.length > 0 && (
             <div>
-              <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">
+              <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-3 px-1">
                 Архив
               </h2>
               <div className="grid gap-3 opacity-70">
