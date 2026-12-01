@@ -5,7 +5,8 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { ArrowLeft, BookOpen, Calendar, Users, Wifi, MapPin, User } from 'lucide-react'
-import { EnrollModal, type PublicCohort } from '../../../MarketplaceClient'
+import { EnrollModal } from '@/components/marketplace/ProgramCard'
+import type { PublicCohort } from '@/components/marketplace/marketplaceTypes'
 
 const API_URL = `${(process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:3101').replace(/\/+$/, '')}/v1`
 

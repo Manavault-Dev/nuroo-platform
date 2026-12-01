@@ -204,10 +204,5 @@ export function EmptyState({
   )
 }
 
-/** The main button: big, rounded, easy to hit. */
-export const primaryButtonClass =
-  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary-600/20 transition-all hover:-translate-y-0.5 hover:bg-primary-700 hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2'
-
-/** The quiet button next to it. */
-export const secondaryButtonClass =
-  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2'
+// Buttons live in Button.tsx; re-exported so older imports keep working.
+export { primaryButtonClass, secondaryButtonClass } from '@/components/ui/Button'

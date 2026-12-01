@@ -1,9 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useLocale, useTranslations } from 'next-intl'
-import { CheckCircle2, Circle, Loader2, XCircle, X } from 'lucide-react'
+import { CheckCircle2, Circle, History, Loader2, XCircle } from 'lucide-react'
+import { Modal, ModalBody, ModalHeader } from '@/components/ui/Modal'
 import { apiClient, type InvoiceEvent } from '@/lib/b2b/api'
 import { describeInvoiceEvent } from '@/lib/b2b/invoiceHistory'
 
@@ -48,30 +48,19 @@ export function InvoiceHistoryModal({ orgId, invoiceId, onClose }: Props) {
 
   const status = (key: string) => (key ? t(`statuses.${key}`) : '')
 
-  return createPortal(
-    <div className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden="true" />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="invoice-history-title"
-        className="relative flex max-h-[85vh] w-full flex-col rounded-t-3xl bg-white shadow-2xl sm:max-w-md sm:rounded-2xl"
-      >
-        <div className="flex items-center justify-between px-6 pb-3 pt-5">
-          <h2 id="invoice-history-title" className="text-lg font-semibold text-gray-900">
-            {t('title')}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('close')}
-            className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+  return (
+    <Modal onClose={onClose} labelledBy="invoice-history-title">
+      <ModalHeader
+        title={t('title')}
+        titleId="invoice-history-title"
+        icon={History}
+        tone="sky"
+        onClose={onClose}
+        closeLabel={t('close')}
+      />
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+      <ModalBody>
+        <div className="pb-1">
           {failed ? (
             <p role="alert" className="py-8 text-center text-sm text-red-600">
               {t('failed')}
@@ -119,8 +108,7 @@ export function InvoiceHistoryModal({ orgId, invoiceId, onClose }: Props) {
             </ol>
           )}
         </div>
-      </div>
-    </div>,
-    document.body
+      </ModalBody>
+    </Modal>
   )
 }

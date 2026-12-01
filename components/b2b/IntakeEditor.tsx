@@ -1,9 +1,10 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useTranslations } from 'next-intl'
-import { Check, ChevronDown, Info, Loader2, X } from 'lucide-react'
+import { Check, ChevronDown, ClipboardEdit, Info, Loader2 } from 'lucide-react'
+import { inputClass } from '@/components/ui/Field'
+import { Modal, ModalBody, ModalHeader } from '@/components/ui/Modal'
 import { apiClient, ApiError, type ChildIntakeForm } from '@/lib/b2b/api'
 import {
   INFO_SOURCES,
@@ -26,9 +27,6 @@ interface Props {
   /** the questionnaire as saved */
   onSaved: (intake: ChildIntakeForm | null) => void
 }
-
-const inputClass =
-  'w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20'
 
 /**
  * Lets a specialist fill in or correct the child's questionnaire from what the parent told
@@ -208,33 +206,20 @@ export function IntakeEditor({ orgId, childId, initial, onClose, onSaved }: Prop
     }
   }
 
-  return createPortal(
-    <div className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4">
-      <div className="absolute inset-0 bg-black/40" onClick={requestClose} aria-hidden="true" />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="intake-editor-title"
-        className="relative flex max-h-[94vh] w-full flex-col rounded-t-3xl bg-white shadow-2xl sm:max-w-3xl sm:rounded-3xl"
-      >
-        <div className="flex items-start justify-between gap-3 px-6 pb-2 pt-5">
-          <div>
-            <h2 id="intake-editor-title" className="text-lg font-bold text-gray-900">
-              {initial ? te('titleEdit') : te('titleFill')}
-            </h2>
-            <p className="mt-0.5 text-sm text-gray-500">{te('hint')}</p>
-          </div>
-          <button
-            type="button"
-            onClick={requestClose}
-            aria-label={te('close')}
-            className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+  return (
+    <Modal onClose={requestClose} size="2xl" labelledBy="intake-editor-title">
+      <ModalHeader
+        title={initial ? te('titleEdit') : te('titleFill')}
+        titleId="intake-editor-title"
+        subtitle={te('hint')}
+        icon={ClipboardEdit}
+        tone="violet"
+        onClose={requestClose}
+        closeLabel={te('close')}
+      />
 
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 pb-4 pt-2">
+      <ModalBody>
+        <div className="space-y-3 pb-1 pt-1">
           <div className="space-y-3 rounded-2xl bg-primary-50/60 p-4">
             <div className="flex gap-2 text-xs text-primary-800">
               <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -327,49 +312,48 @@ export function IntakeEditor({ orgId, childId, initial, onClose, onSaved }: Prop
             )
           })}
         </div>
+      </ModalBody>
 
-        <div className="space-y-2 border-t border-gray-100 px-6 py-4">
-          {error && (
-            <p role="alert" className="text-sm text-rose-600">
-              {error}
-            </p>
-          )}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-gray-400">
-              {changes > 0 ? te('changesCount', { count: changes }) : te('noChanges')}
-            </p>
-            <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="shrink-0 space-y-2 border-t border-gray-100 px-6 py-4 sm:px-7">
+        {error && (
+          <p role="alert" className="text-sm text-rose-600">
+            {error}
+          </p>
+        )}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-gray-400">
+            {changes > 0 ? te('changesCount', { count: changes }) : te('noChanges')}
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => void save(false)}
+              disabled={saving !== null || changes === 0 || tooLong.size > 0}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-white px-5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            >
+              {saving === 'draft' && (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              )}
+              {te('save')}
+            </button>
+            {!alreadyDone && (
               <button
                 type="button"
-                onClick={() => void save(false)}
-                disabled={saving !== null || changes === 0 || tooLong.size > 0}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-white px-5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                onClick={() => void save(true)}
+                disabled={saving !== null || tooLong.size > 0}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-primary-600 px-5 text-sm font-semibold text-white shadow-md shadow-primary-600/20 hover:bg-primary-700 disabled:opacity-50"
               >
-                {saving === 'draft' && (
+                {saving === 'done' ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Check className="h-4 w-4" aria-hidden="true" />
                 )}
-                {te('save')}
+                {te('saveAndComplete')}
               </button>
-              {!alreadyDone && (
-                <button
-                  type="button"
-                  onClick={() => void save(true)}
-                  disabled={saving !== null || tooLong.size > 0}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-primary-600 px-5 text-sm font-semibold text-white shadow-md shadow-primary-600/20 hover:bg-primary-700 disabled:opacity-50"
-                >
-                  {saving === 'done' ? (
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <Check className="h-4 w-4" aria-hidden="true" />
-                  )}
-                  {te('saveAndComplete')}
-                </button>
-              )}
-            </div>
+            )}
           </div>
         </div>
       </div>
-    </div>,
-    document.body
+    </Modal>
   )
 }

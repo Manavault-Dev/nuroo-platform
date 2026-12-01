@@ -4,9 +4,12 @@ import { useState } from 'react'
 import { useRouter } from '@/i18n/navigation'
 import { usePageAuth } from '@/lib/b2b/usePageAuth'
 import { apiClient } from '@/lib/b2b/api'
-import { ArrowLeft, Loader2, Save } from 'lucide-react'
+import { ArrowLeft, Loader2, Save, MonitorPlay, Wallet } from 'lucide-react'
+import { IconBadge } from '@/components/ui/soft'
 import { Link } from '@/i18n/navigation'
 import { PageSpinner } from '@/components/ui/Spinner'
+import { inputClass, labelClass, selectClass, textareaClass } from '@/components/ui/Field'
+import { buttonClass } from '@/components/ui/Button'
 
 const CATEGORIES = [
   'Логопедия',
@@ -94,49 +97,53 @@ export default function NewVideoCoursePage() {
       <div className="mb-6">
         <Link
           href={`/b2b/video-courses${orgId ? `?orgId=${orgId}` : ''}`}
-          className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-800 mb-4"
+          className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 -ml-3 text-sm font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-800 mb-3 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" /> Назад к курсам
         </Link>
-        <h2 className="text-2xl font-bold text-gray-900">Новый видеокурс</h2>
-        <p className="text-gray-500 text-sm mt-1">
-          Создайте курс — добавите модули и уроки после создания
-        </p>
+        <div className="flex items-center gap-3">
+          <IconBadge icon={MonitorPlay} tone="violet" size="lg" />
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900">Новый видеокурс</h2>
+            <p className="text-gray-500 text-sm mt-0.5">
+              Создайте курс — добавите модули и уроки после создания
+            </p>
+          </div>
+        </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
-          <h3 className="font-semibold text-gray-800">Основная информация</h3>
+        <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-6 space-y-4">
+          <h3 className="flex items-center gap-3 text-base font-bold text-gray-900">
+            <IconBadge icon={MonitorPlay} tone="sky" size="sm" />
+            Основная информация
+          </h3>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Название курса *</label>
+            <label className={labelClass}>Название курса *</label>
             <input
               value={form.title}
               onChange={set('title')}
               placeholder="Логопедия для детей 3–5 лет"
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400"
+              className={inputClass}
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Описание *</label>
+            <label className={labelClass}>Описание *</label>
             <textarea
               value={form.description}
               onChange={set('description')}
               rows={4}
               placeholder="Подробное описание курса для родителей..."
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400 resize-none"
+              className={textareaClass}
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Категория</label>
-              <select
-                value={form.category}
-                onChange={set('category')}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400"
-              >
+              <label className={labelClass}>Категория</label>
+              <select value={form.category} onChange={set('category')} className={selectClass}>
                 <option value="">Выберите...</option>
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -146,12 +153,8 @@ export default function NewVideoCoursePage() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Уровень</label>
-              <select
-                value={form.difficulty}
-                onChange={set('difficulty')}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400"
-              >
+              <label className={labelClass}>Уровень</label>
+              <select value={form.difficulty} onChange={set('difficulty')} className={selectClass}>
                 {DIFFICULTY.map((d) => (
                   <option key={d.value} value={d.value}>
                     {d.label}
@@ -163,48 +166,49 @@ export default function NewVideoCoursePage() {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Возраст</label>
+              <label className={labelClass}>Возраст</label>
               <input
                 value={form.ageRange}
                 onChange={set('ageRange')}
                 placeholder="3–7 лет"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Для кого</label>
+              <label className={labelClass}>Для кого</label>
               <input
                 value={form.targetAudience}
                 onChange={set('targetAudience')}
                 placeholder="Родители, дети с ЗРР"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400"
+                className={inputClass}
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Теги (через запятую)
-            </label>
+            <label className={labelClass}>Теги (через запятую)</label>
             <input
               value={form.tags}
               onChange={set('tags')}
               placeholder="логопедия, речь, развитие"
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400"
+              className={inputClass}
             />
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
-          <h3 className="font-semibold text-gray-800">Доступ и цена</h3>
+        <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-6 space-y-4">
+          <h3 className="flex items-center gap-3 text-base font-bold text-gray-900">
+            <IconBadge icon={Wallet} tone="emerald" size="sm" />
+            Доступ и цена
+          </h3>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Тип доступа</label>
+              <label className={labelClass}>Тип доступа</label>
               <select
                 value={form.accessPolicy}
                 onChange={set('accessPolicy')}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400"
+                className={selectClass}
               >
                 <option value="FREE">Бесплатно</option>
                 <option value="PAID">Платно</option>
@@ -212,20 +216,20 @@ export default function NewVideoCoursePage() {
             </div>
             {form.accessPolicy === 'PAID' && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Цена (сом)</label>
+                <label className={labelClass}>Цена (сом)</label>
                 <input
                   type="number"
                   min={0}
                   value={form.price}
                   onChange={set('price')}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400"
+                  className={inputClass}
                 />
               </div>
             )}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Видимость</label>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Видимость</label>
             <div className="flex gap-3">
               {[
                 {
@@ -237,7 +241,7 @@ export default function NewVideoCoursePage() {
               ].map((opt) => (
                 <label
                   key={opt.value}
-                  className={`flex-1 border rounded-lg p-3 cursor-pointer transition-colors ${form.visibility === opt.value ? 'border-primary-400 bg-primary-50' : 'border-gray-200 hover:border-gray-300'}`}
+                  className={`flex-1 border-2 rounded-2xl p-4 cursor-pointer transition-colors ${form.visibility === opt.value ? 'border-primary-400 bg-primary-50' : 'border-gray-200 hover:border-gray-300'}`}
                 >
                   <input
                     type="radio"
@@ -247,7 +251,7 @@ export default function NewVideoCoursePage() {
                     onChange={set('visibility')}
                     className="sr-only"
                   />
-                  <div className="font-medium text-sm text-gray-800">{opt.label}</div>
+                  <div className="font-semibold text-sm text-gray-900">{opt.label}</div>
                   <div className="text-xs text-gray-500 mt-0.5">{opt.desc}</div>
                 </label>
               ))}
@@ -255,20 +259,20 @@ export default function NewVideoCoursePage() {
           </div>
         </div>
 
-        {error && <p className="text-red-500 text-sm bg-red-50 rounded-lg px-4 py-3">{error}</p>}
+        {error && (
+          <p className="text-red-600 text-sm bg-red-50 border border-red-100 rounded-2xl px-4 py-3">
+            {error}
+          </p>
+        )}
 
         <div className="flex gap-3">
           <Link
             href={`/b2b/video-courses${orgId ? `?orgId=${orgId}` : ''}`}
-            className="flex-1 text-center px-4 py-2.5 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+            className="flex-1 min-h-[48px] flex items-center justify-center px-4 py-3 border border-gray-200 bg-white rounded-2xl text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
           >
             Отмена
           </Link>
-          <button
-            type="submit"
-            disabled={saving}
-            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 disabled:opacity-60 transition-colors"
-          >
+          <button type="submit" disabled={saving} className={buttonClass('primary', true)}>
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             {saving ? 'Создаём...' : 'Создать курс'}
           </button>

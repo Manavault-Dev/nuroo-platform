@@ -43,7 +43,7 @@ function ShareChannelsMockup() {
       {channels.map((c) => (
         <div
           key={c.name}
-          className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 shadow-sm hover:border-teal-300 dark:hover:border-teal-700 transition-colors cursor-default"
+          className="flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 shadow-sm hover:border-teal-300 dark:hover:border-teal-700 transition-colors cursor-default"
         >
           {c.icon}
           <div>
@@ -85,7 +85,7 @@ export async function SocialBooking() {
             <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide">
               {t('step1')}
             </div>
-            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow p-4 w-[160px]">
+            <div className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700 shadow-md p-4 w-[160px]">
               <div className="relative w-full aspect-video rounded-xl overflow-hidden mb-3">
                 <Image
                   src="/prog-school.png"
@@ -156,7 +156,7 @@ export async function SocialBooking() {
             <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide">
               {t('step4')}
             </div>
-            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow p-4 w-[120px]">
+            <div className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700 shadow-md p-4 w-[120px]">
               <div className="text-center mb-3">
                 <div className="text-2xl font-bold text-gray-900 dark:text-white">56</div>
                 <div className="text-[9px] text-gray-400">Переходов</div>

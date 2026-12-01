@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect } from 'react'
 import { AlertCircle, CheckCircle2, X } from 'lucide-react'
 
 export function Skeleton({ className }: { className?: string }) {
@@ -32,29 +32,6 @@ export function Toast({
       <button onClick={onClose} className="ml-2 opacity-60 hover:opacity-100">
         <X className="w-3.5 h-3.5" />
       </button>
-    </div>
-  )
-}
-
-export function Modal({
-  children,
-  onClose,
-  maxWidth = 'max-w-md',
-  zIndex = 'z-50',
-}: {
-  children: ReactNode
-  onClose: () => void
-  maxWidth?: string
-  zIndex?: string
-}) {
-  return (
-    <div className={`fixed inset-0 ${zIndex} flex items-center justify-center p-4`}>
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div
-        className={`relative w-full ${maxWidth} bg-white rounded-2xl shadow-2xl p-6 max-h-[90vh] overflow-y-auto`}
-      >
-        {children}
-      </div>
     </div>
   )
 }

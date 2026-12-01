@@ -112,7 +112,7 @@ export default function IntegrationsPage() {
           {t('google.sectionLabel')}
         </p>
 
-        <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
           <div className="p-6">
             <div className="flex items-start justify-between gap-4 mb-5">
               <div className="flex items-center gap-4">
@@ -179,7 +179,7 @@ export default function IntegrationsPage() {
                 ] as const
               ).map((item) => (
                 <div key={item.alt} className="flex items-start gap-3 bg-gray-50 rounded-xl p-3.5">
-                  <div className="w-8 h-8 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center bg-white border border-gray-100 shadow-sm">
+                  <div className="w-8 h-8 rounded-xl overflow-hidden flex-shrink-0 flex items-center justify-center bg-white border border-gray-100 shadow-sm">
                     <Image src={item.img} alt={item.alt} width={20} height={20} unoptimized />
                   </div>
                   <div>
@@ -239,7 +239,7 @@ export default function IntegrationsPage() {
               <button
                 onClick={connect}
                 disabled={connecting}
-                className="inline-flex items-center gap-2 text-sm bg-primary-600 text-white rounded-xl px-5 py-2.5 font-semibold hover:bg-primary-700 disabled:opacity-50 transition-colors"
+                className="inline-flex items-center gap-2 text-sm bg-primary-600 text-white rounded-2xl min-h-[44px] shadow-md shadow-primary-600/20 px-5 py-2.5 font-semibold hover:bg-primary-700 disabled:opacity-50 transition-colors"
               >
                 {connecting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

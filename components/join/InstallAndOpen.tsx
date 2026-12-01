@@ -43,9 +43,10 @@ export function useJoinPlatform(): { platform: JoinPlatform | null; qrDataUrl: s
 
 export function JoinPageBackground({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden bg-gradient-to-b from-primary-50/50 to-white flex items-center justify-center p-4 sm:p-6">
+    <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden bg-gradient-to-b from-primary-50/60 via-white to-violet-50/40 flex items-center justify-center p-4 sm:p-6">
       <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-primary-200/30 blur-3xl" />
       <div className="absolute -bottom-20 -left-20 w-64 h-64 rounded-full bg-primary-100/40 blur-3xl" />
+      <div className="absolute top-1/2 -left-16 w-48 h-48 rounded-full bg-amber-100/40 blur-3xl" />
       <div className="relative w-full flex items-center justify-center">{children}</div>
     </div>
   )
@@ -68,7 +69,7 @@ function StoreLink({
       target="_blank"
       rel="noopener noreferrer"
       onClick={onClick}
-      className="w-full flex items-center justify-center gap-3 px-5 py-3.5 bg-gray-900 hover:bg-black text-white font-semibold rounded-2xl transition-colors"
+      className="w-full flex items-center justify-center gap-3 min-h-[56px] px-5 py-3.5 bg-gray-900 hover:bg-black text-white font-semibold rounded-2xl shadow-md shadow-gray-900/10 transition-all hover:-translate-y-0.5"
     >
       <Download className="w-5 h-5 shrink-0" aria-hidden="true" />
       <span className="flex flex-col items-start leading-tight text-left">
@@ -82,7 +83,7 @@ function StoreLink({
 function StepLabel({ n, children }: { n: number; children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-2.5 mb-3 text-left">
-      <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-700 text-xs font-bold flex items-center justify-center shrink-0">
+      <span className="w-7 h-7 rounded-full bg-primary-100 text-primary-700 text-xs font-bold flex items-center justify-center shrink-0">
         {n}
       </span>
       <p className="text-sm font-semibold text-gray-800">{children}</p>
@@ -171,7 +172,7 @@ export function InstallAndOpen({
             alt=""
             width={176}
             height={176}
-            className="mx-auto mb-4 rounded-xl border border-gray-100"
+            className="mx-auto mb-4 rounded-2xl border border-gray-100 p-2 shadow-sm"
           />
         )}
         <p className="text-sm text-gray-500 mb-6">{t('openOnPhone')}</p>
@@ -191,7 +192,7 @@ export function InstallAndOpen({
         <StepLabel n={2}>{t('stepOpen')}</StepLabel>
         <button
           onClick={handleOpen}
-          className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-2xl shadow-sm shadow-primary-600/20 transition-colors"
+          className="w-full min-h-[56px] flex items-center justify-center gap-2 px-6 py-3.5 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-2xl shadow-md shadow-primary-600/25 transition-all hover:-translate-y-0.5"
         >
           {t('openApp')}
           <ArrowRight className="w-4 h-4" />
@@ -199,7 +200,7 @@ export function InstallAndOpen({
         {openFailed ? (
           <div
             role="alert"
-            className="mt-3 bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3 text-left"
+            className="mt-3 bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-2xl px-4 py-3 text-left"
           >
             <p className="font-semibold">{t('openFailedTitle')}</p>
             <p className="mt-0.5">{t('openFailedBody')}</p>

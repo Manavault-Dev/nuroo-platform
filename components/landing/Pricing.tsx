@@ -111,7 +111,7 @@ export function Pricing() {
           }`}
         >
           {/* Nuroo */}
-          <div className="flex flex-col rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-8 shadow-sm">
+          <div className="flex flex-col rounded-3xl border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-8 shadow-sm transition-all hover:-translate-y-1 hover:shadow-lg">
             <div className="mb-5">
               <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-1">
                 {t('nurooName')}
@@ -174,7 +174,7 @@ export function Pricing() {
             <Link
               href="/b2b/register"
               onClick={() => Analytics.pricingNurooCta()}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-colors"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3.5 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-md shadow-teal-600/20 transition-colors"
             >
               {t('nurooCta')}
               <ArrowRight className="w-4 h-4 flex-shrink-0" />
@@ -185,7 +185,7 @@ export function Pricing() {
           </div>
 
           {/* Nuroo Business */}
-          <div className="flex flex-col rounded-2xl border border-teal-200 dark:border-teal-700/50 bg-teal-50/40 dark:bg-teal-950/15 p-8 shadow-sm">
+          <div className="flex flex-col rounded-3xl border border-teal-200 dark:border-teal-700/50 bg-teal-50/50 dark:bg-teal-950/15 p-8 shadow-md shadow-teal-600/10 transition-all hover:-translate-y-1 hover:shadow-lg">
             <div className="mb-5">
               <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-1">
                 {t('businessName')}
@@ -248,7 +248,7 @@ export function Pricing() {
             <Link
               href="/b2b/register"
               onClick={() => Analytics.pricingBusinessCta()}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-colors"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3.5 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-md shadow-teal-600/20 transition-colors"
             >
               {t('businessCta')}
               <ArrowRight className="w-4 h-4 flex-shrink-0" />
@@ -265,7 +265,7 @@ export function Pricing() {
             isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
           }`}
         >
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 px-6 py-5">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-3xl border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 px-6 py-5">
             <div>
               <p className="text-sm font-semibold text-gray-900 dark:text-white">
                 {t('enterpriseTitle')}
