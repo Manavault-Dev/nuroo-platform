@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { createPortal } from 'react-dom'
 import { ImagePlus, Loader2, Trash2, X } from 'lucide-react'
 import {
   catalogFetch,
@@ -9,6 +8,7 @@ import {
   type BulkResult,
   type CatalogListing,
 } from '@/components/b2b/admin/catalogApi'
+import { Modal, ModalBody } from '@/components/ui/Modal'
 
 const MAX_PHOTOS = 8
 
@@ -171,17 +171,10 @@ export function CatalogEditModal({
 
   // Rendered into <body>: the dashboard content sits in its own stacking
   // context (`isolate`), which would otherwise leave the sidebar on top.
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="bg-white rounded-xl shadow-xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
+  return (
+    <Modal onClose={onClose} size="xl">
+      <ModalBody pad="full">
+        {' '}
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-gray-900">
             {isCreate ? 'Добавить организацию' : 'Редактировать карточку'}
@@ -194,13 +187,11 @@ export function CatalogEditModal({
             <X className="w-5 h-5" />
           </button>
         </div>
-
         {error && (
           <p className="mb-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
             {error}
           </p>
         )}
-
         <div className="space-y-3">
           <Field label="Название">
             <input className={inputClass} value={form.name} onChange={set('name')} />
@@ -322,7 +313,6 @@ export function CatalogEditModal({
             </div>
           </div>
         </div>
-
         <div className="mt-6 flex justify-end gap-2">
           <button onClick={onClose} className="px-4 py-2 text-gray-600 hover:bg-gray-50 rounded-lg">
             Отмена
@@ -336,8 +326,7 @@ export function CatalogEditModal({
             {isCreate ? 'Добавить в маркетплейс' : 'Сохранить'}
           </button>
         </div>
-      </div>
-    </div>,
-    document.body
+      </ModalBody>
+    </Modal>
   )
 }
