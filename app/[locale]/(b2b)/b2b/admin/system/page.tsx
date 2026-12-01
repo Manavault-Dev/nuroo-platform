@@ -3,18 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter, Link } from '@/i18n/navigation'
 import { useAuth } from '@/lib/b2b/AuthContext'
-import { db as _db } from '@/lib/firebase/config'
-import {
-  doc,
-  getDoc,
-  setDoc,
-  onSnapshot,
-  serverTimestamp,
-  type Firestore,
-} from 'firebase/firestore'
-
-// db is undefined during SSR — all usage is client-only (guarded by useEffect)
-const db = _db as Firestore
+import { doc, getDoc, setDoc, onSnapshot, serverTimestamp } from 'firebase/firestore'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -25,153 +14,16 @@ import {
   Smartphone,
   Wrench,
 } from 'lucide-react'
-
-interface MaintenanceConfig {
-  enabled: boolean
-  title: string
-  message: string
-  estimatedEnd: string | null
-  platforms: string[] | 'all'
-  bypassUids: string[]
-}
-
-interface ForceUpdatePlatform {
-  minVersion: string
-  storeUrl: string
-}
-
-interface FeatureFlags {
-  booking: boolean
-  aiTasks: boolean
-  cohorts: boolean
-  courses: boolean
-  calendarSync: boolean
-  billing: boolean
-  askNuroo: boolean
-  progressTracking: boolean
-}
-
-/** Free access for everyone without a paid subscription (read by the backend). */
-interface EarlyAccessConfig {
-  enabled: boolean
-  /** ISO date-time the free period ends; null = no end date */
-  endsAt: string | null
-}
-
-interface AppRemoteConfig {
-  maintenance: MaintenanceConfig
-  earlyAccess: EarlyAccessConfig
-  forceUpdate: { ios: ForceUpdatePlatform; android: ForceUpdatePlatform }
-  features: FeatureFlags
-  _updatedAt: unknown
-  _updatedBy: string | null
-}
-
-const DEFAULT_CONFIG: AppRemoteConfig = {
-  maintenance: {
-    enabled: false,
-    title: 'Технические работы',
-    message: 'Мы проводим плановое обслуживание. Скоро вернёмся.',
-    estimatedEnd: null,
-    platforms: 'all',
-    bypassUids: [],
-  },
-  earlyAccess: { enabled: false, endsAt: null },
-  forceUpdate: {
-    ios: { minVersion: '0.0.0', storeUrl: 'https://apps.apple.com/' },
-    android: { minVersion: '0.0.0', storeUrl: 'https://play.google.com/' },
-  },
-  features: {
-    booking: true,
-    aiTasks: true,
-    cohorts: true,
-    courses: true,
-    calendarSync: true,
-    billing: true,
-    askNuroo: true,
-    progressTracking: true,
-  },
-  _updatedAt: null,
-  _updatedBy: null,
-}
-
-const FEATURE_LABELS: Record<keyof FeatureFlags, string> = {
-  booking: 'Запись / Booking',
-  aiTasks: 'AI-задания',
-  cohorts: 'Группы / Наборы',
-  courses: 'Маркетплейс курсов',
-  calendarSync: 'Google Calendar',
-  billing: 'Биллинг',
-  askNuroo: 'Чат «Спроси Нуру»',
-  progressTracking: 'Отслеживание прогресса',
-}
-
-/** ISO date-time -> value for <input type="date"> in the admin's own time zone. */
-function toDateInputValue(iso: string | null): string {
-  if (!iso) return ''
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return ''
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-
-/** <input type="date"> value -> end of that day (local time) as ISO; '' -> no end. */
-function fromDateInputValue(value: string): string | null {
-  if (!value) return null
-  const d = new Date(`${value}T23:59:59`)
-  return Number.isNaN(d.getTime()) ? null : d.toISOString()
-}
-
-// ─── Confirm dialog ──────────────────────────────────────────────────────────
-
-interface ConfirmDialogProps {
-  open: boolean
-  title: string
-  description: string
-  onConfirm: () => void
-  onCancel: () => void
-  danger?: boolean
-}
-
-function ConfirmDialog({
-  open,
-  title,
-  description,
-  onConfirm,
-  onCancel,
-  danger,
-}: ConfirmDialogProps) {
-  if (!open) return null
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm mx-4">
-        <div className="flex items-start gap-3 mb-4">
-          <AlertTriangle
-            className={`w-6 h-6 shrink-0 mt-0.5 ${danger ? 'text-red-500' : 'text-amber-500'}`}
-          />
-          <div>
-            <p className="font-semibold text-gray-900 text-base">{title}</p>
-            <p className="text-sm text-gray-500 mt-1">{description}</p>
-          </div>
-        </div>
-        <div className="flex gap-2 justify-end mt-4">
-          <button
-            onClick={onCancel}
-            className="px-4 py-2 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-          >
-            Отмена
-          </button>
-          <button
-            onClick={onConfirm}
-            className={`px-4 py-2 rounded-lg text-sm font-medium text-white transition-colors ${danger ? 'bg-red-600 hover:bg-red-700' : 'bg-amber-500 hover:bg-amber-600'}`}
-          >
-            Подтвердить
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
+import {
+  AppRemoteConfig,
+  DEFAULT_CONFIG,
+  FEATURE_LABELS,
+  FeatureFlags,
+  db,
+  fromDateInputValue,
+  toDateInputValue,
+} from '@/components/b2b/admin/system/systemModel'
+import { ConfirmDialog } from '@/components/b2b/admin/system/SystemConfirmDialog'
 
 // ─── Main page ───────────────────────────────────────────────────────────────
 

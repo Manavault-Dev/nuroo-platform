@@ -24,6 +24,7 @@ import {
   Users,
 } from 'lucide-react'
 import { PlanGate } from '@/components/b2b/PlanGate'
+import { Modal, ModalBody } from '@/components/ui/Modal'
 
 interface BranchStats {
   leads: number
@@ -200,7 +201,7 @@ export default function BranchesPage() {
           <div className="mb-6 flex justify-end">
             <button
               onClick={openCreate}
-              className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors text-sm font-medium"
+              className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-2xl min-h-[44px] shadow-md shadow-primary-600/20 hover:bg-primary-700 transition-colors text-sm font-medium"
             >
               <Plus className="w-4 h-4" />
               {t('addBranch')}
@@ -209,7 +210,7 @@ export default function BranchesPage() {
         )}
 
         {error && (
-          <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+          <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm">
             {error}
           </div>
         )}
@@ -217,7 +218,7 @@ export default function BranchesPage() {
         {/* HQ summary — enterprise dashboard totals across all branches */}
         {totals && branches.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
-            <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+            <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-4 shadow-sm">
               <div className="flex items-center gap-2 text-gray-500 text-xs font-medium mb-1.5">
                 <Wallet className="w-4 h-4 text-primary-500" />
                 Выручка за месяц
@@ -226,7 +227,7 @@ export default function BranchesPage() {
                 {totals.revenueThisMonth.toLocaleString('ru-RU')} KGS
               </p>
             </div>
-            <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+            <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-4 shadow-sm">
               <div className="flex items-center gap-2 text-gray-500 text-xs font-medium mb-1.5">
                 <AlertCircle className="w-4 h-4 text-amber-500" />
                 Неоплаченные счета
@@ -238,7 +239,7 @@ export default function BranchesPage() {
                 </span>
               </p>
             </div>
-            <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+            <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-4 shadow-sm">
               <div className="flex items-center gap-2 text-gray-500 text-xs font-medium mb-1.5">
                 <Users className="w-4 h-4 text-teal-500" />
                 Сотрудников в филиалах
@@ -256,7 +257,7 @@ export default function BranchesPage() {
             {isAdmin && (
               <button
                 onClick={openCreate}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors text-sm font-medium"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary-600 text-white rounded-2xl min-h-[44px] shadow-md shadow-primary-600/20 hover:bg-primary-700 transition-colors text-sm font-medium"
               >
                 <Plus className="w-4 h-4" />
                 {t('addBranch')}
@@ -268,11 +269,11 @@ export default function BranchesPage() {
             {branches.map((branch) => (
               <div
                 key={branch.id}
-                className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm hover:shadow-md transition-shadow"
+                className="bg-white rounded-3xl shadow-sm border border-gray-100 p-5 shadow-sm hover:shadow-md transition-shadow"
               >
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-lg bg-primary-100 flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-primary-100 flex items-center justify-center shrink-0">
                       <GitBranch className="w-5 h-5 text-primary-600" />
                     </div>
                     <h3 className="font-semibold text-gray-900 truncate">{branch.name}</h3>
@@ -281,13 +282,13 @@ export default function BranchesPage() {
                     <div className="flex gap-1 shrink-0 ml-2">
                       <button
                         onClick={() => openEdit(branch)}
-                        className="p-1.5 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
+                        className="p-1.5 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-xl transition-colors"
                       >
                         <Edit2 className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => handleDelete(branch.id)}
-                        className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                        className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -353,15 +354,15 @@ export default function BranchesPage() {
 
         {/* Add / Edit Modal */}
         {showModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-            <div className="bg-white rounded-2xl shadow-xl w-full max-w-md">
+          <Modal>
+            <ModalBody pad="full">
               <div className="flex items-center justify-between p-6 border-b border-gray-100">
                 <h2 className="text-lg font-semibold text-gray-900">
                   {editingBranch ? t('editBranch') : t('addBranch')}
                 </h2>
                 <button
                   onClick={closeModal}
-                  className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                  className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -386,7 +387,7 @@ export default function BranchesPage() {
                       required={required}
                       value={form[id]}
                       onChange={(e) => setForm((f) => ({ ...f, [id]: e.target.value }))}
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none"
+                      className="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none"
                       placeholder={label}
                     />
                   </div>
@@ -400,7 +401,7 @@ export default function BranchesPage() {
                     value={form.description}
                     onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
                     rows={3}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none resize-none"
+                    className="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none resize-none"
                     placeholder={t('description')}
                   />
                 </div>
@@ -413,7 +414,7 @@ export default function BranchesPage() {
                     type="text"
                     value={form.photoUrl}
                     onChange={(e) => setForm((f) => ({ ...f, photoUrl: e.target.value }))}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none"
+                    className="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none"
                     placeholder="https://..."
                   />
                 </div>
@@ -424,7 +425,7 @@ export default function BranchesPage() {
                   <button
                     type="submit"
                     disabled={saving || !form.name.trim()}
-                    className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm font-medium"
+                    className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-primary-600 text-white rounded-2xl min-h-[44px] shadow-md shadow-primary-600/20 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm font-medium"
                   >
                     {saving ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -436,14 +437,14 @@ export default function BranchesPage() {
                   <button
                     type="button"
                     onClick={closeModal}
-                    className="flex-1 py-2.5 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm font-medium"
+                    className="flex-1 py-2.5 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 transition-colors text-sm font-medium"
                   >
                     {t('cancel')}
                   </button>
                 </div>
               </form>
-            </div>
-          </div>
+            </ModalBody>
+          </Modal>
         )}
       </div>
     </PlanGate>
