@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { Link } from '@/i18n/navigation'
 import { ArrowLeft } from 'lucide-react'
+import { useAlert } from '@/components/ui/AlertDialog'
 
 interface CalendarStatus {
   connected: boolean
@@ -24,6 +25,7 @@ interface CalendarStatus {
 
 export default function CalendarSettingsPage() {
   const t = useTranslations('b2b.pages.settings.calendar')
+  const { confirm } = useAlert()
   const searchParams = useSearchParams()
   const [status, setStatus] = useState<CalendarStatus | null>(null)
   const [loading, setLoading] = useState(true)
@@ -75,7 +77,7 @@ export default function CalendarSettingsPage() {
   }
 
   async function disconnect() {
-    if (!confirm(t('confirmDisconnect'))) return
+    if (!(await confirm(t('confirmDisconnect')))) return
     setDisconnecting(true)
     try {
       await apiClient.disconnectCalendar()

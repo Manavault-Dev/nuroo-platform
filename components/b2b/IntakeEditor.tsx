@@ -17,6 +17,7 @@ import {
   type InfoSource,
   type IntakeField,
 } from '@/lib/b2b/intakeForm'
+import { useAlert } from '@/components/ui/AlertDialog'
 
 interface Props {
   orgId: string
@@ -45,14 +46,15 @@ export function IntakeEditor({ orgId, childId, initial, onClose, onSaved }: Prop
   const [open, setOpen] = useState<Set<string>>(() => new Set([INTAKE_SECTIONS[0].id]))
   const [saving, setSaving] = useState<'draft' | 'done' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const { confirm } = useAlert()
 
   const changes = useMemo(() => changeCount(saved, draft), [saved, draft])
   const tooLong = useMemo(() => new Set(overLimit(draft)), [draft])
   const alreadyDone = !!saved?.filledAt
 
-  const requestClose = () => {
+  const requestClose = async () => {
     if (saving) return
-    if (changes > 0 && !window.confirm(te('discard'))) return
+    if (changes > 0 && !(await confirm(te('discard')))) return
     onClose()
   }
 

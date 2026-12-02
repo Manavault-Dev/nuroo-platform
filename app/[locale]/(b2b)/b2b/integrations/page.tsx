@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { useTranslations, useLocale } from 'next-intl'
 import { CheckCircle2, AlertCircle, Loader2, ExternalLink, Unlink } from 'lucide-react'
 import { apiClient } from '@/lib/b2b/api'
+import { useAlert } from '@/components/ui/AlertDialog'
 
 interface CalendarStatus {
   connected: boolean
@@ -16,6 +17,7 @@ type Notice = { type: 'success' | 'error'; text: string }
 
 export default function IntegrationsPage() {
   const t = useTranslations('b2b.pages.integrations')
+  const { confirm } = useAlert()
   const locale = useLocale()
 
   const [status, setStatus] = useState<CalendarStatus | null>(null)
@@ -65,7 +67,7 @@ export default function IntegrationsPage() {
   }
 
   async function disconnect() {
-    if (!confirm(t('google.confirmDisconnect'))) return
+    if (!(await confirm(t('google.confirmDisconnect')))) return
     setDisconnecting(true)
     try {
       await apiClient.disconnectCalendar()

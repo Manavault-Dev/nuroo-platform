@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/b2b/AuthContext'
 import { getIdToken } from '@/lib/b2b/authClient'
 import { usePlatformAdminState } from '@/lib/b2b/usePlatformAdmin'
 import { AlertTriangle, CheckCircle2, Loader2, Search } from 'lucide-react'
+import { useAlert } from '@/components/ui/AlertDialog'
 
 const API_URL = `${(process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:3101').replace(/\/+$/, '')}/v1`
 
@@ -73,6 +74,7 @@ function describePlan(org: OrgAccessRow): string {
 // Platform admins give free (pilot) access to individual organizations here.
 // The platform-wide switch lives on the System / App Control page.
 export default function OrgAccessAdminPage() {
+  const { confirm } = useAlert()
   const { user } = useAuth()
   const router = useRouter()
   const adminState = usePlatformAdminState(user?.uid)
@@ -270,8 +272,16 @@ export default function OrgAccessAdminPage() {
                       <button
                         type="button"
                         disabled={saving}
-                        onClick={() => {
-                          if (window.confirm(`Отключить бесплатный доступ для «${org.name}»?`)) {
+                        onClick={async () => {
+                          const ok = await confirm(
+                            `Отключить бесплатный доступ для «${org.name}»?`,
+                            {
+                              title: 'Отключить доступ',
+                              confirmLabel: 'Отключить',
+                              cancelLabel: 'Отмена',
+                            }
+                          )
+                          if (ok) {
                             setEndsAt('')
                             void save(org, false)
                           }

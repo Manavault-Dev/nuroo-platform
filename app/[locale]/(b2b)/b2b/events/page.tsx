@@ -11,9 +11,11 @@ import { API, EMPTY_FORM, OrgEvent, Registration } from '@/components/b2b/events
 import { EventCard } from '@/components/b2b/events/EventCard'
 import { RegistrationsPanel } from '@/components/b2b/events/RegistrationsPanel'
 import { EventModal } from '@/components/b2b/events/EventModal'
+import { useAlert } from '@/components/ui/AlertDialog'
 
 export default function EventsPage() {
   const { orgId, isAdmin, isLoading } = usePageAuth()
+  const { confirm } = useAlert()
   const [events, setEvents] = useState<OrgEvent[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -118,7 +120,15 @@ export default function EventsPage() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!orgId || !confirm('Удалить мероприятие?')) return
+    if (!orgId) return
+    const title = events.find((e) => e.id === id)?.title
+    const ok = await confirm(
+      title
+        ? `Удалить мероприятие «${title}»? Это действие необратимо.`
+        : 'Удалить мероприятие? Это действие необратимо.',
+      { title: 'Удалить мероприятие', confirmLabel: 'Удалить', cancelLabel: 'Отмена' }
+    )
+    if (!ok) return
     setDeleting(id)
     try {
       const token = await getIdToken()
