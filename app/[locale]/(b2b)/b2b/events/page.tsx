@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { usePageAuth } from '@/lib/b2b/usePageAuth'
 import { useOpenFromQuery } from '@/lib/b2b/useOpenFromQuery'
 import { getIdToken } from '@/lib/b2b/authClient'
+import { isoToLocalInput } from '@/lib/b2b/dateInput'
 import { EmptyState, primaryButtonClass } from '@/components/ui/soft'
 import { Plus, Calendar, Loader2 } from 'lucide-react'
 import { API, EMPTY_FORM, OrgEvent, Registration } from '@/components/b2b/events/eventsModel'
@@ -68,8 +69,8 @@ export default function EventsPage() {
     setForm({
       title: ev.title,
       description: ev.description,
-      date: ev.date ? ev.date.slice(0, 16) : '',
-      endDate: ev.endDate ? ev.endDate.slice(0, 16) : '',
+      date: isoToLocalInput(ev.date),
+      endDate: isoToLocalInput(ev.endDate),
       location: ev.location,
       city: ev.city ?? '',
       format: ev.format,
