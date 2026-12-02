@@ -25,6 +25,7 @@ import {
 } from '@/components/b2b/admin/catalogApi'
 import { CatalogEditModal } from '@/components/b2b/admin/CatalogEditModal'
 import { parseCatalogRows, type CatalogRow } from '@/lib/b2b/catalogImport'
+import { useAlert } from '@/components/ui/AlertDialog'
 
 // db is undefined during SSR — all usage is client-only (guarded by useEffect)
 const db = _db as Firestore
@@ -42,6 +43,7 @@ interface ImportSummary {
 // account for each one, then hand a listing to its real owner with a one-time
 // code once they agree to work with Nuroo.
 export default function CatalogAdminPage() {
+  const { alert, confirm } = useAlert()
   const { user } = useAuth()
   const router = useRouter()
 
@@ -144,20 +146,25 @@ export default function CatalogAdminPage() {
       )
       setTransfer({ name: listing.name, ...res.transfer })
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : 'Не удалось создать код')
+      alert(err instanceof Error ? err.message : 'Не удалось создать код', { type: 'error' })
     } finally {
       setBusyId(null)
     }
   }
 
   const remove = async (listing: CatalogListing) => {
-    if (!window.confirm(`Удалить «${listing.name}» из маркетплейса? Это нельзя отменить.`)) return
+    const ok = await confirm(`Удалить «${listing.name}» из маркетплейса? Это нельзя отменить.`, {
+      title: 'Удалить из маркетплейса',
+      confirmLabel: 'Удалить',
+      cancelLabel: 'Отмена',
+    })
+    if (!ok) return
     setBusyId(listing.orgId)
     try {
       await catalogFetch(`/admin/orgs/${listing.orgId}`, { method: 'DELETE' })
       setListings((prev) => prev.filter((l) => l.orgId !== listing.orgId))
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : 'Не удалось удалить')
+      alert(err instanceof Error ? err.message : 'Не удалось удалить', { type: 'error' })
     } finally {
       setBusyId(null)
     }
@@ -375,7 +382,7 @@ export default function CatalogAdminPage() {
             setEditing(null)
             setCreating(false)
             void load()
-            if (warning) window.alert(warning)
+            if (warning) alert(warning, { type: 'warning' })
           }}
         />
       )}
