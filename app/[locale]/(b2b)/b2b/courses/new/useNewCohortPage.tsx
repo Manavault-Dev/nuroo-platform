@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation'
 import { usePageAuth } from '@/lib/b2b/usePageAuth'
 import { apiClient, type Branch } from '@/lib/b2b/api'
 import { FormData } from './newCohortHelpers'
+import { soleBranchId } from '@/lib/b2b/branches'
 
 export function useNewCohortPage() {
   const searchParams = useSearchParams()
@@ -104,7 +105,7 @@ export function useNewCohortPage() {
       const body: Record<string, unknown> = {
         title: form.title.trim(),
         description: form.description.trim(),
-        branchId: form.branchId || null,
+        branchId: form.branchId || soleBranchId(branches) || null,
         category: form.category.trim() || null,
         format: form.format,
         targetAudience: form.targetAudience,

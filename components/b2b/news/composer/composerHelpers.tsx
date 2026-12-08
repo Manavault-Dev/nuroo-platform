@@ -15,10 +15,6 @@ export interface Props {
   groups: AudienceGroup[]
   childList: AudienceChild[]
   orgId: string
-  /** admins: open the photo consent list */
-  onOpenConsents?: () => void
-  /** bumped when consents changed, so the photo check runs again */
-  consentVersion?: number
   /** edit mode: the post being changed */
   post?: OrgPost
   /** label of the audience, shown read-only while editing */

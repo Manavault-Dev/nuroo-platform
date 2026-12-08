@@ -1,6 +1,6 @@
 /**
  * Small in-memory Firestore for route tests: documents by path, collections
- * with where(==) / orderBy / startAfter / limit, add, update, delete.
+ * with where(== and >=) / orderBy / startAfter / limit, add, update, delete.
  */
 type Data = Record<string, unknown>
 
@@ -71,7 +71,16 @@ export class FakeDb {
   }
 
   collection = (path: string) => {
-    const filters: Array<[string, unknown]> = []
+    const filters: Array<[string, string, unknown]> = []
+    const asTime = (v: unknown) => (v instanceof Date ? v.getTime() : v)
+    const matches = (value: unknown, op: string, wanted: unknown) => {
+      // as in Firestore, a range never matches a missing or null field
+      if (op === '>=') {
+        if (value === null || value === undefined) return false
+        return (asTime(value) as number) >= (asTime(wanted) as number)
+      }
+      return value === wanted
+    }
     let order: { field: string; dir: 'asc' | 'desc' } | null = null
     let after: Date | null = null
     let max = Infinity
@@ -81,7 +90,7 @@ export class FakeDb {
       let rows = [...this.docs.entries()]
         .filter(([p]) => p.startsWith(prefix) && !p.slice(prefix.length).includes('/'))
         .map(([p, data]) => ({ id: p.slice(prefix.length), data }))
-        .filter((r) => filters.every(([f, v]) => r.data[f] === v))
+        .filter((r) => filters.every(([f, op, v]) => matches(r.data[f], op, v)))
       if (order) {
         const { field, dir } = order
         rows.sort((a, b) => {
@@ -106,8 +115,8 @@ export class FakeDb {
     }
 
     const query = {
-      where(field: string, _op: string, value: unknown) {
-        filters.push([field, value])
+      where(field: string, op: string, value: unknown) {
+        filters.push([field, op, value])
         return query
       },
       orderBy(field: string, dir: 'asc' | 'desc' = 'asc') {

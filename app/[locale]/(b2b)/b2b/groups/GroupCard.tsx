@@ -180,7 +180,7 @@ export function GroupCard({
         <div className="flex items-center justify-between gap-2 pt-0.5">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600">
             <Users className="w-3.5 h-3.5" />
-            <span>{t('parentCount', { count: group.parentCount })}</span>
+            <span>{t('childCount', { count: group.childCount ?? 0 })}</span>
           </div>
           <div className="flex items-center gap-1.5">
             {hasRecentAssignments && canManage && onAssign && (

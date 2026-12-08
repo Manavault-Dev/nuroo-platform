@@ -2,6 +2,8 @@ import type { ApiCoreCtor } from '../core'
 import { cache } from '../core'
 import type {
   ActivityDay,
+  ArchiveChildInput,
+  ArchivedChild,
   ChildDetail,
   ChildIntakeForm,
   ChildSummary,
@@ -46,13 +48,48 @@ export function withChildrenApi<TBase extends ApiCoreCtor>(Base: TBase) {
       )
     }
 
-    async removeChild(orgId: string, childId: string) {
+    // The archive: a child who left is put away, never deleted, and can come back.
+    async getArchivedChildren(orgId: string) {
+      return this.request<{ children: ArchivedChild[] }>(`/orgs/${orgId}/children/archived`)
+    }
+
+    async archiveChild(orgId: string, childId: string, input: ArchiveChildInput) {
       cache.invalidate(`children:${orgId}`)
       cache.invalidate(`child:${orgId}:${childId}`)
-      return this.request<{ ok: boolean; childId: string; groupsCleaned: number }>(
-        `/orgs/${orgId}/children/${childId}`,
-        { method: 'DELETE' }
+      return this.request<{ ok: boolean; childId: string; canceledCharges: number; debt: number }>(
+        `/orgs/${orgId}/children/${childId}/archive`,
+        { method: 'POST', body: JSON.stringify(input) }
       )
+    }
+
+    /**
+     * Delete an archived child for good (its payments stay). Not deleted, with the reason,
+     * when it still owes or is no longer in the archive.
+     */
+    async deleteArchivedChild(orgId: string, childId: string) {
+      cache.invalidate(`children:${orgId}`)
+      return this.request<{
+        deleted: string[]
+        notDeleted: Array<{
+          childId: string
+          reason: 'not_found' | 'not_archived' | 'debt'
+          debt?: number
+        }>
+      }>(`/orgs/${orgId}/children/archived/delete`, {
+        method: 'POST',
+        body: JSON.stringify({ childIds: [childId] }),
+      })
+    }
+
+    async restoreChild(orgId: string, childId: string) {
+      cache.invalidate(`children:${orgId}`)
+      cache.invalidate(`child:${orgId}:${childId}`)
+      return this.request<{
+        ok: boolean
+        childId: string
+        parentReconnected: boolean
+        groupsRestored: number
+      }>(`/orgs/${orgId}/children/${childId}/restore`, { method: 'POST' })
     }
 
     async getTimeline(orgId: string, childId: string, days = 30) {

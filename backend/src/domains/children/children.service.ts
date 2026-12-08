@@ -1,5 +1,11 @@
 import admin from 'firebase-admin'
+import type { GroupLink } from './childArchive.js'
 import { dispatch } from '../../modules/notifications/index.js'
+import {
+  childIdsInGroupsOf,
+  removeChildFromOrgGroups,
+  removeChildrenFromOrgGroups,
+} from '../groups/groupRoster.js'
 
 export const COLLECTIONS = {
   ORG_CHILDREN: (orgId: string) => `organizations/${orgId}/children`,
@@ -57,37 +63,20 @@ export async function fetchAssignedChildren(
     ? directSnap.docs.filter((d) => (d.data().branchId ?? null) === branchScope)
     : [...directSnap.docs]
 
-  const groupsSnap = await db
-    .collection(`specialists/${uid}/groups`)
-    .where('orgId', '==', orgId)
-    .get()
-
-  for (const groupDoc of groupsSnap.docs) {
-    const parentsSnap = await db
-      .collection(`specialists/${uid}/groups/${groupDoc.id}/parents`)
+  const newChildIds = [...(await childIdsInGroupsOf(db, uid, orgId))].filter(
+    (id) => !seenIds.has(id)
+  )
+  for (let i = 0; i < newChildIds.length; i += 10) {
+    const batch = newChildIds.slice(i, i + 10)
+    const batchSnap = await orgChildrenRef
+      .where(admin.firestore.FieldPath.documentId(), 'in', batch)
       .get()
-
-    const newChildIds: string[] = []
-    for (const parentDoc of parentsSnap.docs) {
-      const childIds = (parentDoc.data().childIds as string[]) || []
-      for (const childId of childIds) {
-        if (!seenIds.has(childId)) {
-          newChildIds.push(childId)
-          seenIds.add(childId)
-        }
-      }
-    }
-
-    for (let i = 0; i < newChildIds.length; i += 10) {
-      const batch = newChildIds.slice(i, i + 10)
-      const batchSnap = await orgChildrenRef
-        .where(admin.firestore.FieldPath.documentId(), 'in', batch)
-        .get()
-      const docs = branchScope
-        ? batchSnap.docs.filter((d) => (d.data().branchId ?? null) === branchScope)
-        : batchSnap.docs
-      allDocs.push(...docs)
-    }
+    // a child that left the centre may still sit in an old group list: only the roster counts
+    const docs = batchSnap.docs.filter(
+      (d) =>
+        d.data().assigned === true && (!branchScope || (d.data().branchId ?? null) === branchScope)
+    )
+    allDocs.push(...docs)
   }
 
   return { docs: allDocs }
@@ -425,7 +414,7 @@ export async function createChildRecord(
   return { id: globalRef.id, childData, now }
 }
 
-export type ParentConnectionSource = 'child_invite' | 'group_link' | 'join_request'
+export type ParentConnectionSource = 'child_invite' | 'group_link' | 'join_request' | 'restore'
 
 /**
  * Records that a parent belongs to an organization, everywhere the app and the
@@ -446,8 +435,12 @@ export async function connectParentToOrg(
   const orgName = (orgSnap.data()?.name as string | undefined) ?? null
 
   const orgParentRef = db.doc(`${COLLECTIONS.ORG_PARENTS(orgId)}/${parentUid}`)
-  if (!(await orgParentRef.get()).exists) {
+  const orgParent = await orgParentRef.get()
+  if (!orgParent.exists) {
     await orgParentRef.set({ joinedAt: now, source })
+  } else if (orgParent.data()?.archivedAt) {
+    // back from the archive: the contacts the centre kept are still there
+    await orgParentRef.update({ ...unarchiveParent(), rejoinedAt: now })
   }
 
   const userRef = db.doc(`users/${parentUid}`)
@@ -517,6 +510,38 @@ export async function forgetOrgOnParent(
   return { standalone: !hasRemaining }
 }
 
+/**
+ * Why a parent's record at a centre is in the archive: their children were all archived, the
+ * centre disconnected them, or they left on their own.
+ */
+export type ParentArchiveReason = 'children_archived' | 'disconnected' | 'left'
+
+/** The fields that put a parent's record back from the archive. */
+const unarchiveParent = () => ({
+  archivedAt: admin.firestore.FieldValue.delete(),
+  archiveReason: admin.firestore.FieldValue.delete(),
+})
+
+/**
+ * A parent who is no longer part of the centre: the record and the contacts on it are kept,
+ * marked as archived, so the centre still knows who the family was. Connecting again clears it.
+ */
+export async function archiveOrgParent(
+  db: admin.firestore.Firestore,
+  orgId: string,
+  parentUid: string,
+  reason: ParentArchiveReason
+): Promise<void> {
+  const ref = db.doc(`${COLLECTIONS.ORG_PARENTS(orgId)}/${parentUid}`)
+  if (!(await ref.get()).exists) return
+  await ref.update({ archivedAt: admin.firestore.Timestamp.now(), archiveReason: reason })
+}
+
+/** The parent's record at the centre, unless it is in the archive. */
+export const isActiveOrgParent = (
+  snap: { exists: boolean; data: () => admin.firestore.DocumentData | undefined } | null
+): boolean => !!snap?.exists && !snap.data()?.archivedAt
+
 /** A parent is connected through a child only while that child is assigned. */
 export const isParentConnected = (link: admin.firestore.DocumentData | undefined): boolean =>
   !!link?.parentUserId && link.assigned !== false
@@ -524,7 +549,9 @@ export const isParentConnected = (link: admin.firestore.DocumentData | undefined
 export async function disconnectParentFromOrg(
   db: admin.firestore.Firestore,
   orgId: string,
-  parentUserId: string
+  parentUserId: string,
+  /** the parent left on their own, or the centre disconnected them */
+  reason: ParentArchiveReason = 'disconnected'
 ): Promise<{ childrenUnlinked: number; groupsUpdated: number; standalone: boolean }> {
   const now = admin.firestore.Timestamp.fromDate(new Date())
 
@@ -551,33 +578,15 @@ export async function disconnectParentFromOrg(
     }
   }
 
-  await db.doc(`${COLLECTIONS.ORG_PARENTS(orgId)}/${parentUserId}`).delete()
+  await archiveOrgParent(db, orgId, parentUserId, reason)
 
-  const membersSnap = await db.collection(`organizations/${orgId}/members`).get()
-  let groupsUpdated = 0
-
-  for (const memberDoc of membersSnap.docs) {
-    const memberId = memberDoc.id
-    let groupsSnap: admin.firestore.QuerySnapshot
-    try {
-      groupsSnap = await db
-        .collection(`specialists/${memberId}/groups`)
-        .where('orgId', '==', orgId)
-        .get()
-    } catch {
-      continue
-    }
-    for (const groupDoc of groupsSnap.docs) {
-      const parentRef = db.doc(
-        `specialists/${memberId}/groups/${groupDoc.id}/parents/${parentUserId}`
-      )
-      const parentSnap = await parentRef.get()
-      if (parentSnap.exists) {
-        await parentRef.delete()
-        groupsUpdated++
-      }
-    }
-  }
+  // Off the roster, out of the groups (a group keeps children of the centre's roster only).
+  const left = await removeChildrenFromOrgGroups(
+    db,
+    orgId,
+    childrenSnap.docs.map((d) => d.id)
+  )
+  const groupsUpdated = [...left.values()].reduce((n, links) => n + links.length, 0)
 
   // Last, so the parent's app sees the change only once the roster agrees with it.
   const { standalone } = await forgetOrgOnParent(db, orgId, parentUserId)
@@ -590,7 +599,7 @@ export async function removeChildFromOrg(
   orgId: string,
   childId: string,
   removedByUid: string
-): Promise<{ groupsCleaned: number }> {
+): Promise<{ groupsCleaned: number; groups: GroupLink[]; parentUid: string | null }> {
   const now = admin.firestore.Timestamp.fromDate(new Date())
   const orgChildRef = db.doc(`${COLLECTIONS.ORG_CHILDREN(orgId)}/${childId}`)
 
@@ -620,55 +629,15 @@ export async function removeChildFromOrg(
       .where('parentUserId', '==', parentUid)
       .get()
     if (!stillHasChild.docs.some((d) => d.data().assigned !== false)) {
-      await db.doc(`${COLLECTIONS.ORG_PARENTS(orgId)}/${parentUid}`).delete()
+      await archiveOrgParent(db, orgId, parentUid, 'children_archived')
       await forgetOrgOnParent(db, orgId, parentUid)
     }
   }
 
-  const membersSnap = await db.collection(`organizations/${orgId}/members`).get()
-  let groupsCleaned = 0
+  // Where the child was, so the archive can put it back.
+  const groups = await removeChildFromOrgGroups(db, orgId, childId)
 
-  for (const memberDoc of membersSnap.docs) {
-    const specialistId = memberDoc.id
-    try {
-      const groupsSnap = await db
-        .collection(`specialists/${specialistId}/groups`)
-        .where('orgId', '==', orgId)
-        .get()
-
-      for (const groupDoc of groupsSnap.docs) {
-        const groupData = groupDoc.data()
-        const groupChildIds = (groupData.childIds as string[]) || []
-        if (groupChildIds.includes(childId)) {
-          await groupDoc.ref.update({
-            childIds: groupChildIds.filter((id: string) => id !== childId),
-          })
-          groupsCleaned++
-        }
-
-        const parentsSnap = await db
-          .collection(`specialists/${specialistId}/groups/${groupDoc.id}/parents`)
-          .get()
-
-        for (const parentDoc of parentsSnap.docs) {
-          const childIds = (parentDoc.data().childIds as string[]) || []
-          if (childIds.includes(childId)) {
-            const updated = childIds.filter((id: string) => id !== childId)
-            if (updated.length === 0) {
-              await parentDoc.ref.delete()
-            } else {
-              await parentDoc.ref.update({ childIds: updated })
-            }
-            groupsCleaned++
-          }
-        }
-      }
-    } catch {
-      continue
-    }
-  }
-
-  return { groupsCleaned }
+  return { groupsCleaned: groups.length, groups, parentUid: parentUid ?? null }
 }
 
 export async function getChildProfile(

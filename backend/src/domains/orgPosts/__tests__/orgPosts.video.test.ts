@@ -59,7 +59,6 @@ vi.mock('../../../modules/notifications/index.js', () => ({
 }))
 
 const ORG = 'o1'
-const consent = { granted: true, recordedBy: 'admin1', recordedAt: new Date(), note: null }
 
 function seedWorld() {
   db.docs.clear()
@@ -73,7 +72,6 @@ function seedWorld() {
     assigned: true,
     parentUserId: 'p1',
     firstName: 'Адам',
-    photoConsent: consent,
   })
   db.seed('organizations/o2', { name: 'Other' })
   db.seed('organizations/o2/members/admin2', { role: 'org_admin', status: 'active' })
@@ -357,18 +355,14 @@ describe('videos in news for parents', () => {
       ])
     })
 
-    it('still needs photo consent for every child, as for photos', async () => {
+    it('goes out with no separate photo consent on the children', async () => {
       db.seed(`organizations/${ORG}/children/c2`, {
         assigned: true,
         parentUserId: 'p2',
         firstName: 'Алина',
       })
-      const mediaId = await uploadVideo()
-
-      const res = await publish('admin1', [mediaId])
-
-      expect(res.statusCode).toBe(422)
-      expect(res.json().code).toBe('PHOTO_CONSENT_MISSING')
+      const res = await publish('admin1', [await uploadVideo()])
+      expect(res.statusCode).toBe(201)
     })
 
     it('allows a few videos per post, not more', async () => {

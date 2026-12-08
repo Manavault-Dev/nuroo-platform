@@ -15,8 +15,10 @@
  * and expired ones do not.
  */
 import type { InvoiceDoc } from './invoice.service.js'
+import { paidAmountOf } from './invoicePayments.js'
 import type { InvoiceSourceType } from './invoiceSource.js'
 import { refundedTotal } from './invoiceRefunds.js'
+import type { IncomeEvent, RefundEvent } from './incomeLedger.js'
 
 /** Dates are days in the organization's own time (Bishkek, no daylight saving). */
 export const REPORT_TZ = 'Asia/Bishkek'
@@ -114,9 +116,16 @@ const add = (bucket: Bucket, amount: number) => {
   bucket.amount = Math.round((bucket.amount + amount) * 100) / 100
 }
 
+/**
+ * `income`, when given, is where "received" and "refunded" come from: every payment by the day
+ * it came in (cash and transfers too), and each refund by the day it was given back. Without it
+ * they are worked out from the invoices alone, as before the payments ledger existed. What is
+ * "expected" or "overdue" is what is still owed on an invoice, so a part payment lowers it.
+ */
 export function summarizeInvoices(
   invoices: InvoiceDoc[],
-  input: { from: string; to: string; today: string }
+  input: { from: string; to: string; today: string },
+  income?: { received: IncomeEvent[]; refunds: RefundEvent[] }
 ): InvoiceSummary {
   const { from, to, today } = input
   const { start, end } = periodBounds(from, to)
@@ -137,12 +146,42 @@ export function summarizeInvoices(
       refunded: empty(),
     })
 
+  if (income) {
+    const sourceOf = new Map(invoices.map((i) => [i.id, i.sourceType]))
+    const tally = (
+      events: Array<{ invoiceId: string; amount: number }>,
+      key: 'received' | 'refunded'
+    ) => {
+      // "invoices: N" counts invoices, not payments: one invoice paid in two parts is one
+      const seen = new Map<string, Set<string>>()
+      for (const e of events) {
+        const source = sourceOf.get(e.invoiceId) ?? 'monthly_tuition'
+        for (const [bucket, id] of [
+          [summary[key], 'all'],
+          [sourceBuckets(source)[key], source],
+        ] as const) {
+          const ids = seen.get(id) ?? new Set<string>()
+          seen.set(id, ids)
+          bucket.amount = Math.round((bucket.amount + e.amount) * 100) / 100
+          if (!ids.has(e.invoiceId)) {
+            ids.add(e.invoiceId)
+            bucket.count += 1
+          }
+        }
+      }
+    }
+    tally(income.received, 'received')
+    tally(income.refunds, 'refunded')
+  }
+
   for (const invoice of invoices) {
-    for (const refund of invoice.refunds ?? []) {
-      const at = refund.at.getTime()
-      if (at >= start.getTime() && at <= end.getTime()) {
-        add(summary.refunded, refund.amount)
-        add(sourceBuckets(invoice.sourceType).refunded, refund.amount)
+    if (!income) {
+      for (const refund of invoice.refunds ?? []) {
+        const at = refund.at.getTime()
+        if (at >= start.getTime() && at <= end.getTime()) {
+          add(summary.refunded, refund.amount)
+          add(sourceBuckets(invoice.sourceType).refunded, refund.amount)
+        }
       }
     }
     const kind = reportStatus(invoice, today)
@@ -150,13 +189,15 @@ export function summarizeInvoices(
 
     if (kind === 'paid') {
       const paidAt = invoice.paidAt?.getTime()
-      if (paidAt !== undefined && paidAt >= start.getTime() && paidAt <= end.getTime()) {
+      if (!income && paidAt !== undefined && paidAt >= start.getTime() && paidAt <= end.getTime()) {
         add(summary.received, invoice.amount)
         add(sourceBuckets(invoice.sourceType).received, invoice.amount)
       }
     } else if ((kind === 'expected' || kind === 'overdue') && dueInPeriod) {
-      add(summary[kind], invoice.amount)
-      add(sourceBuckets(invoice.sourceType)[kind], invoice.amount)
+      // what is still owed: a part already paid is not expected again
+      const owed = Math.max(0, invoice.amount - Math.min(paidAmountOf(invoice), invoice.amount))
+      add(summary[kind], owed)
+      add(sourceBuckets(invoice.sourceType)[kind], owed)
     }
   }
   return summary

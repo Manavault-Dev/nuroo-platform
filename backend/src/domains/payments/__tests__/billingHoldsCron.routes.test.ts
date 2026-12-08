@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import Fastify from 'fastify'
 import type { FastifyInstance } from 'fastify'
@@ -58,5 +60,33 @@ describe('the hourly hold-release call', () => {
     cfg.CRON_SECRET = undefined
     expect((await call({ 'x-cron-secret': 'cron-secret' })).statusCode).toBe(503)
     expect(released).not.toHaveBeenCalled()
+  })
+})
+
+describe('the scheduler calls the address the server really serves', () => {
+  // The scheduled jobs in .github/workflows call production by URL. The payments domain is
+  // registered under /v1 (see src/index.ts), so a URL without it answers 404 every run.
+  const workflowPath = (file: string): string => {
+    const yml = readFileSync(resolve(__dirname, '../../../../../.github/workflows', file), 'utf8')
+    const url = /https:\/\/[^"\s]+\.run\.app(\/[^"?\s]+)/.exec(yml)
+    if (!url) throw new Error(`no backend URL in ${file}`)
+    return url[1]
+  }
+
+  it.each([
+    ['billing-daily.yml', '/v1/internal/cron/billing-daily'],
+    ['booking-holds.yml', '/v1/internal/cron/booking-holds'],
+  ])('%s calls a route that exists', async (file, expected) => {
+    cfg.CRON_SECRET = 'cron-secret'
+    const app = Fastify({ logger: false })
+    const { billingCronRoutes } = await import('../billingCron.routes.js')
+    await app.register(async (v1) => v1.register(billingCronRoutes), { prefix: '/v1' })
+    await app.ready()
+
+    const path = workflowPath(file)
+    expect(path).toBe(expected)
+    // without the secret the route itself refuses: it is there
+    expect((await app.inject({ method: 'POST', url: path })).statusCode).toBe(401)
+    await app.close()
   })
 })

@@ -22,6 +22,8 @@ import {
   Wallet,
   AlertCircle,
   Users,
+  Receipt,
+  TrendingUp,
 } from 'lucide-react'
 import { PlanGate } from '@/components/b2b/PlanGate'
 import { Modal, ModalBody } from '@/components/ui/Modal'
@@ -31,6 +33,8 @@ interface BranchStats {
   conversionRate: number
   activePrograms: number
   revenueThisMonth: number
+  expensesThisMonth: number
+  operatingProfitThisMonth: number
   unpaidCount: number
   unpaidAmount: number
   teamCount: number
@@ -62,9 +66,15 @@ export default function BranchesPage() {
   const [stats, setStats] = useState<Record<string, BranchStats>>({})
   const [totals, setTotals] = useState<{
     revenueThisMonth: number
+    expensesThisMonth: number
+    operatingProfitThisMonth: number
     unpaidCount: number
     unpaidAmount: number
     teamCount: number
+  } | null>(null)
+  const [unassigned, setUnassigned] = useState<{
+    revenueThisMonth: number
+    expensesThisMonth: number
   } | null>(null)
   const [loadingBranches, setLoadingBranches] = useState(false)
   const [error, setError] = useState('')
@@ -117,6 +127,8 @@ export default function BranchesPage() {
           conversionRate: branchAnalytics?.conversionRate ?? 0,
           activePrograms,
           revenueThisMonth: financeStats?.revenueThisMonth ?? 0,
+          expensesThisMonth: financeStats?.expensesThisMonth ?? 0,
+          operatingProfitThisMonth: financeStats?.operatingProfitThisMonth ?? 0,
           unpaidCount: financeStats?.unpaidCount ?? 0,
           unpaidAmount: financeStats?.unpaidAmount ?? 0,
           teamCount: financeStats?.teamCount ?? 0,
@@ -124,6 +136,7 @@ export default function BranchesPage() {
       }
       setStats(next)
       setTotals(branchStats?.totals ?? null)
+      setUnassigned(branchStats?.unassigned ?? null)
     })
   }, [orgId, branches])
 
@@ -217,7 +230,7 @@ export default function BranchesPage() {
 
         {/* HQ summary — enterprise dashboard totals across all branches */}
         {totals && branches.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-6">
             <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-4 shadow-sm">
               <div className="flex items-center gap-2 text-gray-500 text-xs font-medium mb-1.5">
                 <Wallet className="w-4 h-4 text-primary-500" />
@@ -229,14 +242,34 @@ export default function BranchesPage() {
             </div>
             <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-4 shadow-sm">
               <div className="flex items-center gap-2 text-gray-500 text-xs font-medium mb-1.5">
-                <AlertCircle className="w-4 h-4 text-amber-500" />
-                Неоплаченные счета
+                <Receipt className="w-4 h-4 text-rose-500" />
+                Расходы за месяц
               </div>
               <p className="text-xl font-bold text-gray-900">
-                {totals.unpaidCount}{' '}
-                <span className="text-sm font-medium text-gray-400">
-                  ({totals.unpaidAmount.toLocaleString('ru-RU')} KGS)
-                </span>
+                {totals.expensesThisMonth.toLocaleString('ru-RU')} KGS
+              </p>
+            </div>
+            <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-4 shadow-sm">
+              <div className="flex items-center gap-2 text-gray-500 text-xs font-medium mb-1.5">
+                <TrendingUp className="w-4 h-4 text-emerald-500" />
+                Операционная прибыль
+              </div>
+              <p
+                className={`text-xl font-bold ${
+                  totals.operatingProfitThisMonth < 0 ? 'text-red-600' : 'text-gray-900'
+                }`}
+              >
+                {totals.operatingProfitThisMonth.toLocaleString('ru-RU')} KGS
+              </p>
+            </div>
+            <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-4 shadow-sm">
+              <div className="flex items-center gap-2 text-gray-500 text-xs font-medium mb-1.5">
+                <AlertCircle className="w-4 h-4 text-amber-500" />
+                Ещё не оплачено
+              </div>
+              <p className="text-xl font-bold text-gray-900">
+                {totals.unpaidAmount.toLocaleString('ru-RU')} KGS{' '}
+                <span className="text-sm font-medium text-gray-400">({totals.unpaidCount})</span>
               </p>
             </div>
             <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-4 shadow-sm">
@@ -248,6 +281,16 @@ export default function BranchesPage() {
             </div>
           </div>
         )}
+
+        {unassigned &&
+          (unassigned.revenueThisMonth !== 0 || unassigned.expensesThisMonth !== 0) && (
+            <p className="-mt-3 mb-6 text-xs text-gray-500">
+              В итогах учтены деньги без филиала: поступления{' '}
+              {unassigned.revenueThisMonth.toLocaleString('ru-RU')} KGS, расходы{' '}
+              {unassigned.expensesThisMonth.toLocaleString('ru-RU')} KGS. В карточках филиалов их
+              нет.
+            </p>
+          )}
 
         {/* Empty state */}
         {branches.length === 0 ? (
@@ -335,7 +378,22 @@ export default function BranchesPage() {
                     </div>
                     <div className="flex items-center gap-1.5 text-xs text-gray-500">
                       <Wallet className="w-3.5 h-3.5 text-primary-400 shrink-0" />
-                      <span>{stats[branch.id].revenueThisMonth.toLocaleString('ru-RU')} KGS</span>
+                      <span>
+                        {stats[branch.id].revenueThisMonth.toLocaleString('ru-RU')} KGS выручка
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                      <Receipt className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                      <span>
+                        {stats[branch.id].expensesThisMonth.toLocaleString('ru-RU')} KGS расходы
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                      <TrendingUp className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span>
+                        {stats[branch.id].operatingProfitThisMonth.toLocaleString('ru-RU')} KGS
+                        прибыль
+                      </span>
                     </div>
                     <div className="flex items-center gap-1.5 text-xs text-gray-500">
                       <AlertCircle className="w-3.5 h-3.5 text-amber-400 shrink-0" />

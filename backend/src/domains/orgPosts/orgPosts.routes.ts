@@ -5,13 +5,12 @@ import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { requireOrgMember } from '../../infrastructure/auth/rbac.js'
 import { writeAudit } from '../../infrastructure/audit/audit.js'
 import { dispatchToMany } from '../../modules/notifications/index.js'
-import { photoConsentStatus } from './orgPosts.consent.js'
 import { MAX_PHOTOS_PER_POST, deleteMediaFiles } from './orgPosts.media.js'
 import { MAX_VIDEOS_PER_POST } from './orgPosts.video.js'
 import { resolveStaffAudience, type RequestedAudience } from './staffAudience.js'
 import {
   POST_TYPES,
-  pagePosts,
+  pageSection,
   postsPath,
   resolveRecipients,
   toStaffPostView,
@@ -104,6 +103,8 @@ const postResponseSchema = {
     authorRole: { type: 'string' },
     createdAt: { type: 'string' },
     updatedAt: { type: 'string' },
+    pinned: { type: 'boolean' },
+    archived: { type: 'boolean' },
   },
 } as const
 
@@ -155,6 +156,31 @@ export async function notifyParents(
   } catch (err) {
     log.error({ err, orgId, postId }, 'Failed to notify parents about a new post')
   }
+}
+
+// Edit / delete: the author, or an org admin. The audience cannot be changed
+// after publishing (it would silently show the post to different families).
+export async function loadManageable(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  orgId: string,
+  postId: string
+) {
+  const member = await requireOrgMember(request, reply, orgId)
+  if (reply.sent) return null
+  const db = getFirestore()
+  const ref = db.doc(`${postsPath(orgId)}/${postId}`)
+  const snap = await ref.get()
+  if (!snap.exists || snap.data()?.deletedAt) {
+    reply.code(404).send({ error: 'Post not found', code: 'POST_NOT_FOUND' })
+    return null
+  }
+  const isAdmin = member.role === 'org_admin'
+  if (!isAdmin && snap.data()?.authorId !== request.user!.uid) {
+    reply.code(403).send({ error: 'You can only change your own posts', code: 'NOT_YOUR_POST' })
+    return null
+  }
+  return { db, ref, data: snap.data()!, isAdmin }
 }
 
 export const orgPostsRoute: FastifyPluginAsync = async (fastify) => {
@@ -215,7 +241,7 @@ export const orgPostsRoute: FastifyPluginAsync = async (fastify) => {
       const audience = await resolveStaffAudience(request, reply, db, orgId, isAdmin, requested)
       if (!audience) return
 
-      // ── Photos: must be your own fresh uploads, and every child needs consent ──
+      // ── Photos: must be your own fresh uploads ──
       const media: PostMediaRef[] = []
       const mediaRefs: Array<ReturnType<typeof db.doc>> = []
       if (mediaIds.length > 0) {
@@ -252,16 +278,6 @@ export const orgPostsRoute: FastifyPluginAsync = async (fastify) => {
           return reply.code(400).send({
             error: `A post can have up to ${MAX_VIDEOS_PER_POST} videos`,
             code: 'TOO_MANY_VIDEOS',
-          })
-        }
-
-        const consent = await photoConsentStatus(db, orgId, audience)
-        if (consent.missing > 0) {
-          return reply.code(422).send({
-            error: 'Not every child in this audience has photo consent',
-            code: 'PHOTO_CONSENT_MISSING',
-            missing: consent.missing,
-            total: consent.total,
           })
         }
       }
@@ -309,17 +325,25 @@ export const orgPostsRoute: FastifyPluginAsync = async (fastify) => {
   )
 
   // ── GET /orgs/:orgId/posts ─────────────────────────────────────────────────
-  fastify.get<{ Params: { orgId: string }; Querystring: { limit?: string; cursor?: string } }>(
+  fastify.get<{
+    Params: { orgId: string }
+    Querystring: { limit?: string; cursor?: string; archived?: string }
+  }>(
     '/orgs/:orgId/posts',
     {
       schema: {
         tags: ['Parent communication'],
-        summary: 'List posts you can manage (admins: all, specialists: their own)',
+        summary:
+          'List posts you can manage (admins: all, specialists: their own); archived=1 for the archive',
         params: orgParamsSchema,
         querystring: {
           type: 'object',
           additionalProperties: true,
-          properties: { limit: { type: 'string' }, cursor: { type: 'string' } },
+          properties: {
+            limit: { type: 'string' },
+            cursor: { type: 'string' },
+            archived: { type: 'string' },
+          },
         },
         response: {
           200: {
@@ -345,39 +369,19 @@ export const orgPostsRoute: FastifyPluginAsync = async (fastify) => {
       const isAdmin = member.role === 'org_admin'
       const limit = Math.min(Math.max(parseInt(request.query.limit ?? '20', 10) || 20, 1), 50)
 
-      return pagePosts(getFirestore(), orgId, {
-        limit,
-        cursor: request.query.cursor,
-        visible: async (data) => !data.deletedAt && (isAdmin || data.authorId === uid),
-        view: toStaffPostView,
-      })
+      return pageSection(
+        getFirestore(),
+        orgId,
+        request.query.archived === '1' ? 'archive' : 'feed',
+        {
+          limit,
+          cursor: request.query.cursor,
+          visible: async (data) => isAdmin || data.authorId === uid,
+          view: toStaffPostView,
+        }
+      )
     }
   )
-
-  // Edit / delete: the author, or an org admin. The audience cannot be changed
-  // after publishing (it would silently show the post to different families).
-  const loadManageable = async (
-    request: FastifyRequest,
-    reply: FastifyReply,
-    orgId: string,
-    postId: string
-  ) => {
-    const member = await requireOrgMember(request, reply, orgId)
-    if (reply.sent) return null
-    const db = getFirestore()
-    const ref = db.doc(`${postsPath(orgId)}/${postId}`)
-    const snap = await ref.get()
-    if (!snap.exists || snap.data()?.deletedAt) {
-      reply.code(404).send({ error: 'Post not found', code: 'POST_NOT_FOUND' })
-      return null
-    }
-    const isAdmin = member.role === 'org_admin'
-    if (!isAdmin && snap.data()?.authorId !== request.user!.uid) {
-      reply.code(403).send({ error: 'You can only change your own posts', code: 'NOT_YOUR_POST' })
-      return null
-    }
-    return { db, ref, data: snap.data()!, isAdmin }
-  }
 
   // ── PATCH /orgs/:orgId/posts/:postId ───────────────────────────────────────
   fastify.patch<{

@@ -87,7 +87,10 @@ export default function DashboardPage() {
             ? Math.round(completion.reduce((sum, c) => sum + c.percent, 0) / completion.length)
             : null
         )
-        setPosts(postsPage?.items ?? [])
+        // "Recent" means by date: the feed puts pinned posts first, the dashboard does not.
+        setPosts(
+          [...(postsPage?.items ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        )
         setJoinRequests(requests?.requests.length ?? 0)
         setBookings(bookingsRes?.bookings ?? null)
       } catch {
@@ -151,7 +154,7 @@ export default function DashboardPage() {
     : null
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-5 p-5 lg:p-8">
+    <div className="w-full space-y-5 p-5 lg:p-8">
       <header>
         <h1 className="text-2xl font-bold leading-tight text-gray-900 sm:text-[28px]">
           {greeting}, {firstName} <span aria-hidden="true">👋</span>

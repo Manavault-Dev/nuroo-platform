@@ -1,9 +1,45 @@
-export interface AttendanceRecord {
+export type VacationReason = 'vacation' | 'sick' | 'freeze'
+export type DayStatus = 'present' | 'absent' | 'late'
+/** what the attendance board shows: a saved status, "vacation" for a child away, or nothing yet */
+export type ShownDayStatus = DayStatus | 'vacation' | null
+
+export interface AttendanceChild {
   childId: string
-  childName: string
-  status: 'present' | 'absent' | 'late' | null
+  name: string
+  status: ShownDayStatus
+  /** the vacation that makes the child away on this day */
+  vacation: { from: string; to: string | null; reason: VacationReason } | null
+}
+
+export interface AttendanceGroup {
+  /** `none` for the children who are in no group */
+  key: string
+  name: string
+  color: string | null
+  ownerName: string | null
+  children: AttendanceChild[]
+  /** when the group's day was last saved */
+  markedAt: string | null
+}
+
+export interface AttendanceBoard {
+  date: string
+  today: string
+  groups: AttendanceGroup[]
+}
+
+export interface VacationInput {
+  from: string
+  /** null: no end yet (a frozen subscription) */
+  to: string | null
+  reason: VacationReason
   note?: string | null
-  markedAt?: string | null
+}
+
+export interface VacationResult {
+  /** months not charged any more, and months left alone because money was already paid */
+  zeroed: number
+  kept: number
 }
 
 export interface FeeRecord {
@@ -97,8 +133,12 @@ export interface Invoice {
   /** what the invoice is for */
   sourceType?: InvoiceSourceType
   sourceId?: string
+  /** set on a one-time charge that is an entry fee */
+  chargeKind?: 'entry_fee'
   /** money given back; the invoice itself stays paid */
   refunds?: InvoiceRefund[]
+  /** what has been paid on it so far (a part, or all) */
+  paidAmount?: number
 }
 
 export type RefundMethod = 'provider_cabinet' | 'cash' | 'bank_transfer' | 'other'
@@ -135,7 +175,14 @@ export type InvoiceSourceType = 'monthly_tuition' | 'booking' | 'course' | 'even
 /** One entry in the history of an invoice. */
 export interface InvoiceEvent {
   id: string
-  type: 'created' | 'status_changed' | 'ignored' | 'reminder_sent' | 'refunded'
+  type:
+    | 'created'
+    | 'status_changed'
+    | 'ignored'
+    | 'reminder_sent'
+    | 'refunded'
+    | 'payment_recorded'
+    | 'payment_voided'
   cause:
     | 'manual'
     | 'monthly_generation'
@@ -146,6 +193,7 @@ export interface InvoiceEvent {
     | 'staff_cancel'
     | 'overdue_check'
     | 'reminder_schedule'
+    | 'staff_payment'
   actorRole: 'staff' | 'system' | 'provider'
   actorId: string | null
   from: string | null
@@ -256,4 +304,75 @@ export interface CreateBillingProfileInput {
   billingCycle: 'monthly'
   dueDayOfMonth: number
   note?: string
+}
+
+// ── The month board: who owes what ─────────────────────────────────────────
+
+export type BoardState = 'paid' | 'partial' | 'overdue' | 'pending' | 'none'
+
+/** How a family can pay by hand. Finik is recorded by the system. */
+export const MANUAL_PAYMENT_METHODS = ['cash', 'bank_transfer', 'card', 'other'] as const
+export type ManualPaymentMethod = (typeof MANUAL_PAYMENT_METHODS)[number]
+
+export interface BoardInvoice {
+  id: string
+  /** YYYY-MM */
+  month: string
+  amount: number
+  paid: number
+  remaining: number
+  dueDate: string
+  /** made by the child's plan: it cannot be deleted, set the month to 0 instead */
+  fromPlan: boolean
+}
+
+export interface BoardRow {
+  childId: string
+  name: string
+  parentId: string | null
+  branchId: string | null
+  /** what the child pays each month and the day it is due; null when not set */
+  plan: { amount: number; dueDay: number } | null
+  /** this month: what is asked, what is paid of it, what is left of it */
+  month: { charged: number; paid: number; remaining: number; invoiceId: string | null }
+  /** everything still owed up to this month, and how much of it is late */
+  debt: { total: number; overdue: number }
+  state: BoardState
+  /** what is owed, oldest first: where the next payment goes */
+  owing: BoardInvoice[]
+  /** time away that touches this month */
+  vacation: { from: string; to: string | null; reason: VacationReason; note: string | null } | null
+  /** the child is in the archive: the row is here for what it still owes */
+  archived?: { leftOn: string | null } | null
+}
+
+export interface BoardTotals {
+  expected: number
+  received: number
+  debt: number
+  overdue: number
+  counts: Record<BoardState, number>
+}
+
+export interface PaymentBoard {
+  month: string
+  today: string
+  rows: BoardRow[]
+  totals: BoardTotals
+}
+
+export interface AcceptPaymentInput {
+  /** the month on screen: the money pays off what was owed up to it */
+  month: string
+  amount: number
+  method: ManualPaymentMethod
+  date?: string
+  note?: string | null
+}
+
+export interface FeePlanInput {
+  amount: number
+  dueDay: number
+  /** the first month it is charged; this month when left out */
+  from?: string
 }

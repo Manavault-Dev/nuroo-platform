@@ -86,12 +86,17 @@ describe('news for parents', () => {
   let app: FastifyInstance
 
   beforeEach(async () => {
+    // The posts here are dated November 2026: keep "today" next to them, so they never
+    // age into the archive while the tests run.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-02T09:00:00Z'))
     seedWorld()
     mockDispatchToMany.mockClear()
     app = await buildApp()
   })
   afterEach(async () => {
     await app.close()
+    vi.useRealTimers()
   })
 
   const publish = (uid: string, payload: Record<string, unknown>, orgId = 'o1') =>
@@ -369,6 +374,8 @@ describe('news for parents', () => {
           'id',
           'media',
           'mine',
+          'archived',
+          'pinned',
           'reactions',
           'thread',
           'title',
@@ -491,6 +498,161 @@ describe('news for parents', () => {
       expect(await list('admin1')).toHaveLength(3)
       expect(await list('spec1')).toHaveLength(1)
       expect(await list('spec2')).toHaveLength(1)
+    })
+  })
+
+  // ── archive and pinning ───────────────────────────────────────────────────
+
+  describe('archive and pinning', () => {
+    const OLD = new Date('2026-07-01T10:00:00Z') // older than 90 days on 2 Nov
+    const seedPost = (id: string, extra: Record<string, unknown> = {}) =>
+      db.seed(`organizations/o1/posts/${id}`, {
+        type: 'announcement',
+        audience: { type: 'organization' },
+        title: null,
+        body: id,
+        authorId: 'admin1',
+        authorName: 'A',
+        authorRole: 'org_admin',
+        createdAt: T(1),
+        updatedAt: T(1),
+        deletedAt: null,
+        ...extra,
+      })
+    const ids = (res: { json: () => { items: Array<{ id: string }> } }) =>
+      res.json().items.map((i) => i.id)
+    const staffList = (uid: string, query = '') =>
+      app.inject({ method: 'GET', url: `/orgs/o1/posts${query}`, headers: as(uid) })
+    const put = (uid: string, id: string, what: 'pin' | 'archive', payload: object) =>
+      app.inject({
+        method: 'PUT',
+        url: `/orgs/o1/posts/${id}/${what}`,
+        headers: as(uid),
+        payload,
+      })
+
+    it('a post older than 90 days leaves the feed for the archive by itself', async () => {
+      seedPost('fresh')
+      seedPost('old', { createdAt: OLD, updatedAt: OLD })
+
+      expect(ids(await feed('p1'))).toEqual(['fresh'])
+      expect(ids(await feed('p1', '?archived=1'))).toEqual(['old'])
+      expect(ids(await staffList('admin1'))).toEqual(['fresh'])
+      const archived = (await staffList('admin1', '?archived=1')).json().items
+      expect(archived.map((i: { id: string }) => i.id)).toEqual(['old'])
+      expect(archived[0].archived).toBe(true)
+    })
+
+    it('a pinned post heads the feed and never ages into the archive', async () => {
+      seedPost('fresh', { createdAt: T(5), updatedAt: T(5) })
+      seedPost('old', { createdAt: OLD, updatedAt: OLD, pinned: true, pinnedAt: T(2) })
+
+      const page = (await feed('p1')).json()
+      expect(page.items.map((i: { id: string }) => i.id)).toEqual(['old', 'fresh'])
+      expect(page.items[0].pinned).toBe(true)
+      expect(ids(await feed('p1', '?archived=1'))).toEqual([])
+    })
+
+    it('a pinned post comes once, on the first page only', async () => {
+      for (let i = 1; i <= 4; i++) seedPost(`n${i}`, { createdAt: T(i), updatedAt: T(i) })
+      seedPost('pin', { createdAt: T(0), pinned: true, pinnedAt: T(9) })
+
+      const seen: string[] = []
+      let cursor: string | null = null
+      for (let page = 0; page < 10; page++) {
+        const body = (await feed('p1', `?limit=2${cursor ? `&cursor=${cursor}` : ''}`)).json()
+        seen.push(...body.items.map((i: { id: string }) => i.id))
+        cursor = body.nextCursor
+        if (!cursor) break
+      }
+      expect(seen).toEqual(['pin', 'n4', 'n3', 'n2', 'n1'])
+    })
+
+    it('a parent only sees in the archive what was meant for them', async () => {
+      seedPost('mine', {
+        createdAt: OLD,
+        type: 'child_update',
+        audience: { type: 'child', childId: 'c1' },
+      })
+      seedPost('theirs', {
+        createdAt: OLD,
+        type: 'child_update',
+        audience: { type: 'child', childId: 'c2' },
+      })
+      expect(ids(await feed('p1', '?archived=1'))).toEqual(['mine'])
+      expect((await feed('p4', '?archived=1')).statusCode).toBe(403) // disconnected
+    })
+
+    it('the author archives a post by hand and returns it; it keeps its place by date', async () => {
+      const created = (await publish('spec1', groupPost)).json()
+
+      expect((await put('spec2', created.id, 'archive', { archived: true })).statusCode).toBe(403)
+      expect((await put('p1', created.id, 'archive', { archived: true })).statusCode).toBe(403)
+
+      const res = await put('spec1', created.id, 'archive', { archived: true })
+      expect(res.statusCode).toBe(200)
+      expect(res.json()).toMatchObject({ archived: true, pinned: false })
+      expect(ids(await feed('p1'))).toEqual([])
+      expect(ids(await feed('p1', '?archived=1'))).toEqual([created.id])
+
+      const back = await put('spec1', created.id, 'archive', { archived: false })
+      expect(back.json()).toMatchObject({ archived: false, pinned: false })
+      expect(ids(await feed('p1'))).toEqual([created.id])
+    })
+
+    it('an old post returned from the archive comes back pinned (it would age out again)', async () => {
+      seedPost('old', { createdAt: OLD, updatedAt: OLD })
+      const res = await put('admin1', 'old', 'archive', { archived: false })
+      expect(res.json()).toMatchObject({ archived: false, pinned: true })
+      expect(ids(await feed('p1'))).toEqual(['old'])
+    })
+
+    it('archiving a pinned post unpins it; pinning an archived post brings it back', async () => {
+      seedPost('p', { pinned: true, pinnedAt: T(3) })
+      expect((await put('admin1', 'p', 'archive', { archived: true })).json()).toMatchObject({
+        archived: true,
+        pinned: false,
+      })
+      expect((await put('admin1', 'p', 'pin', { pinned: true })).json()).toMatchObject({
+        archived: false,
+        pinned: true,
+      })
+    })
+
+    it('unpinning an old post sends it to the archive', async () => {
+      seedPost('old', { createdAt: OLD, pinned: true, pinnedAt: T(1) })
+      const res = await put('admin1', 'old', 'pin', { pinned: false })
+      expect(res.json()).toMatchObject({ pinned: false, archived: true })
+    })
+
+    it('at most 5 posts can be pinned at once', async () => {
+      for (let i = 1; i <= 5; i++) seedPost(`pin${i}`, { pinned: true, pinnedAt: T(i) })
+      seedPost('sixth')
+      seedPost('gone', { pinned: true, pinnedAt: T(1), deletedAt: T(2) }) // deleted: not counted
+
+      const res = await put('admin1', 'sixth', 'pin', { pinned: true })
+      expect(res.statusCode).toBe(409)
+      expect(res.json().code).toBe('PIN_LIMIT')
+      // re-pinning one already pinned is fine
+      expect((await put('admin1', 'pin3', 'pin', { pinned: true })).statusCode).toBe(200)
+    })
+
+    it('the archive is never an empty first page, however much was published lately', async () => {
+      // more recent posts than one request reads: the archive must not start among them
+      for (let i = 1; i <= 700; i++) seedPost(`n${i}`, { createdAt: T(i), updatedAt: T(i) })
+      seedPost('early', { createdAt: T(800), archivedAt: T(900) })
+      seedPost('old', { createdAt: OLD, updatedAt: OLD })
+      seedPost('older', { createdAt: new Date('2026-06-01T10:00:00Z') })
+
+      const first = (await feed('p1', '?archived=1&limit=2')).json()
+      expect(first.items.map((i: { id: string }) => i.id)).toEqual(['early', 'old', 'older'])
+      expect(ids(await staffList('admin1', '?archived=1'))).toEqual(['early', 'old', 'older'])
+    })
+
+    it('a deleted post is in neither the feed nor the archive', async () => {
+      seedPost('del', { createdAt: OLD, deletedAt: T(1) })
+      expect(ids(await staffList('admin1', '?archived=1'))).toEqual([])
+      expect((await put('admin1', 'del', 'pin', { pinned: true })).statusCode).toBe(404)
     })
   })
 

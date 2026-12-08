@@ -290,7 +290,7 @@ export function MarketplaceClient({
         )}
 
         {/* ── Filter bar ── */}
-        <div className="sticky top-0 z-30 -mx-4 px-4 pt-3 pb-2 bg-gray-50/95 dark:bg-gray-950/95 backdrop-blur-md border-b border-gray-100 dark:border-gray-800 mb-6">
+        <div className="sticky top-14 md:top-16 z-30 -mx-4 px-4 pt-3 pb-2 bg-gray-50/95 dark:bg-gray-950/95 backdrop-blur-md border-b border-gray-100 dark:border-gray-800 mb-6">
           <div className="flex items-center gap-3">
             {/* Categories — horizontal scroll, no wrap */}
             <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none flex-1 min-w-0">

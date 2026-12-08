@@ -1,5 +1,6 @@
 import { FastifyPluginAsync, FastifyRequest, FastifyReply } from 'fastify'
 import admin from 'firebase-admin'
+import { isStaffArchived } from '../children/childArchive.js'
 import { z } from 'zod'
 
 import { getFirestore } from '../../infrastructure/database/firebase.js'
@@ -229,6 +230,12 @@ export const parentInviteLinkRoute: FastifyPluginAsync = async (fastify) => {
         }
         await orgChildrenRef.set(linkPayload)
       } else {
+        if (isStaffArchived(orgChildrenSnap.data())) {
+          return reply.code(409).send({
+            error: 'Ребёнок в архиве центра: попросите администратора вернуть его',
+            code: 'CHILD_ARCHIVED',
+          })
+        }
         await orgChildrenRef.update(linkPayload)
       }
 
@@ -351,7 +358,12 @@ export const parentInviteLinkRoute: FastifyPluginAsync = async (fastify) => {
           joinedAt: admin.firestore.Timestamp.fromDate(now),
         })
       } else {
-        await orgParentRef.update({ linkedSpecialistUid: specialistId || null })
+        await orgParentRef.update({
+          linkedSpecialistUid: specialistId || null,
+          // back from the centre's archive, if the record was there
+          archivedAt: admin.firestore.FieldValue.delete(),
+          archiveReason: admin.firestore.FieldValue.delete(),
+        })
       }
 
       const orgChildrenRef = db.doc(`organizations/${orgId}/children/${childId}`)
@@ -383,6 +395,12 @@ export const parentInviteLinkRoute: FastifyPluginAsync = async (fastify) => {
         }
         await orgChildrenRef.set(childLinkData)
       } else {
+        if (isStaffArchived(orgChildrenSnap.data())) {
+          return reply.code(409).send({
+            error: 'Ребёнок в архиве центра: попросите администратора вернуть его',
+            code: 'CHILD_ARCHIVED',
+          })
+        }
         await orgChildrenRef.update(childLinkData)
       }
 

@@ -65,7 +65,11 @@ function collectionRef(
 vi.mock('../../../infrastructure/database/firebase.js', () => ({
   getFirestore: () => ({
     doc: (path: string) => ({
-      get: async () => ({ exists: store.has(path), data: () => store.get(path) }),
+      get: async () => ({
+        id: path.slice(path.lastIndexOf('/') + 1),
+        exists: store.has(path),
+        data: () => store.get(path),
+      }),
     }),
     collection: collectionRef,
   }),
@@ -144,6 +148,14 @@ describe('accountant export and summary', () => {
       expect(rows[0].split(';').slice(4, 6)).toEqual(['Айдана Бекова', 'Бекова Мээрим'])
       expect(rows[0].split(';')[11]).toBe('Центральный')
       expect(rows[1].split(';').slice(4, 6)).toEqual(['Тимур Ахметов', 'p2@example.com'])
+    })
+
+    it('names a child deleted from the archive by the name the charge kept', async () => {
+      seed('a', { childId: 'gone', childName: 'Алия Садыкова', childDeleted: true })
+
+      const rows = csv(await get(`/orgs/o1/invoices/export?${PERIOD}`)).slice(1)
+
+      expect(rows[0].split(';')[4]).toBe('Алия Садыкова')
     })
 
     it('lists invoices that fall due in the period, by date, and nothing from other periods', async () => {
@@ -297,6 +309,71 @@ describe('accountant export and summary', () => {
       const bad = await get('/orgs/o1/invoices/summary?from=x&to=y')
       expect(bad.statusCode).toBe(400)
       expect(bad.json()).toMatchObject({ code: 'INVALID_PERIOD' })
+    })
+  })
+
+  describe('summary with money taken by hand', () => {
+    const payment = (id: string, over: Record<string, unknown> = {}) =>
+      store.set(`organizations/o1/payments/${id}`, {
+        invoiceId: 'i1',
+        childId: 'c1',
+        amount: 1000,
+        method: 'cash',
+        date: '2026-11-05',
+        branchId: null,
+        recordedBy: 'a',
+        source: 'manual',
+        voided: false,
+        ...over,
+      })
+
+    it('counts cash and transfers as received, and expects only what is left', async () => {
+      seed('a', {
+        amount: 10000,
+        dueDate: '2026-11-25',
+        status: 'pending',
+        paidAmount: 4000,
+        ledger: true,
+      })
+      payment('p1', { invoiceId: 'a', amount: 1500, method: 'cash', date: '2026-11-03' })
+      payment('p2', { invoiceId: 'a', amount: 2500, method: 'bank_transfer', date: '2026-11-12' })
+
+      const { summary } = (await get(`/orgs/o1/invoices/summary?${PERIOD}`)).json()
+
+      expect(summary.received).toEqual({ count: 1, amount: 4000 })
+      // its day (25 Nov) has passed by the time anyone reads this: what is left is overdue
+      expect(summary.overdue).toEqual({ count: 1, amount: 6000 })
+    })
+
+    it('counts a payment for an invoice that falls due in another month', async () => {
+      seed('old', {
+        amount: 8000,
+        dueDate: '2026-09-10',
+        status: 'overdue',
+        paidAmount: 2000,
+        ledger: true,
+        sourceType: 'monthly_tuition',
+      })
+      payment('p1', { invoiceId: 'old', amount: 2000, date: '2026-11-08' })
+
+      const { summary } = (await get(`/orgs/o1/invoices/summary?${PERIOD}`)).json()
+
+      expect(summary.received).toEqual({ count: 1, amount: 2000 })
+      expect(summary.bySource.monthly_tuition.received.amount).toBe(2000)
+    })
+
+    it('leaves out a payment taken back, and narrows to a branch', async () => {
+      seed('a', { branchId: 'b1', ledger: true })
+      payment('p1', { invoiceId: 'a', amount: 700, branchId: 'b1' })
+      payment('p2', { invoiceId: 'a', amount: 900, voided: true, branchId: 'b1' })
+      seed('b', { branchId: 'b2', ledger: true })
+      payment('p3', { invoiceId: 'b', amount: 300, branchId: 'b2' })
+
+      const all = (await get(`/orgs/o1/invoices/summary?${PERIOD}`)).json().summary
+      expect(all.received.amount).toBe(1000)
+
+      const one = (await get(`/orgs/o1/invoices/summary?${PERIOD}&branchId=b1`)).json().summary
+      expect(one.received.amount).toBe(700)
     })
   })
 })

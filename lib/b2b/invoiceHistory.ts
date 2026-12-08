@@ -54,6 +54,31 @@ export function describeInvoiceEvent(event: InvoiceEvent): EventText {
       tone: 'neutral',
     }
   }
+  if (event.type === 'payment_recorded') {
+    // the note is "<method>" or "<method>: <note>"
+    const note = event.note ?? ''
+    const split = note.indexOf(': ')
+    const method = split > 0 ? note.slice(0, split) : note
+    const text = split > 0 ? note.slice(split + 2) : ''
+    return {
+      title: text ? 'paymentRecordedNote' : 'paymentRecorded',
+      values: { ...values, method, reason: text },
+      tone: event.to === 'paid' ? 'good' : 'neutral',
+    }
+  }
+  if (event.type === 'payment_voided') {
+    return { title: 'paymentVoided', values: { ...values, reason: event.note ?? '' }, tone: 'bad' }
+  }
+  if (event.type === 'status_changed' && event.cause === 'staff_payment') {
+    // an amount changed by hand: from and to are amounts here, not statuses
+    const note = event.note ?? ''
+    const split = note.indexOf(': ')
+    return {
+      title: split > 0 ? 'amountChangedNote' : 'amountChanged',
+      values: { ...values, reason: split > 0 ? note.slice(split + 2) : '' },
+      tone: 'neutral',
+    }
+  }
   if (event.type === 'ignored') {
     return { title: 'ignoredAfterPaid', values, tone: 'neutral' }
   }

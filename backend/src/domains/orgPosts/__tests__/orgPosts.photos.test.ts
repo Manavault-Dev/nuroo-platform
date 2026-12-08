@@ -1,5 +1,5 @@
 /**
- * Photos in news for parents — upload, consent, and who can see a picture.
+ * Photos in news for parents — upload, attaching, and who can see a picture.
  *
  * Real image processing (sharp) and the real access checks, over an in-memory
  * Firestore and storage bucket.
@@ -45,12 +45,6 @@ vi.mock('../../../modules/notifications/index.js', () => ({
 }))
 
 const ORG = 'o1'
-const consent = (granted: boolean) => ({
-  granted,
-  recordedBy: 'admin1',
-  recordedAt: new Date(),
-  note: null,
-})
 
 function seedWorld() {
   db.docs.clear()
@@ -67,7 +61,6 @@ function seedWorld() {
     parentUserId: 'p1',
     assignedSpecialistId: 'spec1',
     firstName: 'Адам',
-    photoConsent: consent(true),
   })
   db.seed(`organizations/${ORG}/children/c2`, {
     assigned: true,
@@ -80,7 +73,6 @@ function seedWorld() {
     parentUserId: 'p3',
     assignedSpecialistId: 'spec1',
     firstName: 'Бекзат',
-    photoConsent: consent(true),
   })
   db.seed(`organizations/${ORG}/children/c4`, {
     assigned: false,
@@ -302,197 +294,34 @@ describe('photos in news for parents', () => {
     })
   })
 
-  // ── consent ───────────────────────────────────────────────────────────────
+  // ── no separate photo consent ─────────────────────────────────────────────
 
   describe('photo consent', () => {
-    it('blocks a whole-organization photo post while any child lacks consent', async () => {
-      const mediaId = await uploadOk('admin1')
-
+    // Families sign the centre's own consent on enrolment: Nuroo keeps no separate record.
+    it('a photo goes to the whole organization with no consent record on any child', async () => {
       const res = await publish('admin1', {
         type: 'announcement',
         body: 'Праздник',
         audience: { type: 'organization' },
-        mediaIds: [mediaId],
-      })
-
-      expect(res.statusCode).toBe(422)
-      expect(res.json()).toMatchObject({ code: 'PHOTO_CONSENT_MISSING', missing: 1, total: 3 })
-      // nothing was published and the photo is still waiting
-      expect([...db.docs.keys()].some((k) => k.includes('/posts/'))).toBe(false)
-      expect(db.docs.get(`organizations/${ORG}/postMedia/${mediaId}`)?.postId).toBeNull()
-    })
-
-    it('lets the photo through once every child in the audience has consent', async () => {
-      db.seed(`organizations/${ORG}/children/c2`, {
-        assigned: true,
-        parentUserId: 'p2',
-        firstName: 'Алина',
-        photoConsent: consent(true),
-      })
-      const mediaId = await uploadOk('admin1')
-
-      const res = await publish('admin1', {
-        type: 'announcement',
-        body: 'Праздник',
-        audience: { type: 'organization' },
-        mediaIds: [mediaId],
-      })
-
-      expect(res.statusCode).toBe(201)
-      expect(res.json().media).toEqual([expect.objectContaining({ id: mediaId })])
-    })
-
-    it('a withdrawn consent counts as no consent', async () => {
-      db.seed(`organizations/${ORG}/children/c1`, {
-        assigned: true,
-        parentUserId: 'p1',
-        assignedSpecialistId: 'spec1',
-        firstName: 'Адам',
-        photoConsent: consent(false),
-      })
-      const res = await publish('spec1', groupPhotoPost([await uploadOk('spec1')]))
-      expect(res.statusCode).toBe(422)
-      expect(res.json().missing).toBe(1)
-    })
-
-    it('a group photo needs consent from that group only, not from the whole organization', async () => {
-      // c2 (not in the group) has no consent — and must not matter
-      const res = await publish('spec1', groupPhotoPost([await uploadOk('spec1')]))
-      expect(res.statusCode).toBe(201)
-    })
-
-    it("a photo of one child needs that child's consent", async () => {
-      const ok = await publish('spec1', {
-        type: 'child_update',
-        body: 'Молодец',
-        audience: { type: 'child', childId: 'c1' },
-        mediaIds: [await uploadOk('spec1')],
-      })
-      expect(ok.statusCode).toBe(201)
-
-      db.seed(`organizations/${ORG}/children/c3`, {
-        assigned: true,
-        parentUserId: 'p3',
-        assignedSpecialistId: 'spec1',
-        firstName: 'Бекзат',
-      })
-      const blocked = await publish('spec1', {
-        type: 'child_update',
-        body: 'Молодец',
-        audience: { type: 'child', childId: 'c3' },
-        mediaIds: [await uploadOk('spec1')],
-      })
-      expect(blocked.statusCode).toBe(422)
-    })
-
-    it('does not ask for consent for a post without photos', async () => {
-      const res = await publish('admin1', {
-        type: 'announcement',
-        body: 'Выходной',
-        audience: { type: 'organization' },
+        mediaIds: [await uploadOk('admin1')],
       })
       expect(res.statusCode).toBe(201)
     })
 
-    it('tells the composer how many children still lack consent, before publishing', async () => {
-      const ask = (uid: string, audience: Record<string, unknown>) =>
-        app.inject({
-          method: 'POST',
-          url: `/orgs/${ORG}/posts/photo-eligibility`,
-          headers: as(uid),
-          payload: { audience },
-        })
-
-      expect((await ask('admin1', { type: 'organization' })).json()).toEqual({
-        eligible: false,
-        total: 3,
-        missing: 1,
-      })
-      expect((await ask('spec1', { type: 'group', groupId: 'g1' })).json()).toEqual({
-        eligible: true,
-        total: 2,
-        missing: 0,
-      })
-      // the same permission rules as publishing
-      expect((await ask('spec1', { type: 'organization' })).statusCode).toBe(403)
-      expect((await ask('p1', { type: 'organization' })).statusCode).toBe(403)
-    })
-
-    it('only an org admin can record or withdraw consent, and it is logged', async () => {
-      const put = (uid: string, granted: boolean, childId = 'c2') =>
-        app.inject({
-          method: 'PUT',
-          url: `/orgs/${ORG}/children/${childId}/photo-consent`,
-          headers: as(uid),
-          payload: { granted, note: 'подписано' },
-        })
-
-      expect((await put('spec1', true)).statusCode).toBe(403)
-      expect((await put('p2', true)).statusCode).toBe(403)
-
-      const res = await put('admin1', true)
-      expect(res.statusCode).toBe(200)
-      expect(db.docs.get(`organizations/${ORG}/children/c2`)?.photoConsent).toMatchObject({
-        granted: true,
-        recordedBy: 'admin1',
-        note: 'подписано',
-      })
-      expect(mockAudit).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: 'child.photo_consent_changed',
-          actorId: 'admin1',
-          after: { granted: true },
-        })
-      )
-
-      await put('admin1', false)
-      expect(db.docs.get(`organizations/${ORG}/children/c2`)?.photoConsent).toMatchObject({
-        granted: false,
-      })
-    })
-
-    it('cannot record consent for a child who is not in the organization', async () => {
-      const gone = await app.inject({
-        method: 'PUT',
-        url: `/orgs/${ORG}/children/c4/photo-consent`,
-        headers: as('admin1'),
-        payload: { granted: true },
-      })
-      const missing = await app.inject({
-        method: 'PUT',
-        url: `/orgs/${ORG}/children/nope/photo-consent`,
-        headers: as('admin1'),
-        payload: { granted: true },
-      })
-      expect(gone.statusCode).toBe(404)
-      expect(missing.statusCode).toBe(404)
-    })
-
-    it('lists every child with their consent for the admin', async () => {
-      const res = await app.inject({
+    it('the consent screens are gone', async () => {
+      const list = await app.inject({
         method: 'GET',
         url: `/orgs/${ORG}/photo-consents`,
         headers: as('admin1'),
       })
-
-      expect(res.statusCode).toBe(200)
-      expect(res.json()).toMatchObject({ total: 3, granted: 2 })
-      expect(
-        res.json().children.map((c: { name: string; granted: boolean }) => [c.name, c.granted])
-      ).toEqual([
-        ['Адам', true],
-        ['Алина', false],
-        ['Бекзат', true],
-      ])
-      expect(
-        (
-          await app.inject({
-            method: 'GET',
-            url: `/orgs/${ORG}/photo-consents`,
-            headers: as('spec1'),
-          })
-        ).statusCode
-      ).toBe(403)
+      const check = await app.inject({
+        method: 'POST',
+        url: `/orgs/${ORG}/posts/photo-eligibility`,
+        headers: as('admin1'),
+        payload: { audience: { type: 'organization' } },
+      })
+      expect(list.statusCode).toBe(404)
+      expect(check.statusCode).toBe(404)
     })
   })
 

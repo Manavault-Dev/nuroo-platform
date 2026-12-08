@@ -7,6 +7,7 @@ import { getFirestore, getStorageBucket } from '../../infrastructure/database/fi
 import type { SpecialistProfile } from '../../shared/types/domain.js'
 import { z } from 'zod'
 import { eventDispatcher } from '../../modules/notifications/event.dispatcher.js'
+import { recordDailyActive } from '../platformMetrics/activity.js'
 
 const COLLECTIONS = {
   SPECIALISTS: 'specialists',
@@ -458,6 +459,8 @@ export const meRoute: FastifyPluginAsync = async (fastify) => {
 
       const db = getFirestore()
       const { uid, email } = request.user
+      // Both apps ask for the profile when they start: the day's activity for the founder's metrics.
+      recordDailyActive(db, uid)
 
       const specialistRef = db.doc(`${COLLECTIONS.SPECIALISTS}/${uid}`)
       const isUserSuperAdmin = request.user?.claims?.superAdmin === true

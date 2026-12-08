@@ -8,6 +8,8 @@ import { childrenProfilesRoute } from './childrenProfiles.routes.js'
 import { childrenGuardiansRoute } from './childrenGuardians.routes.js'
 import { childrenIntakeRoute } from './childrenIntake.routes.js'
 import { childrenImportRoute } from './childrenImport.routes.js'
+import { childArchiveRoute } from './childArchive.routes.js'
+import { parentHistoryRoute } from './parentHistory.routes.js'
 
 export const childrenRoute: FastifyPluginAsync = async (fastify) => {
   await fastify.register(childrenConnectionsRoute)
@@ -18,4 +20,6 @@ export const childrenRoute: FastifyPluginAsync = async (fastify) => {
   await fastify.register(childrenGuardiansRoute)
   await fastify.register(childrenIntakeRoute)
   await fastify.register(childrenImportRoute)
+  await fastify.register(childArchiveRoute)
+  await fastify.register(parentHistoryRoute)
 }

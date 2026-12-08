@@ -1,6 +1,6 @@
 'use client'
 
-import { Eye, Layers, Lock, Megaphone, MessageCircle, Palette, Play } from 'lucide-react'
+import { Eye, Layers, Lock, Megaphone, MessageCircle, Palette, Pin, Play } from 'lucide-react'
 import { AuthImage } from './AuthImage'
 import {
   coverOf,
@@ -37,6 +37,8 @@ interface Props {
   /** loads the small picture of the cover (needs the user's login) */
   loadCover: (mediaId: string) => Promise<string>
   openLabel: string
+  /** "Pinned", when it heads the feed */
+  pinnedLabel?: string | null
   onOpen: () => void
 }
 
@@ -52,6 +54,7 @@ export function PostTile({
   dateLabel,
   loadCover,
   openLabel,
+  pinnedLabel,
   onOpen,
 }: Props) {
   const cover = coverOf(post)
@@ -59,7 +62,13 @@ export function PostTile({
   const unread = post.replies?.unread ?? 0
   const seen = post.engagement?.seen ?? 0
   const recipients = post.engagement?.recipients ?? null
-  const label = [typeLabel, audienceLabel, post.title ?? post.body.slice(0, 80), dateLabel]
+  const label = [
+    pinnedLabel,
+    typeLabel,
+    audienceLabel,
+    post.title ?? post.body.slice(0, 80),
+    dateLabel,
+  ]
     .filter(Boolean)
     .join('. ')
 
@@ -97,11 +106,21 @@ export function PostTile({
       )}
 
       {/* signs on top */}
-      <span
-        className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold shadow-sm ${chip}`}
-      >
-        <Icon className="h-3 w-3" aria-hidden="true" />
-        <span className="max-w-[7rem] truncate">{typeLabel}</span>
+      <span className="absolute left-2 top-2 flex items-center gap-1">
+        {pinnedLabel && (
+          <span
+            className="inline-flex items-center rounded-full bg-gray-900/85 p-1.5 text-white shadow-sm"
+            title={pinnedLabel}
+          >
+            <Pin className="h-3 w-3" aria-hidden="true" />
+          </span>
+        )}
+        <span
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold shadow-sm ${chip}`}
+        >
+          <Icon className="h-3 w-3" aria-hidden="true" />
+          <span className="max-w-[7rem] truncate">{typeLabel}</span>
+        </span>
       </span>
       {cover && cover.count > 1 && (
         <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-1 text-[11px] font-semibold text-white">

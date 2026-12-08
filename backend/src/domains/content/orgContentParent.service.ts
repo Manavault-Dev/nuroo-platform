@@ -9,6 +9,8 @@ export async function requireParentOrgAccess(
 ): Promise<{ parentUid: string; childIds: string[] } | null> {
   const orgParentRef = db.doc(`orgParents/${orgId}/parents/${parentUid}`)
   const orgParentSnap = await orgParentRef.get()
+  // a record in the centre's archive no longer opens the centre
+  const activeRecord = orgParentSnap.exists && !orgParentSnap.data()?.archivedAt
 
   const childQuery = await db
     .collection(`organizations/${orgId}/children`)
@@ -17,7 +19,7 @@ export async function requireParentOrgAccess(
 
   let childIds = childQuery.docs.filter((d) => d.data().assigned !== false).map((d) => d.id)
 
-  if (childIds.length === 0 && orgParentSnap.exists) {
+  if (childIds.length === 0 && activeRecord) {
     const specialistUid = orgParentSnap.data()?.linkedSpecialistUid as string | undefined
     if (specialistUid) {
       try {
@@ -41,7 +43,7 @@ export async function requireParentOrgAccess(
     }
   }
 
-  if (!orgParentSnap.exists && childIds.length === 0) {
+  if (!activeRecord && childIds.length === 0) {
     const userSnap = await db.doc(`users/${parentUid}`).get()
     if (userSnap.exists) {
       const linkedOrgs = userSnap.data()?.linkedOrganizationsById || {}

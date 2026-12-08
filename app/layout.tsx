@@ -118,7 +118,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="dns-prefetch" href="https://firebasestorage.googleapis.com" />
         <link rel="dns-prefetch" href="https://storage.googleapis.com" />
       </head>
-      <body className="font-sans overflow-x-hidden">{children}</body>
+      <body className="font-sans">{children}</body>
     </html>
   )
 }

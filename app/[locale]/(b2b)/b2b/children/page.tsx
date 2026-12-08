@@ -2,27 +2,35 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from '@/i18n/navigation'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { usePageAuth } from '@/lib/b2b/usePageAuth'
+import { usePlanGate } from '@/lib/b2b/planGate'
 import { useOpenFromQuery } from '@/lib/b2b/useOpenFromQuery'
 import { apiClient, type ChildSummary } from '@/lib/b2b/api'
+import { formatMoney } from '@/lib/b2b/expenseForm'
 import {
   Users,
   ChevronRight,
   CheckCircle2,
   Clock,
   Search,
-  Trash2,
+  Archive,
   Loader2,
   Pencil,
   Check,
   X,
   UserPlus,
   Upload,
+  Wallet,
 } from 'lucide-react'
 import { useAlert } from '@/components/ui/AlertDialog'
 import { AddChildModal } from '@/components/b2b/AddChildModal'
+import { PaymentFilterChips } from '@/components/b2b/children/PaymentFilterChips'
+import { PaymentPill } from '@/components/b2b/children/PaymentPill'
+import { useChildPayments } from '@/components/b2b/children/useChildPayments'
 import { ChildrenImportModal } from '@/components/b2b/ChildrenImportModal'
+import { ArchiveChildModal, archivedMessage } from '@/components/b2b/children/ArchiveChildModal'
+import { ArchivedChildrenList } from '@/components/b2b/children/ArchivedChildrenList'
 import {
   EmptyState,
   GradientAvatar,
@@ -75,7 +83,13 @@ function StatusPill({ status, label }: { status: Status; label: string }) {
 export default function ChildrenPage() {
   const router = useRouter()
   const t = useTranslations('b2b.pages.children')
+  const ta = useTranslations('b2b.pages.children.archive')
+  const locale = useLocale()
   const { profile, orgId, isAdmin, isLoading } = usePageAuth()
+  // Money is shown to admins of an organization whose plan has finance: the same rule as the
+  // Finance page, so the column never points at an upgrade screen.
+  const { can } = usePlanGate()
+  const canSeeMoney = isAdmin && can('org_finance')
   const [children, setChildren] = useState<ChildSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [showAddModal, setShowAddModal] = useState(false)
@@ -83,12 +97,13 @@ export default function ChildrenPage() {
   useOpenFromQuery('add', () => setShowAddModal(true))
   const [showImportModal, setShowImportModal] = useState(false)
   const [query, setQuery] = useState('')
-  const [removingChildId, setRemovingChildId] = useState<string | null>(null)
+  // the roster, or the children who left (administrators only)
+  const [view, setView] = useState<'roster' | 'archive'>('roster')
+  const [archiving, setArchiving] = useState<ChildSummary | null>(null)
   const [editingChildId, setEditingChildId] = useState<string | null>(null)
   const [nameDraft, setNameDraft] = useState('')
   const [savingNameId, setSavingNameId] = useState<string | null>(null)
-
-  const { alert, confirm } = useAlert()
+  const { alert } = useAlert()
 
   useEffect(() => {
     if (!isLoading && !profile) {
@@ -107,6 +122,8 @@ export default function ChildrenPage() {
     }
   }, [isLoading, profile, orgId, router])
 
+  const pay = useChildPayments(orgId, !isLoading && canSeeMoney, children)
+
   // After adding or importing, reload from the server: the list is derived there
   // (names, branch scope), so a local push would drift from what a refresh shows.
   const reloadChildren = () => {
@@ -119,21 +136,13 @@ export default function ChildrenPage() {
       })
   }
 
-  const handleRemove = async (childId: string, e: React.MouseEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    const ok = await confirm(t('removeConfirm'))
-    if (!ok) return
-    setRemovingChildId(childId)
-    try {
-      if (!orgId) return
-      await apiClient.removeChild(orgId, childId)
-      setChildren((prev) => prev.filter((c) => c.id !== childId))
-    } catch (err) {
-      alert(err instanceof Error ? err.message : t('removeFailed'), { type: 'error' })
-    } finally {
-      setRemovingChildId(null)
-    }
+  const handleArchived = (
+    child: ChildSummary,
+    result: { debt: number; canceledCharges: number }
+  ) => {
+    setArchiving(null)
+    setChildren((prev) => prev.filter((c) => c.id !== child.id))
+    alert(archivedMessage(ta, child.name, result, locale), { type: 'success' })
   }
 
   const handleStartEditName = (child: ChildSummary, e: React.MouseEvent) => {
@@ -170,9 +179,11 @@ export default function ChildrenPage() {
     )
   }
 
-  const filtered = query.trim()
+  const byName = query.trim()
     ? children.filter((c) => c.name.toLowerCase().includes(query.toLowerCase()))
     : children
+  const filtered = pay.apply(byName)
+  const counts = pay.counts
 
   const activeCount = children.filter((c) => (daysSince(c.lastActiveDate) ?? 99) <= 7).length
   const inactiveCount = children.filter((c) => getStatus(c) === 'inactive').length
@@ -186,7 +197,30 @@ export default function ChildrenPage() {
     <div className="p-6 lg:p-8 w-full">
       {/* Header */}
       {isAdmin && (
-        <div className="mb-6 flex justify-end">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="tablist"
+            aria-label={ta('viewLabel')}
+            className="inline-flex rounded-2xl bg-white p-1 shadow-sm ring-1 ring-gray-200"
+          >
+            {(['roster', 'archive'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={view === v}
+                onClick={() => setView(v)}
+                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-colors ${
+                  view === v
+                    ? 'bg-primary-600 text-white shadow-sm'
+                    : 'text-gray-600 hover:bg-gray-50'
+                }`}
+              >
+                {v === 'archive' && <Archive className="h-4 w-4" aria-hidden="true" />}
+                {v === 'roster' ? ta('tabRoster', { count: children.length }) : ta('tabArchive')}
+              </button>
+            ))}
+          </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -208,211 +242,296 @@ export default function ChildrenPage() {
         </div>
       )}
 
-      {/* Stats row */}
-      {children.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
-          <StatCard icon={Users} tone="sky" label={t('statTotal')} value={children.length} />
-          <StatCard
-            icon={CheckCircle2}
-            tone="emerald"
-            label={t('statActiveThisWeek')}
-            value={activeCount}
-          />
-          <StatCard
-            icon={Clock}
-            tone="amber"
-            label={t('statNeedsAttention')}
-            value={inactiveCount}
-          />
-        </div>
-      )}
-
-      {/* Search */}
-      {children.length > 0 && (
-        <div className="relative mb-4">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('searchPlaceholder')}
-            className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 placeholder:text-gray-400"
-          />
-        </div>
-      )}
-
-      {/* Column headers */}
-      {children.length > 0 && (
-        <div className="hidden sm:flex items-center gap-3 px-4 mb-1">
-          <span className="w-9 shrink-0" />
-          {/* avatar spacer */}
-          <span className="text-xs font-medium text-gray-400 uppercase tracking-wide flex-1 min-w-0">
-            {t('columnStudent')}
-          </span>
-          <span className="text-xs font-medium text-gray-400 uppercase tracking-wide w-24 text-center">
-            {t('columnStatus')}
-          </span>
-          <span className="text-xs font-medium text-gray-400 uppercase tracking-wide w-16 text-right">
-            {t('columnTasks')}
-          </span>
-          <span className="text-xs font-medium text-gray-400 uppercase tracking-wide w-24 text-right">
-            {t('columnLastActive')}
-          </span>
-          <span className="w-10 shrink-0" />
-          {/* delete button spacer */}
-          <span className="w-4 shrink-0" />
-          {/* chevron spacer */}
-        </div>
-      )}
-
-      {/* List */}
-      {children.length === 0 ? (
-        <EmptyState
-          icon={Users}
-          tone="sky"
-          title={isAdmin ? t('emptyTitle') : t('noChildrenAssigned')}
-          hint={isAdmin ? t('emptyHint') : t('assignedToOrg')}
-          action={
-            isAdmin ? (
-              <button
-                type="button"
-                onClick={() => setShowAddModal(true)}
-                className={primaryButtonClass}
-              >
-                <UserPlus className="w-4 h-4" />
-                {t('addChildButton')}
-              </button>
-            ) : undefined
-          }
-        />
-      ) : filtered.length === 0 ? (
-        <div className="bg-white border border-gray-100 rounded-3xl p-12 text-center shadow-sm">
-          <p className="text-sm text-gray-500">{t('noStudentsMatch', { query })}</p>
-        </div>
+      {view === 'archive' && orgId ? (
+        <>
+          <div className="relative mb-4">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={ta('searchPlaceholder')}
+              aria-label={ta('searchPlaceholder')}
+              className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 placeholder:text-gray-400"
+            />
+          </div>
+          <ArchivedChildrenList orgId={orgId} query={query} onRestored={reloadChildren} />
+        </>
       ) : (
-        <div className="space-y-2.5">
-          {filtered.map((child) => {
-            const status = getStatus(child)
-            const days = daysSince(child.lastActiveDate)
-            const childHref = `/b2b/children/${child.id}${orgId ? `?orgId=${orgId}` : ''}`
-            return (
-              <div
-                key={child.id}
-                onClick={() => router.push(childHref)}
-                className="flex items-center gap-3.5 px-4 py-3.5 bg-white border border-gray-100 rounded-2xl shadow-sm hover:border-primary-200 hover:shadow-md transition-all group cursor-pointer"
-              >
-                {/* Avatar */}
-                <GradientAvatar name={child.name} initials={getInitials(child.name)} />
-
-                {/* Name + age */}
-                <div className="flex-1 min-w-0">
-                  {editingChildId === child.id ? (
-                    <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="text"
-                        value={nameDraft}
-                        onChange={(e) => setNameDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') handleSaveName(child.id)
-                          if (e.key === 'Escape') setEditingChildId(null)
-                        }}
-                        autoFocus
-                        className="text-sm font-medium text-gray-900 border-b-2 border-primary-500 outline-none bg-transparent min-w-0 flex-1"
-                      />
-                      <button
-                        onClick={() => handleSaveName(child.id)}
-                        disabled={savingNameId === child.id || !nameDraft.trim()}
-                        className="shrink-0 p-1 text-primary-600 hover:bg-primary-50 rounded disabled:opacity-50"
-                      >
-                        {savingNameId === child.id ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Check className="w-3.5 h-3.5" />
-                        )}
-                      </button>
-                      <button
-                        onClick={() => setEditingChildId(null)}
-                        disabled={savingNameId === child.id}
-                        className="shrink-0 p-1 text-gray-400 hover:bg-gray-100 rounded"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                      <span className="text-[15px] font-semibold text-gray-900 truncate">
-                        {child.name}
-                      </span>
-                      {child.age !== undefined && (
-                        <span className="text-xs text-gray-400 shrink-0 bg-gray-100 rounded-full px-2 py-0.5">
-                          {child.age}y
+        <>
+          {/* Stats row */}
+          {children.length > 0 && (
+            <div
+              className={`grid grid-cols-1 gap-3 mb-5 ${counts ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'}`}
+            >
+              <StatCard icon={Users} tone="sky" label={t('statTotal')} value={children.length} />
+              <StatCard
+                icon={CheckCircle2}
+                tone="emerald"
+                label={t('statActiveThisWeek')}
+                value={activeCount}
+              />
+              <StatCard
+                icon={Clock}
+                tone="amber"
+                label={t('statNeedsAttention')}
+                value={inactiveCount}
+              />
+              {counts && (
+                <StatCard
+                  icon={Wallet}
+                  tone="rose"
+                  label={t('statUnpaid')}
+                  value={
+                    <>
+                      {counts.owe}
+                      {counts.owe > 0 && (
+                        <span className="ml-2 text-xs font-medium text-gray-500">
+                          {formatMoney(pay.owed, locale)}
                         </span>
                       )}
+                    </>
+                  }
+                />
+              )}
+            </div>
+          )}
+
+          {/* Search */}
+          {children.length > 0 && (
+            <div className="relative mb-4">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t('searchPlaceholder')}
+                className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 placeholder:text-gray-400"
+              />
+            </div>
+          )}
+
+          {/* Who has paid: filter the list by this month's payment */}
+          {counts && (
+            <PaymentFilterChips
+              counts={counts}
+              value={pay.filter}
+              onChange={pay.setFilter}
+              monthLabel={pay.monthLabel}
+            />
+          )}
+
+          {/* Column headers */}
+          {children.length > 0 && (
+            <div className="hidden sm:flex items-center gap-3 px-4 mb-1">
+              <span className="w-9 shrink-0" />
+              {/* avatar spacer */}
+              <span className="text-xs font-medium text-gray-400 uppercase tracking-wide flex-1 min-w-0">
+                {t('columnStudent')}
+              </span>
+              <span className="text-xs font-medium text-gray-400 uppercase tracking-wide w-24 text-center">
+                {t('columnStatus')}
+              </span>
+              {pay.enabled && (
+                <span className="text-xs font-medium text-gray-400 uppercase tracking-wide w-28 text-center">
+                  {t('columnPayment')}
+                </span>
+              )}
+              <span className="text-xs font-medium text-gray-400 uppercase tracking-wide w-16 text-right">
+                {t('columnTasks')}
+              </span>
+              <span className="text-xs font-medium text-gray-400 uppercase tracking-wide w-24 text-right">
+                {t('columnLastActive')}
+              </span>
+              {isAdmin && <span className="w-10 shrink-0" />}
+              {/* archive button spacer */}
+              <span className="w-4 shrink-0" />
+              {/* chevron spacer */}
+            </div>
+          )}
+
+          {/* List */}
+          {children.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              tone="sky"
+              title={isAdmin ? t('emptyTitle') : t('noChildrenAssigned')}
+              hint={isAdmin ? t('emptyHint') : t('assignedToOrg')}
+              action={
+                isAdmin ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowAddModal(true)}
+                    className={primaryButtonClass}
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    {t('addChildButton')}
+                  </button>
+                ) : undefined
+              }
+            />
+          ) : filtered.length === 0 ? (
+            <div className="bg-white border border-gray-100 rounded-3xl p-12 text-center shadow-sm">
+              <p className="text-sm text-gray-500">
+                {query.trim() ? t('noStudentsMatch', { query }) : t('noStudentsInGroup')}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {filtered.map((child) => {
+                const status = getStatus(child)
+                const days = daysSince(child.lastActiveDate)
+                const childHref = `/b2b/children/${child.id}${orgId ? `?orgId=${orgId}` : ''}`
+                return (
+                  <div
+                    key={child.id}
+                    onClick={() => router.push(childHref)}
+                    className="flex items-center gap-3.5 px-4 py-3.5 bg-white border border-gray-100 rounded-2xl shadow-sm hover:border-primary-200 hover:shadow-md transition-all group cursor-pointer"
+                  >
+                    {/* Avatar */}
+                    <GradientAvatar name={child.name} initials={getInitials(child.name)} />
+
+                    {/* Name + age */}
+                    <div className="flex-1 min-w-0">
+                      {editingChildId === child.id ? (
+                        <div
+                          className="flex items-center gap-1.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <input
+                            type="text"
+                            value={nameDraft}
+                            onChange={(e) => setNameDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') handleSaveName(child.id)
+                              if (e.key === 'Escape') setEditingChildId(null)
+                            }}
+                            autoFocus
+                            className="text-sm font-medium text-gray-900 border-b-2 border-primary-500 outline-none bg-transparent min-w-0 flex-1"
+                          />
+                          <button
+                            onClick={() => handleSaveName(child.id)}
+                            disabled={savingNameId === child.id || !nameDraft.trim()}
+                            className="shrink-0 p-1 text-primary-600 hover:bg-primary-50 rounded disabled:opacity-50"
+                          >
+                            {savingNameId === child.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Check className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          <button
+                            onClick={() => setEditingChildId(null)}
+                            disabled={savingNameId === child.id}
+                            className="shrink-0 p-1 text-gray-400 hover:bg-gray-100 rounded"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <span className="text-[15px] font-semibold text-gray-900 truncate">
+                            {child.name}
+                          </span>
+                          {child.age !== undefined && (
+                            <span className="text-xs text-gray-400 shrink-0 bg-gray-100 rounded-full px-2 py-0.5">
+                              {child.age}y
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      <div className="sm:hidden mt-1 flex flex-wrap gap-1.5">
+                        <StatusPill status={status} label={statusLabels[status]} />
+                        {pay.enabled && (
+                          <PaymentPill
+                            view={pay.viewOf(child.id)}
+                            label={pay.label(child.id)}
+                            title={pay.title(child.id)}
+                            onClick={pay.open}
+                          />
+                        )}
+                      </div>
                     </div>
-                  )}
-                  <div className="sm:hidden mt-1">
-                    <StatusPill status={status} label={statusLabels[status]} />
+
+                    {/* Edit name — fixed column, aligned across every row */}
+                    <div className="w-7 shrink-0 flex justify-center">
+                      {editingChildId !== child.id && (
+                        <button
+                          onClick={(e) => handleStartEditName(child, e)}
+                          className="p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
+                          title={t('editName')}
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Status */}
+                    <div className="hidden sm:flex w-24 justify-center shrink-0">
+                      <StatusPill status={status} label={statusLabels[status]} />
+                    </div>
+
+                    {/* Payment this month */}
+                    {pay.enabled && (
+                      <div className="hidden sm:flex w-28 justify-center shrink-0">
+                        <PaymentPill
+                          view={pay.viewOf(child.id)}
+                          label={pay.label(child.id)}
+                          title={pay.title(child.id)}
+                          onClick={pay.open}
+                        />
+                      </div>
+                    )}
+
+                    {/* Tasks */}
+                    <div className="hidden sm:flex items-center justify-end gap-1 w-16 shrink-0">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-gray-300" />
+                      <span className="text-xs text-gray-500">{child.completedTasksCount}</span>
+                    </div>
+
+                    {/* Last active */}
+                    <div className="hidden sm:block w-24 text-right shrink-0">
+                      <span className="text-xs text-gray-400">
+                        {days === null
+                          ? t('dash')
+                          : days === 0
+                            ? t('todayLabel')
+                            : t('lastActiveDaysAgo', { days })}
+                      </span>
+                    </div>
+
+                    {/* To the archive: administrators only */}
+                    {isAdmin && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setArchiving(child)
+                        }}
+                        className="shrink-0 p-2 text-gray-400 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition-colors"
+                        title={ta('action')}
+                        aria-label={ta('action')}
+                      >
+                        <Archive className="w-4 h-4" />
+                      </button>
+                    )}
+
+                    {/* Chevron */}
+                    <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-gray-400 transition-colors shrink-0" />
                   </div>
-                </div>
+                )
+              })}
+            </div>
+          )}
+        </>
+      )}
 
-                {/* Edit name — fixed column, aligned across every row */}
-                <div className="w-7 shrink-0 flex justify-center">
-                  {editingChildId !== child.id && (
-                    <button
-                      onClick={(e) => handleStartEditName(child, e)}
-                      className="p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
-                      title={t('editName')}
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-
-                {/* Status */}
-                <div className="hidden sm:flex w-24 justify-center shrink-0">
-                  <StatusPill status={status} label={statusLabels[status]} />
-                </div>
-
-                {/* Tasks */}
-                <div className="hidden sm:flex items-center justify-end gap-1 w-16 shrink-0">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-gray-300" />
-                  <span className="text-xs text-gray-500">{child.completedTasksCount}</span>
-                </div>
-
-                {/* Last active */}
-                <div className="hidden sm:block w-24 text-right shrink-0">
-                  <span className="text-xs text-gray-400">
-                    {days === null
-                      ? t('dash')
-                      : days === 0
-                        ? t('todayLabel')
-                        : t('lastActiveDaysAgo', { days })}
-                  </span>
-                </div>
-
-                {/* Delete */}
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    handleRemove(child.id, e)
-                  }}
-                  disabled={removingChildId === child.id}
-                  className="shrink-0 p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-40"
-                  title={t('removeChild')}
-                >
-                  {removingChildId === child.id ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Trash2 className="w-4 h-4" />
-                  )}
-                </button>
-
-                {/* Chevron */}
-                <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-gray-400 transition-colors shrink-0" />
-              </div>
-            )
-          })}
-        </div>
+      {isAdmin && orgId && archiving && (
+        <ArchiveChildModal
+          orgId={orgId}
+          child={archiving}
+          onClose={() => setArchiving(null)}
+          onArchived={(result) => handleArchived(archiving, result)}
+        />
       )}
 
       {isAdmin && orgId && (

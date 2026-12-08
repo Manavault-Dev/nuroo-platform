@@ -29,7 +29,7 @@ jobs:
           STATUS=$(curl -s -o /tmp/response.json -w "%{http_code}" --max-time 290 \
             -X POST \
             -H "x-cron-secret: ${CRON_SECRET}" \
-            "https://nuroo-backend-872609122621.us-central1.run.app/internal/cron/billing-daily?dryRun=${DRY_RUN}")
+            "https://nuroo-backend-872609122621.us-central1.run.app/v1/internal/cron/billing-daily?dryRun=${DRY_RUN}")
           echo "status=$STATUS" >> "$GITHUB_OUTPUT"
           echo "HTTP $STATUS (dryRun=$DRY_RUN)"
           cat /tmp/response.json || true
