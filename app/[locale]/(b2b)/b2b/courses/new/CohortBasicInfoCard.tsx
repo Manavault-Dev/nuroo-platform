@@ -42,7 +42,7 @@ export function CohortBasicInfoCard({ ctx }: { ctx: NewCohortCtx }) {
           />
         </div>
 
-        {branches.length > 0 && (
+        {branches.length > 1 && (
           <div>
             <label className="text-sm font-semibold text-gray-700 mb-1.5 block">Филиал</label>
             <select value={form.branchId} onChange={set('branchId')} className={selectClass}>

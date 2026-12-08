@@ -216,7 +216,7 @@ export function BookingsTab({
         ))}
       </div>
 
-      {isAdmin && branches.length > 0 && (
+      {isAdmin && branches.length > 1 && (
         <div className="flex items-center gap-2">
           <GitBranch className="w-4 h-4 text-gray-400" />
           <span className="text-sm text-gray-500">Филиал:</span>

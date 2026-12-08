@@ -5,6 +5,7 @@ import { CheckCircle2, X, Send, Loader2 } from 'lucide-react'
 import { themedInputClass } from '@/components/ui/Field'
 import { Modal, ModalBody } from '@/components/ui/Modal'
 import { apiFetch, type Branch } from '@/components/marketplace/org/orgPageModel'
+import { soleBranchId } from '@/lib/b2b/branches'
 
 // ---------- admission request ("leave a request") form ----------
 
@@ -20,7 +21,7 @@ export function AdmissionRequestModal({
   onClose: () => void
 }) {
   const [form, setForm] = useState({
-    branchId: branch?.id ?? '',
+    branchId: branch?.id ?? soleBranchId(branches),
     parentName: '',
     phone: '',
     email: '',
@@ -100,7 +101,7 @@ export function AdmissionRequestModal({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="p-5 space-y-4">
-            {branches.length > 0 && (
+            {branches.length > 1 && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   Филиал
