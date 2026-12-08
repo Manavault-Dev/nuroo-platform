@@ -18,7 +18,7 @@ import {
   getParentChildIdsCached,
   type PostMediaRef as MediaEntry,
   makeParentContext,
-  pagePosts,
+  pageSection,
   postsPath,
   toPostView,
 } from './orgPosts.service.js'
@@ -51,16 +51,22 @@ const postResponseSchema = {
     authorRole: { type: 'string' },
     createdAt: { type: 'string' },
     updatedAt: { type: 'string' },
+    pinned: { type: 'boolean' },
+    archived: { type: 'boolean' },
   },
 } as const
 
 export const parentFeedRoute: FastifyPluginAsync = async (fastify) => {
-  fastify.get<{ Params: { orgId: string }; Querystring: { limit?: string; cursor?: string } }>(
+  fastify.get<{
+    Params: { orgId: string }
+    Querystring: { limit?: string; cursor?: string; archived?: string }
+  }>(
     '/orgs/:orgId/parent/feed',
     {
       schema: {
         tags: ['Parent communication'],
-        summary: "The organization's news the calling parent is allowed to see",
+        summary:
+          "The organization's news the calling parent is allowed to see; archived=1 for the archive",
         params: {
           type: 'object',
           required: ['orgId'],
@@ -69,7 +75,11 @@ export const parentFeedRoute: FastifyPluginAsync = async (fastify) => {
         querystring: {
           type: 'object',
           additionalProperties: true,
-          properties: { limit: { type: 'string' }, cursor: { type: 'string' } },
+          properties: {
+            limit: { type: 'string' },
+            cursor: { type: 'string' },
+            archived: { type: 'string' },
+          },
         },
         response: {
           200: {
@@ -102,7 +112,8 @@ export const parentFeedRoute: FastifyPluginAsync = async (fastify) => {
       const limit = Math.min(Math.max(parseInt(request.query.limit ?? '20', 10) || 20, 1), 50)
 
       reply.header('Cache-Control', 'private, no-store')
-      const page = await pagePosts(db, orgId, {
+      const section = request.query.archived === '1' ? 'archive' : 'feed'
+      const page = await pageSection(db, orgId, section, {
         limit,
         cursor: request.query.cursor,
         visible: (data) => canParentSee(db, orgId, data, ctx),

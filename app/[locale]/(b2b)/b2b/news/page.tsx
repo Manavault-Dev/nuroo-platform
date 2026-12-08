@@ -1,13 +1,12 @@
 'use client'
 
 import { EmptyState, primaryButtonClass, secondaryButtonClass } from '@/components/ui/soft'
-import { LayoutGrid, List, Loader2, Megaphone, Plus, Search, ShieldCheck, X } from 'lucide-react'
+import { Archive, LayoutGrid, List, Loader2, Megaphone, Plus, Search, X } from 'lucide-react'
 import { apiClient } from '@/lib/b2b/api'
 import { ToastContainer } from '@/components/ui/Toast'
 import { PostDetailModal } from '@/components/b2b/news/PostDetailModal'
 import { PostTile } from '@/components/b2b/news/PostTile'
 import { PostComposer } from '@/components/b2b/news/PostComposer'
-import { PhotoConsentsModal } from '@/components/b2b/news/PhotoConsentsModal'
 import { PostEngagementModal } from '@/components/b2b/news/PostEngagementModal'
 import { PostRepliesModal } from '@/components/b2b/news/PostRepliesModal'
 import { useNewsPage } from './useNewsPage'
@@ -26,6 +25,9 @@ export default function NewsPage() {
     loading,
     loadingMore,
     loadError,
+    section,
+    chooseSection,
+    archived,
     groups,
     children,
     view,
@@ -35,14 +37,10 @@ export default function NewsPage() {
     setQuery,
     setOpenId,
     chooseView,
-    showConsents,
-    setShowConsents,
     engagementFor,
     setEngagementFor,
     repliesFor,
     setRepliesFor,
-    consentVersion,
-    setConsentVersion,
     composer,
     setComposer,
     loadFirstPage,
@@ -78,6 +76,29 @@ export default function NewsPage() {
     <div className="p-4 sm:p-6 lg:p-8">
       {/* The page title is already in the top bar: no second title here. */}
       <div className="flex flex-wrap items-center gap-3">
+        <div
+          role="tablist"
+          aria-label={t('sectionLabel')}
+          className="inline-flex shrink-0 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-gray-200"
+        >
+          {(['feed', 'archive'] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={section === key}
+              onClick={() => chooseSection(key)}
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-colors ${
+                section === key
+                  ? 'bg-primary-600 text-white shadow-sm'
+                  : 'text-gray-600 hover:bg-gray-50'
+              }`}
+            >
+              {key === 'archive' && <Archive className="h-4 w-4" aria-hidden="true" />}
+              {key === 'feed' ? t('tabFeed') : t('tabArchive')}
+            </button>
+          ))}
+        </div>
         <div className="relative min-w-0 flex-1 basis-60 sm:max-w-sm">
           <Search
             className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
@@ -105,15 +126,6 @@ export default function NewsPage() {
         </div>
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => setShowConsents(true)}
-              className={secondaryButtonClass}
-            >
-              <ShieldCheck className="w-4 h-4" aria-hidden="true" /> {t('openConsents')}
-            </button>
-          )}
           <button
             type="button"
             onClick={() => setComposer({ mode: 'create' })}
@@ -175,6 +187,10 @@ export default function NewsPage() {
         </div>
       </div>
 
+      {archived && !loadError && (
+        <p className="mb-4 text-sm text-gray-500">{t('archiveHint', { days: 90 })}</p>
+      )}
+
       {loadError ? (
         <div
           role="alert"
@@ -189,6 +205,13 @@ export default function NewsPage() {
             {t('retry')}
           </button>
         </div>
+      ) : posts.length === 0 && archived ? (
+        <EmptyState
+          icon={Archive}
+          tone="teal"
+          title={t('archiveEmpty')}
+          hint={t('archiveEmptyHint', { days: 90 })}
+        />
       ) : posts.length === 0 ? (
         <EmptyState
           icon={Megaphone}
@@ -235,6 +258,7 @@ export default function NewsPage() {
                 dateLabel={formatDate(post.createdAt)}
                 loadCover={(mediaId) => apiClient.postPhotoUrl(orgId as string, mediaId, 'thumb')}
                 openLabel={t('openPost')}
+                pinnedLabel={post.pinned ? t('pinned') : null}
                 onOpen={() => setOpenId(post.id)}
               />
             </li>
@@ -269,8 +293,6 @@ export default function NewsPage() {
           groups={groups}
           childList={children}
           orgId={orgId as string}
-          onOpenConsents={isAdmin ? () => setShowConsents(true) : undefined}
-          consentVersion={consentVersion}
           post={composer.mode === 'edit' ? composer.post : undefined}
           audienceLabel={composer.mode === 'edit' ? audienceLabel(composer.post) : undefined}
           onClose={() => setComposer(null)}
@@ -316,14 +338,6 @@ export default function NewsPage() {
           onSummary={(replies) =>
             setPosts((cur) => cur.map((p) => (p.id === repliesFor ? { ...p, replies } : p)))
           }
-        />
-      )}
-
-      {showConsents && orgId && (
-        <PhotoConsentsModal
-          orgId={orgId}
-          onClose={() => setShowConsents(false)}
-          onChanged={() => setConsentVersion((v) => v + 1)}
         />
       )}
 

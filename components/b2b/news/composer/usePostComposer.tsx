@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import {
   BODY_MAX,
@@ -12,8 +12,7 @@ import {
   type DraftErrorCode,
   type PostDraft,
 } from '@/lib/b2b/orgPosts'
-import { apiClient, ApiError } from '@/lib/b2b/api'
-import { type ConsentState } from '../ComposerPhotos'
+import { apiClient } from '@/lib/b2b/api'
 import { type PhotoItem } from '../PostPhotos'
 import { usePhotoUploads } from '../usePhotoUploads'
 import { Props } from './composerHelpers'
@@ -24,8 +23,6 @@ export function usePostComposer({
   groups,
   childList,
   orgId,
-  onOpenConsents,
-  consentVersion = 0,
   post,
   audienceLabel,
   onClose,
@@ -55,7 +52,6 @@ export function usePostComposer({
   const [childFilter, setChildFilter] = useState('')
 
   const uploads = usePhotoUploads(mode === 'create' ? orgId : undefined)
-  const [consent, setConsent] = useState<ConsentState>('idle')
 
   const ctx = useMemo(
     () => ({
@@ -77,54 +73,9 @@ export function usePostComposer({
   const set = <K extends keyof PostDraft>(key: K, value: PostDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }))
 
-  // ── Photos need consent from every child in the audience ─────────────────
-  const audienceErrors = errors.some((c) =>
-    [
-      'audienceRequired',
-      'audienceNotAllowed',
-      'groupRequired',
-      'groupOwnerUnknown',
-      'childRequired',
-    ].includes(c)
-  )
-  const audiencePayload = useMemo(
-    () => (mode === 'create' && !audienceErrors ? buildCreateInput(draft, ctx).audience : null),
-    [mode, audienceErrors, draft, ctx]
-  )
-  const audienceKey = audiencePayload ? JSON.stringify(audiencePayload) : ''
-
-  const checkConsent = useCallback(
-    async (audience: NonNullable<typeof audiencePayload>) => {
-      setConsent('checking')
-      try {
-        setConsent(await apiClient.getPhotoEligibility(orgId, audience))
-      } catch {
-        setConsent('failed')
-      }
-    },
-    [orgId]
-  )
-
-  useEffect(() => {
-    if (mode !== 'create' || uploads.readyCount === 0 || !audiencePayload) {
-      setConsent('idle')
-      return
-    }
-    void checkConsent(audiencePayload)
-    // audienceKey stands for the audience; consentVersion re-checks after edits.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, uploads.readyCount > 0, audienceKey, consentVersion, checkConsent])
-
+  // Photos still uploading, or one that failed, hold the post back.
   const photoBlocked =
-    mode === 'create' &&
-    uploads.photos.length > 0 &&
-    (uploads.uploading ||
-      uploads.hasErrors ||
-      (uploads.readyCount > 0 &&
-        (consent === 'idle' ||
-          consent === 'checking' ||
-          consent === 'failed' ||
-          !consent.eligible)))
+    mode === 'create' && uploads.photos.length > 0 && (uploads.uploading || uploads.hasErrors)
 
   const localPhotos: PhotoItem[] = uploads.photos
     .filter((p) => p.status === 'ready')
@@ -187,11 +138,6 @@ export function usePostComposer({
         await onCreate(buildCreateInput(draft, ctx, uploads.mediaIds))
       }
     } catch (e) {
-      // Someone withdrew a consent while the post was being written.
-      if (e instanceof ApiError && e.code === 'PHOTO_CONSENT_MISSING' && audiencePayload) {
-        setPreviewing(false)
-        void checkConsent(audiencePayload)
-      }
       setSubmitError(e instanceof Error && e.message ? e.message : t('errorGeneric'))
       setSubmitting(false)
     }
@@ -231,8 +177,6 @@ export function usePostComposer({
     groups,
     childList,
     orgId,
-    onOpenConsents,
-    consentVersion,
     post,
     audienceLabel,
     onClose,
@@ -255,15 +199,9 @@ export function usePostComposer({
     childFilter,
     setChildFilter,
     uploads,
-    consent,
-    setConsent,
     ctx,
     errors,
     set,
-    audienceErrors,
-    audiencePayload,
-    audienceKey,
-    checkConsent,
     photoBlocked,
     localPhotos,
     savedPhotos,

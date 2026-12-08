@@ -4,7 +4,6 @@ import type { Readable } from 'node:stream'
 
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { requireOrgMember } from '../../infrastructure/auth/rbac.js'
-import { photoConsentStatus } from './orgPosts.consent.js'
 import {
   MAX_UPLOAD_BYTES,
   UnsupportedImageError,
@@ -15,7 +14,6 @@ import {
   type MediaSize,
 } from './orgPosts.media.js'
 import { openVideo, parseRange } from './orgPosts.video.js'
-import { resolveStaffAudience, type RequestedAudience } from './staffAudience.js'
 
 /** Pending uploads one person may hold at a time (not yet attached to a post). */
 const MAX_PENDING_UPLOADS = 40
@@ -258,69 +256,6 @@ export const orgPostsMediaRoute: FastifyPluginAsync = async (fastify) => {
       if (!stream)
         return reply.code(404).send({ error: 'Photo not found', code: 'MEDIA_NOT_FOUND' })
       return sendImage(reply, stream, etag)
-    }
-  )
-
-  // ── POST /orgs/:orgId/posts/photo-eligibility — may photos go to this audience? ──
-  fastify.post<{ Params: { orgId: string }; Body: { audience: RequestedAudience } }>(
-    '/orgs/:orgId/posts/photo-eligibility',
-    {
-      schema: {
-        tags: ['Parent communication'],
-        summary: 'How many children in an audience still lack photo consent',
-        params: { type: 'object', required: ['orgId'], properties: { orgId: { type: 'string' } } },
-        body: {
-          type: 'object',
-          required: ['audience'],
-          additionalProperties: false,
-          properties: {
-            audience: {
-              type: 'object',
-              required: ['type'],
-              additionalProperties: false,
-              properties: {
-                type: { type: 'string', enum: ['organization', 'group', 'child'] },
-                groupId: { type: 'string', maxLength: 128 },
-                groupOwnerId: { type: 'string', maxLength: 128 },
-                childId: { type: 'string', maxLength: 128 },
-              },
-            },
-          },
-        },
-        response: {
-          200: {
-            type: 'object',
-            required: ['eligible', 'total', 'missing'],
-            properties: {
-              eligible: { type: 'boolean' },
-              total: { type: 'integer' },
-              missing: { type: 'integer' },
-            },
-          },
-          400: errorResponseSchema,
-          403: errorResponseSchema,
-          404: errorResponseSchema,
-        },
-      },
-    },
-    async (request, reply) => {
-      const { orgId } = request.params
-      const member = await requireOrgMember(request, reply, orgId)
-      if (reply.sent) return
-
-      const db = getFirestore()
-      const audience = await resolveStaffAudience(
-        request,
-        reply,
-        db,
-        orgId,
-        member.role === 'org_admin',
-        request.body.audience
-      )
-      if (!audience) return
-
-      const status = await photoConsentStatus(db, orgId, audience)
-      return { eligible: status.missing === 0, total: status.total, missing: status.missing }
     }
   )
 }

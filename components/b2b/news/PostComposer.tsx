@@ -15,8 +15,6 @@ export function PostComposer(props: Props) {
   const composer = usePostComposer(props)
   const {
     mode,
-    isAdmin,
-    onOpenConsents,
     post,
     onClose,
     t,
@@ -27,7 +25,6 @@ export function PostComposer(props: Props) {
     submitting,
     submitError,
     uploads,
-    consent,
     photoBlocked,
     localPhotos,
     savedPhotos,
@@ -100,9 +97,6 @@ export function PostComposer(props: Props) {
                 photos={uploads.photos}
                 onAdd={uploads.add}
                 onRemove={uploads.remove}
-                consent={consent}
-                isAdmin={isAdmin}
-                onOpenConsents={onOpenConsents}
               />
             ) : (
               savedPhotos.length > 0 && (

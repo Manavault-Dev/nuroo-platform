@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Megaphone, Palette, Lock } from 'lucide-react'
+import { Megaphone, Palette, Lock, Pin } from 'lucide-react'
 import type { OrgPostType } from '@/lib/b2b/orgPosts'
 
 const TYPE_STYLE: Record<OrgPostType, { cls: string; Icon: typeof Megaphone }> = {
@@ -24,6 +24,8 @@ export interface PostCardProps {
   /** already formatted for the reader's locale */
   dateLabel: string
   editedLabel?: string | null
+  /** "Pinned", when it heads the feed */
+  pinnedLabel?: string | null
   actions?: ReactNode
 }
 
@@ -39,6 +41,7 @@ export function PostCard({
   authorName,
   dateLabel,
   editedLabel,
+  pinnedLabel,
   actions,
 }: PostCardProps) {
   const { cls, Icon } = TYPE_STYLE[type]
@@ -51,6 +54,12 @@ export function PostCard({
           <Icon className="w-3.5 h-3.5" aria-hidden="true" />
           {typeLabel}
         </span>
+        {pinnedLabel && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-gray-900 px-2.5 py-1 text-xs font-semibold text-white">
+            <Pin className="h-3 w-3" aria-hidden="true" />
+            {pinnedLabel}
+          </span>
+        )}
         <span className="text-xs font-medium text-gray-500">{audienceLabel}</span>
         {actions && <div className="ml-auto flex items-center gap-1">{actions}</div>}
       </header>

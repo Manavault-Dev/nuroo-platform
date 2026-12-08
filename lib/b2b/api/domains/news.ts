@@ -4,8 +4,6 @@ import type {
   CreateOrgPostInput,
   OrgPost,
   OrgPostPage,
-  PhotoConsents,
-  PhotoEligibility,
   PostEngagement,
   ReplyMessage,
   ReplyThread,
@@ -14,10 +12,15 @@ import type {
 export function withNewsApi<TBase extends ApiCoreCtor>(Base: TBase) {
   return class NewsApi extends Base {
     // News for parents (organization / group / one child)
-    async listOrgPosts(orgId: string, opts: { cursor?: string | null; limit?: number } = {}) {
+    /** The feed (pinned posts first), or with `archived` the archive. */
+    async listOrgPosts(
+      orgId: string,
+      opts: { cursor?: string | null; limit?: number; archived?: boolean } = {}
+    ) {
       const qs = new URLSearchParams()
       if (opts.limit) qs.set('limit', String(opts.limit))
       if (opts.cursor) qs.set('cursor', opts.cursor)
+      if (opts.archived) qs.set('archived', '1')
       const query = qs.toString()
       return this.request<OrgPostPage>(`/orgs/${orgId}/posts${query ? `?${query}` : ''}`)
     }
@@ -37,6 +40,22 @@ export function withNewsApi<TBase extends ApiCoreCtor>(Base: TBase) {
       return this.request<OrgPost>(`/orgs/${orgId}/posts/${postId}`, {
         method: 'PATCH',
         body: JSON.stringify(patch),
+      })
+    }
+
+    /** Pin above the feed (fails with PIN_LIMIT past the limit), or unpin. */
+    async setOrgPostPinned(orgId: string, postId: string, pinned: boolean) {
+      return this.request<OrgPost>(`/orgs/${orgId}/posts/${postId}/pin`, {
+        method: 'PUT',
+        body: JSON.stringify({ pinned }),
+      })
+    }
+
+    /** To the archive, or back to the feed (an old post comes back pinned). */
+    async setOrgPostArchived(orgId: string, postId: string, archived: boolean) {
+      return this.request<OrgPost>(`/orgs/${orgId}/posts/${postId}/archive`, {
+        method: 'PUT',
+        body: JSON.stringify({ archived }),
       })
     }
 
@@ -143,27 +162,6 @@ export function withNewsApi<TBase extends ApiCoreCtor>(Base: TBase) {
     async cancelPostVideo(orgId: string, uploadId: string) {
       await this.request(`/orgs/${orgId}/posts/video/${uploadId}`, { method: 'DELETE' }).catch(
         () => undefined
-      )
-    }
-
-    async getPhotoEligibility(
-      orgId: string,
-      audience: CreateOrgPostInput['audience']
-    ): Promise<PhotoEligibility> {
-      return this.request<PhotoEligibility>(`/orgs/${orgId}/posts/photo-eligibility`, {
-        method: 'POST',
-        body: JSON.stringify({ audience }),
-      })
-    }
-
-    async listPhotoConsents(orgId: string) {
-      return this.request<PhotoConsents>(`/orgs/${orgId}/photo-consents`)
-    }
-
-    async setPhotoConsent(orgId: string, childId: string, granted: boolean) {
-      return this.request<{ ok: boolean; granted: boolean }>(
-        `/orgs/${orgId}/children/${childId}/photo-consent`,
-        { method: 'PUT', body: JSON.stringify({ granted }) }
       )
     }
 

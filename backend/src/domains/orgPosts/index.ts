@@ -1,9 +1,9 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { orgPostsRoute } from './orgPosts.routes.js'
+import { orgPostsArchiveRoute } from './orgPosts.archiveRoutes.js'
 import { parentFeedRoute } from './parentFeed.routes.js'
 import { orgPostsMediaRoute } from './orgPosts.mediaRoutes.js'
 import { orgPostsVideoRoute } from './orgPosts.videoRoutes.js'
-import { photoConsentRoute } from './photoConsent.routes.js'
 import { parentEngagementRoute } from './parentEngagement.routes.js'
 import { staffEngagementRoute } from './staffEngagement.routes.js'
 import { parentRepliesRoute } from './parentReplies.routes.js'
@@ -12,9 +12,9 @@ import { parentTranslateRoute } from './parentTranslate.routes.js'
 
 export const orgPostsDomain: FastifyPluginAsync = async (fastify) => {
   await fastify.register(orgPostsRoute)
+  await fastify.register(orgPostsArchiveRoute)
   await fastify.register(orgPostsMediaRoute)
   await fastify.register(orgPostsVideoRoute)
-  await fastify.register(photoConsentRoute)
   await fastify.register(parentFeedRoute)
   await fastify.register(parentEngagementRoute)
   await fastify.register(staffEngagementRoute)
