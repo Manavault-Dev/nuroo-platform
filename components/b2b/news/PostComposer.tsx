@@ -40,6 +40,7 @@ export function PostComposer(props: Props) {
     <Modal
       onClose={() => !submitting && onClose()}
       size="xl"
+      tall
       layer="z-[100]"
       labelledBy={`${uid}-title`}
     >
@@ -62,7 +63,7 @@ export function PostComposer(props: Props) {
         </button>
       </div>
 
-      <div className="px-6 py-5 overflow-y-auto space-y-6">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5 space-y-6">
         {previewing ? (
           <>
             <p className="text-sm text-gray-500">{t('previewHint')}</p>
