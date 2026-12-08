@@ -2,7 +2,7 @@
 
 import { clsx } from 'clsx'
 import { X, type LucideIcon } from 'lucide-react'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { IconBadge, type Tone } from '@/components/ui/soft'
 
@@ -26,10 +26,60 @@ export type ModalSize = keyof typeof SIZES
 
 const PRINT_CSS = `@media print {
   body > *:not([data-print-root]) { display: none !important; }
-  [data-print-root] { position: static !important; display: block !important; padding: 0 !important; }
+  [data-print-root] { position: static !important; display: block !important; padding: 0 !important; height: auto !important; }
   [data-print-root] [data-print-hide] { display: none !important; }
   [data-print-root] [data-print-sheet] { box-shadow: none !important; max-height: none !important; width: 100% !important; max-width: 100% !important; border-radius: 0 !important; }
 }`
+
+/**
+ * The page under an open window stays still: no scrolling behind the dimmed background, and
+ * the end of the window's own scroll does not carry on into the page. Counted, so a window
+ * over a window unlocks only when the last one closes. The scrollbar's room is kept, so the
+ * page does not shift sideways on a computer.
+ */
+let pageLocks = 0
+let pageBefore: { overflow: string; paddingRight: string } | null = null
+
+function lockPage() {
+  if (pageLocks++ > 0) return
+  const html = document.documentElement
+  const scrollbar = window.innerWidth - html.clientWidth
+  pageBefore = { overflow: html.style.overflow, paddingRight: document.body.style.paddingRight }
+  html.style.overflow = 'hidden'
+  if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`
+}
+
+function unlockPage() {
+  if (--pageLocks > 0 || !pageBefore) return
+  document.documentElement.style.overflow = pageBefore.overflow
+  document.body.style.paddingRight = pageBefore.paddingRight
+  pageBefore = null
+}
+
+/**
+ * Keeps the window inside what is really visible. On a phone the on-screen keyboard and the
+ * browser's own bars change the visible height (`vh` does not follow them), so the window is
+ * fitted to the visual viewport: a sheet stays above the keyboard instead of sliding under it.
+ */
+function useFitToVisibleArea(ref: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const el = ref.current
+    const vv = window.visualViewport
+    if (!el || !vv) return
+    const fit = () => {
+      el.style.top = `${vv.offsetTop}px`
+      el.style.height = `${vv.height}px`
+      el.style.bottom = 'auto'
+    }
+    fit()
+    vv.addEventListener('resize', fit)
+    vv.addEventListener('scroll', fit)
+    return () => {
+      vv.removeEventListener('resize', fit)
+      vv.removeEventListener('scroll', fit)
+    }
+  }, [ref])
+}
 
 export function Modal({
   onClose,
@@ -37,6 +87,7 @@ export function Modal({
   layer = 'z-[110]',
   labelledBy,
   printable = false,
+  tall = false,
   children,
 }: {
   /** closes the window from the backdrop and Escape. Leave it out for a window that must be answered. */
@@ -48,8 +99,21 @@ export function Modal({
   labelledBy?: string
   /** when the page is printed, only this window is on the paper (a receipt) */
   printable?: boolean
+  /**
+   * A window whose content grows while one works in it (a long form, a text that is being
+   * written): it keeps one height and scrolls inside, instead of growing and moving about.
+   */
+  tall?: boolean
   children: ReactNode
 }) {
+  const root = useRef<HTMLDivElement>(null)
+  useFitToVisibleArea(root)
+
+  useEffect(() => {
+    lockPage()
+    return unlockPage
+  }, [])
+
   useEffect(() => {
     if (!onClose) return
     const onKey = (e: KeyboardEvent) => {
@@ -63,13 +127,17 @@ export function Modal({
 
   return createPortal(
     <div
+      ref={root}
       data-print-root={printable || undefined}
-      className={clsx('fixed inset-0 flex items-end justify-center sm:items-center sm:p-4', layer)}
+      className={clsx(
+        'fixed inset-0 flex items-end justify-center overscroll-contain sm:items-center sm:p-4',
+        layer
+      )}
     >
       {printable && <style>{PRINT_CSS}</style>}
       <div
         data-print-hide={printable || undefined}
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+        className="absolute inset-0 touch-none bg-black/40 backdrop-blur-sm"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -79,7 +147,9 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={labelledBy}
         className={clsx(
-          'relative flex max-h-[90vh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl',
+          // heights are shares of the visible area (see useFitToVisibleArea), not of `vh`
+          'relative flex max-h-[92%] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[90%] sm:rounded-3xl',
+          tall && 'h-[92%] sm:h-[min(52rem,90%)]',
           SIZES[size]
         )}
       >
@@ -152,7 +222,7 @@ export function ModalBody({
   return (
     <div
       className={clsx(
-        'min-h-0 flex-1 overflow-y-auto',
+        'min-h-0 flex-1 overflow-y-auto overscroll-contain',
         !flush && pad === 'body' && 'px-6 pb-5 pt-1 sm:px-7',
         !flush && pad === 'full' && 'p-6 sm:p-7'
       )}
