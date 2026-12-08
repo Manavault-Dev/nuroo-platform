@@ -4,6 +4,7 @@ import admin from 'firebase-admin'
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { requireOrgMember } from '../../infrastructure/auth/rbac.js'
 import { checkOrgHasFeature } from '../payments/planLimits.js'
+import { childIdsInGroupsOf, childIdsOfGroup } from '../groups/groupRoster.js'
 
 const COLLECTIONS = {
   ORG_CHILDREN: (orgId: string) => `organizations/${orgId}/children`,
@@ -11,7 +12,6 @@ const COLLECTIONS = {
   CHILDREN: 'children',
   CHILD_TASKS: (childId: string) => `children/${childId}/tasks`,
   SPECIALIST_GROUPS: (uid: string) => `specialists/${uid}/groups`,
-  GROUP_PARENTS: (uid: string, groupId: string) => `specialists/${uid}/groups/${groupId}/parents`,
   ALPHAKIDS_TASK_COMPLETIONS: 'alphakidsTaskCompletions',
 } as const
 
@@ -367,29 +367,10 @@ export const reportsRoute: FastifyPluginAsync = async (fastify) => {
           const seenIds = new Set(directSnap.docs.map((d) => d.id))
           docs = [...directSnap.docs]
 
-          const groupsSnap = await db
-            .collection(`specialists/${uid}/groups`)
-            .where('orgId', '==', orgId)
-            .get()
-
-          const parentSnaps = await Promise.all(
-            groupsSnap.docs.map((groupDoc) =>
-              db.collection(`specialists/${uid}/groups/${groupDoc.id}/parents`).get()
-            )
+          const newChildIds = [...(await childIdsInGroupsOf(db, uid, orgId))].filter(
+            (childId) => !seenIds.has(childId)
           )
-
-          const newChildIds: string[] = []
-          parentSnaps.forEach((parentsSnap) => {
-            parentsSnap.docs.forEach((parentDoc) => {
-              const childIds = (parentDoc.data().childIds as string[]) || []
-              childIds.forEach((childId) => {
-                if (!seenIds.has(childId)) {
-                  newChildIds.push(childId)
-                  seenIds.add(childId)
-                }
-              })
-            })
-          })
+          newChildIds.forEach((childId) => seenIds.add(childId))
 
           const childBatches = await Promise.all(
             Array.from({ length: Math.ceil(newChildIds.length / 10) }, (_, index) => {
@@ -508,14 +489,9 @@ export const reportsRoute: FastifyPluginAsync = async (fastify) => {
                 const groupId = groupDoc.id
                 const groupData = groupDoc.data()
                 const groupName = (groupData.name as string) || 'Group'
-                const parentsSnap = await db
-                  .collection(COLLECTIONS.GROUP_PARENTS(specialistUid, groupId))
-                  .get()
-                const allChildIdsInGroup = new Set<string>()
-                parentsSnap.docs.forEach((pDoc) => {
-                  const childIdsArr = (pDoc.data().childIds as string[]) || []
-                  childIdsArr.forEach((id) => allChildIdsInGroup.add(id))
-                })
+                const allChildIdsInGroup = new Set(
+                  await childIdsOfGroup(db, specialistUid, groupId, groupData)
+                )
 
                 const counts = await Promise.all(
                   Array.from(allChildIdsInGroup).map((cid) => getCachedTaskCounts(cid))

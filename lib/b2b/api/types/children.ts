@@ -290,3 +290,23 @@ export interface IntakeHistoryEntry {
   sourceNote: string | null
   completed: boolean
 }
+
+/** A child in a group, with its parent once one has connected. */
+export interface GroupChild {
+  childId: string
+  name: string
+  age: number | null
+  parentUserId: string | null
+  parentName: string | null
+  parentEmail: string | null
+  addedAt: string | null
+}
+
+/** A child of the centre that can be put in a group. */
+export interface GroupCandidate {
+  childId: string
+  name: string
+  age: number | null
+  parentName: string | null
+  inGroup: boolean
+}

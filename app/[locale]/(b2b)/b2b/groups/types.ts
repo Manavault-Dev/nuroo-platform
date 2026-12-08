@@ -4,6 +4,9 @@ export interface Group {
   description: string | null
   color: string
   orgId: string
+  /** children in the group */
+  childCount: number
+  /** families the group's news reaches (parents who connected) */
   parentCount: number
   lastAssignedAt: string | null
   lastAssignedTaskTitles: string[] | null
@@ -58,13 +61,7 @@ export interface AssignmentDetail extends Assignment {
   roadmaps?: { id: string; name: string; taskTitles: string[]; taskIds?: string[] }[]
 }
 
-export interface Parent {
-  parentUserId: string
-  name: string
-  email: string | null
-  children: Array<{ id: string; name: string; age?: number }>
-  addedAt: string | null
-}
+export type { GroupChild, GroupCandidate } from '@/lib/b2b/api'
 
 export interface ContentTaskItem {
   id: string

@@ -5,10 +5,12 @@ import { withAccountApi } from '@/lib/b2b/api/domains/account'
 import { withAdminApi } from '@/lib/b2b/api/domains/admin'
 import { withBookingsApi } from '@/lib/b2b/api/domains/bookings'
 import { withChildrenApi } from '@/lib/b2b/api/domains/children'
+import { withChildProfileApi } from '@/lib/b2b/api/domains/childProfile'
 import { withCohortsApi } from '@/lib/b2b/api/domains/cohorts'
 import { withContentApi } from '@/lib/b2b/api/domains/content'
 import { withCoursesApi } from '@/lib/b2b/api/domains/courses'
 import { withCrmApi } from '@/lib/b2b/api/domains/crm'
+import { withExpensesApi } from '@/lib/b2b/api/domains/expenses'
 import { withFeedApi } from '@/lib/b2b/api/domains/feed'
 import { withFinanceApi } from '@/lib/b2b/api/domains/finance'
 import { withGroupsApi } from '@/lib/b2b/api/domains/groups'
@@ -20,10 +22,12 @@ const DOMAINS = {
   admin: withAdminApi,
   bookings: withBookingsApi,
   children: withChildrenApi,
+  childProfile: withChildProfileApi,
   cohorts: withCohortsApi,
   content: withContentApi,
   courses: withCoursesApi,
   crm: withCrmApi,
+  expenses: withExpensesApi,
   feed: withFeedApi,
   finance: withFinanceApi,
   groups: withGroupsApi,
@@ -59,6 +63,7 @@ describe('API client, split by area', () => {
       'getMe',
       'getChildren',
       'getInvoices',
+      'getExpenses',
       'recordRefund',
       'getGroups',
       'getOrgBookings',
@@ -73,8 +78,9 @@ describe('API client, split by area', () => {
     ]) {
       expect(names.has(must), must).toBe(true)
     }
-    // 238 methods before the split: nothing lost, nothing added
-    expect(names.size).toBe(238)
+    // 238 methods before the split, plus the 20 of expenses, 2 of deleting invoices and 6 of the month board, 13 of the child's profile;
+    // groups keep children now: the 2 family methods became 3 (candidates, add, take out)
+    expect(names.size).toBe(286)
   })
 
   it('a client made with its own address keeps that address', () => {

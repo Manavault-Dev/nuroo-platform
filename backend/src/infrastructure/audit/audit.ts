@@ -64,6 +64,8 @@ export type AuditAction =
   | 'child.archived'
   | 'child.restored'
   | 'child.deleted'
+  | 'group.children_added'
+  | 'group.child_removed'
 
 export interface WriteAuditOptions {
   db: Firestore

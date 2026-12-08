@@ -9,15 +9,16 @@ import {
   COLLECTIONS,
   fetchAllOrgGroups,
   fetchGroupsWithFallback,
-  countGroupParents,
+  countGroupMembers,
+  loadRosterParents,
   getSpecialistDisplayName,
   transformGroup,
-  resolveUserName,
-  fetchChildData,
   verifyGroupOwnership,
   buildGroupData,
   fetchGroupAssignmentSummaries,
 } from './groups.service.js'
+import { describeGroupChildren } from './groupMembers.js'
+import { clearGroupRoster } from './groupRoster.js'
 
 const createGroupSchema = z.object({
   name: z.string().min(1).max(100),
@@ -74,6 +75,7 @@ const groupItemSchema = {
     description: { type: ['string', 'null'] },
     color: { type: 'string' },
     orgId: { type: 'string' },
+    childCount: { type: 'number' },
     parentCount: { type: 'number' },
     lastAssignedAt: { type: ['string', 'null'] },
     lastAssignedTaskTitles: { type: ['array', 'null'], items: { type: 'string' } },
@@ -108,6 +110,7 @@ const createGroupResponseSchema = {
         description: { type: ['string', 'null'] },
         color: { type: 'string' },
         orgId: { type: 'string' },
+        childCount: { type: 'number' },
         parentCount: { type: 'number' },
         createdAt: { type: 'string' },
         updatedAt: { type: 'string' },
@@ -116,13 +119,17 @@ const createGroupResponseSchema = {
   },
 } as const
 
-const childSummarySchema = {
+const groupChildSchema = {
   type: 'object',
-  required: ['id', 'name'],
+  required: ['childId', 'name', 'parentUserId'],
   properties: {
-    id: { type: 'string' },
+    childId: { type: 'string' },
     name: { type: 'string' },
-    age: {},
+    age: { type: ['number', 'null'] },
+    parentUserId: { type: ['string', 'null'] },
+    parentName: { type: ['string', 'null'] },
+    parentEmail: { type: ['string', 'null'] },
+    addedAt: { type: ['string', 'null'] },
   },
 } as const
 
@@ -133,27 +140,17 @@ const groupDetailResponseSchema = {
     ok: { type: 'boolean' },
     group: {
       type: 'object',
-      required: ['id', 'name', 'color', 'orgId', 'parents', 'parentCount'],
+      required: ['id', 'name', 'color', 'orgId', 'children', 'childCount', 'parentCount'],
       properties: {
         id: { type: 'string' },
         name: { type: 'string' },
         description: { type: ['string', 'null'] },
         color: { type: 'string' },
         orgId: { type: 'string' },
-        parents: {
-          type: 'array',
-          items: {
-            type: 'object',
-            required: ['parentUserId', 'name', 'email', 'children'],
-            properties: {
-              parentUserId: { type: 'string' },
-              name: { type: 'string' },
-              email: { type: ['string', 'null'] },
-              children: { type: 'array', items: childSummarySchema },
-              addedAt: { type: ['string', 'null'] },
-            },
-          },
-        },
+        /** the group's children on the centre's roster, each with its parent if connected */
+        children: { type: 'array', items: groupChildSchema },
+        childCount: { type: 'number' },
+        /** families the group's news reaches */
         parentCount: { type: 'number' },
         createdAt: { type: ['string', 'null'] },
         updatedAt: { type: ['string', 'null'] },
@@ -211,13 +208,15 @@ export const groupCrudRoute: import('fastify').FastifyPluginAsync = async (fasti
           }
         }
 
+        const roster = await loadRosterParents(db, orgId)
+
         if (member.role === 'org_admin') {
           const allGroupsWithOwner = await fetchAllOrgGroups(db, orgId)
           const groups = await Promise.all(
             allGroupsWithOwner.map(async ({ doc, ownerId }) => {
-              const parentCount = await countGroupParents(db, ownerId, doc.id)
+              const counts = await countGroupMembers(db, ownerId, doc.id, roster, doc.data())
               const ownerName = await getSpecialistDisplayName(db, ownerId)
-              return applyLiveSummary(transformGroup(doc, parentCount, { ownerId, ownerName }))
+              return applyLiveSummary(transformGroup(doc, counts, { ownerId, ownerName }))
             })
           )
           return { ok: true, groups, count: groups.length }
@@ -225,9 +224,9 @@ export const groupCrudRoute: import('fastify').FastifyPluginAsync = async (fasti
 
         const groupsSnapshot = await fetchGroupsWithFallback(db, uid, orgId)
         const groups = await Promise.all(
-          groupsSnapshot.docs.map(async (doc) => {
-            const parentCount = await countGroupParents(db, uid, doc.id)
-            return applyLiveSummary(transformGroup(doc, parentCount))
+          groupsSnapshot.docs.map(async (doc: FirebaseFirestore.QueryDocumentSnapshot) => {
+            const counts = await countGroupMembers(db, uid, doc.id, roster, doc.data())
+            return applyLiveSummary(transformGroup(doc, counts))
           })
         )
 
@@ -310,6 +309,7 @@ export const groupCrudRoute: import('fastify').FastifyPluginAsync = async (fasti
           group: {
             id: groupId,
             ...groupData,
+            childCount: 0,
             parentCount: 0,
             createdAt: now.toISOString(),
             updatedAt: now.toISOString(),
@@ -379,29 +379,8 @@ export const groupCrudRoute: import('fastify').FastifyPluginAsync = async (fasti
           return reply.code(403).send({ error: 'You can only view your own groups' })
         }
 
-        const parentsSnapshot = await db
-          .collection(COLLECTIONS.GROUP_PARENTS(ownerId, groupId))
-          .get()
-
-        const parents = await Promise.all(
-          parentsSnapshot.docs.map(async (doc) => {
-            const data = doc.data()
-            const parentUid = doc.id
-            const { name, email } = await resolveUserName(db, parentUid)
-            const childIds = data.childIds || []
-            const children = await Promise.all(
-              childIds.map((childId: string) => fetchChildData(db, childId, parentUid))
-            )
-
-            return {
-              parentUserId: parentUid,
-              name,
-              email,
-              children,
-              addedAt: data.addedAt?.toDate?.()?.toISOString() || null,
-            }
-          })
-        )
+        const children = await describeGroupChildren(db, orgId, ownerId, groupId, groupData)
+        const families = new Set(children.map((c) => c.parentUserId).filter(Boolean))
 
         const groupPayload: Record<string, unknown> = {
           id: groupId,
@@ -409,8 +388,9 @@ export const groupCrudRoute: import('fastify').FastifyPluginAsync = async (fasti
           description: groupData.description || null,
           color: groupData.color || DEFAULT_GROUP_COLOR,
           orgId: groupData.orgId,
-          parents,
-          parentCount: parents.length,
+          children,
+          childCount: children.length,
+          parentCount: families.size,
           createdAt: groupData.createdAt?.toDate?.()?.toISOString() || null,
           updatedAt: groupData.updatedAt?.toDate?.()?.toISOString() || null,
         }
@@ -558,11 +538,7 @@ export const groupCrudRoute: import('fastify').FastifyPluginAsync = async (fasti
           })
         }
 
-        const parentsSnapshot = await db.collection(COLLECTIONS.GROUP_PARENTS(uid, groupId)).get()
-
-        const deletePromises = parentsSnapshot.docs.map((doc) => doc.ref.delete())
-        await Promise.all(deletePromises)
-
+        await clearGroupRoster(db, uid, groupId)
         await groupRef.delete()
 
         return {
