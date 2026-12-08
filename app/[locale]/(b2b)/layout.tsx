@@ -323,7 +323,7 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
     <PlanProvider rawPlanId={rawPlanId} isLoading={planIsLoading}>
       <BrandingProvider orgId={currentOrgId}>
         <AlertProvider>
-          <div className="b2b-app-bg min-h-screen bg-gray-50 flex overflow-x-hidden">
+          <div className="b2b-app-bg clip-x min-h-screen bg-gray-50 flex">
             <Sidebar
               profile={profile}
               currentOrgId={currentOrgId}
@@ -355,11 +355,10 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
                 />
               )}
               {/* No z-index on <main>: it would make every dialog inside a page (z-50 and up) rank
-                  below the top bar (z-45), and the top of the dialog would hide under it. */}
-              <main
-                className="flex-1 overflow-auto relative min-h-0"
-                style={{ touchAction: 'pan-y' }}
-              >
+                  below the top bar (z-45), and the top of the dialog would hide under it.
+                  clip-x, not overflow-auto: the window scrolls the page, and a scroll container
+                  here that never scrolls would stop every `sticky` inside a page. */}
+              <main className="flex-1 clip-x relative min-h-0" style={{ touchAction: 'pan-y' }}>
                 {children}
               </main>
             </div>
