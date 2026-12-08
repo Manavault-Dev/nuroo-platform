@@ -6,6 +6,7 @@ import { requireOrgMember } from '../../infrastructure/auth/rbac.js'
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { dispatchToMany } from '../../modules/notifications/index.js'
 import { connectParentToOrg, createChildRecord } from '../children/children.service.js'
+import { isStaffArchived } from '../children/childArchive.js'
 import { checkOrgCanAddChild } from '../payments/planLimits.js'
 import {
   buildJoinLinkUrl,
@@ -110,7 +111,10 @@ const isConnected = (data: admin.firestore.DocumentData | undefined) =>
  */
 async function loadRoster(db: Db, orgId: string, name: string): Promise<RosterChild[]> {
   const snap = await db.collection(`organizations/${orgId}/children`).get()
-  const compatible = snap.docs.filter((d) => namesCompatible(childDisplayName(d.data()), name))
+  // A child the centre put in the archive is not matched: only an administrator brings it back.
+  const compatible = snap.docs.filter(
+    (d) => !isStaffArchived(d.data()) && namesCompatible(childDisplayName(d.data()), name)
+  )
   const globals = await Promise.all(compatible.map((d) => db.doc(`children/${d.id}`).get()))
   return compatible.map((d, i) => ({
     id: d.id,
@@ -139,7 +143,8 @@ async function claimChild(
   const claimed = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref)
     const data = snap.data()
-    if (!snap.exists || (isConnected(data) && data?.parentUserId !== parentUid)) return false
+    if (!snap.exists || isStaffArchived(data)) return false
+    if (isConnected(data) && data?.parentUserId !== parentUid) return false
     tx.update(ref, {
       parentUserId: parentUid,
       assigned: true,

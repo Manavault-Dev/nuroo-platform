@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { Pencil, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
 import { usePageAuth } from '@/lib/b2b/usePageAuth'
 import { useOpenFromQuery } from '@/lib/b2b/useOpenFromQuery'
-import { apiClient } from '@/lib/b2b/api'
+import { ApiError, apiClient } from '@/lib/b2b/api'
 import { Analytics } from '@/lib/analytics'
 import { useAlert } from '@/components/ui/AlertDialog'
 import { useToast } from '@/hooks/useToast'
@@ -20,7 +20,7 @@ import {
   type OrgPost,
   type PostTypeFilter,
 } from '@/lib/b2b/orgPosts'
-import { PAGE_SIZE, VIEW_KEY, View } from './newsHelpers'
+import { PAGE_SIZE, VIEW_KEY, type Section, View } from './newsHelpers'
 
 export function useNewsPage() {
   const t = useTranslations('b2b.pages.news')
@@ -34,6 +34,9 @@ export function useNewsPage() {
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [loadError, setLoadError] = useState(false)
+  // The feed parents see now, or the archive.
+  const [section, setSection] = useState<Section>('feed')
+  const archived = section === 'archive'
 
   const [groups, setGroups] = useState<AudienceGroup[]>([])
   const [children, setChildren] = useState<AudienceChild[]>([])
@@ -59,7 +62,6 @@ export function useNewsPage() {
     }
   }
 
-  const [showConsents, setShowConsents] = useState(false)
   const [engagementFor, setEngagementFor] = useState<string | null>(null)
   const [repliesFor, setRepliesFor] = useState<string | null>(null)
 
@@ -74,8 +76,6 @@ export function useNewsPage() {
     url.searchParams.delete('post')
     window.history.replaceState(window.history.state, '', url.toString())
   }, [])
-  // Bumped when consents change, so an open composer re-checks its photos.
-  const [consentVersion, setConsentVersion] = useState(0)
 
   const [composer, setComposer] = useState<
     { mode: 'create' } | { mode: 'edit'; post: OrgPost } | null
@@ -89,7 +89,7 @@ export function useNewsPage() {
     setLoading(true)
     setLoadError(false)
     try {
-      const page = await apiClient.listOrgPosts(orgId, { limit: PAGE_SIZE })
+      const page = await apiClient.listOrgPosts(orgId, { limit: PAGE_SIZE, archived })
       setPosts(page.items)
       setNextCursor(page.nextCursor)
     } catch {
@@ -97,7 +97,15 @@ export function useNewsPage() {
     } finally {
       setLoading(false)
     }
-  }, [orgId])
+  }, [orgId, archived])
+
+  const chooseSection = (next: Section) => {
+    if (next === section) return
+    setOpenId(null)
+    setPosts([])
+    setNextCursor(null)
+    setSection(next)
+  }
 
   useEffect(() => {
     void loadFirstPage()
@@ -137,7 +145,11 @@ export function useNewsPage() {
     if (!orgId || !nextCursor || loadingMore) return
     setLoadingMore(true)
     try {
-      const page = await apiClient.listOrgPosts(orgId, { limit: PAGE_SIZE, cursor: nextCursor })
+      const page = await apiClient.listOrgPosts(orgId, {
+        limit: PAGE_SIZE,
+        cursor: nextCursor,
+        archived,
+      })
       setPosts((prev) => [...prev, ...page.items])
       setNextCursor(page.nextCursor)
     } catch {
@@ -189,8 +201,18 @@ export function useNewsPage() {
   const handleCreate = async (input: CreateOrgPostInput) => {
     if (!orgId) return
     const created = await apiClient.createOrgPost(orgId, input)
-    setPosts((prev) => [created, ...prev])
     setComposer(null)
+    if (archived) {
+      // a new post is in the feed: go there
+      chooseSection('feed')
+    } else {
+      // right under the pinned ones
+      setPosts((prev) => {
+        const pinnedCount = prev.findIndex((p) => !p.pinned)
+        const at = pinnedCount === -1 ? prev.length : pinnedCount
+        return [...prev.slice(0, at), created, ...prev.slice(at)]
+      })
+    }
     show(t('toastPublished'), 'success')
     Analytics.orgPostPublished({ postType: created.type, audienceType: created.audienceType })
   }
@@ -221,6 +243,48 @@ export function useNewsPage() {
     }
   }
 
+  const failed = (e: unknown) => {
+    if (e instanceof ApiError && e.code === 'PIN_LIMIT') show(t('pinLimit', { max: 5 }), 'error')
+    else show(e instanceof Error && e.message ? e.message : t('errorGeneric'), 'error')
+  }
+
+  // Pinning changes the order of the feed: read it again rather than guess.
+  const handlePin = async (post: OrgPost, pinned: boolean) => {
+    if (!orgId) return
+    try {
+      const updated = await apiClient.setOrgPostPinned(orgId, post.id, pinned)
+      show(
+        updated.archived ? t('toastUnpinnedArchived') : t(pinned ? 'toastPinned' : 'toastUnpinned'),
+        'success'
+      )
+      await loadFirstPage()
+    } catch (e) {
+      failed(e)
+    }
+  }
+
+  // Either way the post leaves the list on screen: it is in the other section now.
+  const handleArchive = async (post: OrgPost, toArchive: boolean) => {
+    if (!orgId) return
+    try {
+      const updated = await apiClient.setOrgPostArchived(orgId, post.id, toArchive)
+      setPosts((prev) => prev.filter((p) => p.id !== post.id))
+      setOpenId((current) => (current === post.id ? null : current))
+      show(
+        toArchive
+          ? t('toastArchived')
+          : updated.pinned
+            ? t('toastRestoredPinned')
+            : t('toastRestored'),
+        'success'
+      )
+    } catch (e) {
+      failed(e)
+    }
+  }
+
+  const iconButton = 'p-2 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-50'
+
   // One post as a full card: the same in the list and in the window opened from the gallery.
   const renderCard = (post: OrgPost) => (
     <PostCard
@@ -249,8 +313,29 @@ export function useNewsPage() {
       authorName={post.authorName}
       dateLabel={formatDate(post.createdAt)}
       editedLabel={post.updatedAt !== post.createdAt ? t('edited') : null}
+      pinnedLabel={post.pinned ? t('pinned') : null}
       actions={
         <>
+          {!archived && (
+            <button
+              type="button"
+              onClick={() => void handlePin(post, !post.pinned)}
+              aria-label={post.pinned ? t('unpin') : t('pin')}
+              title={post.pinned ? t('unpin') : t('pin')}
+              className={iconButton}
+            >
+              {post.pinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void handleArchive(post, !archived)}
+            aria-label={archived ? t('restore') : t('archive')}
+            title={archived ? t('restore') : t('archive')}
+            className={iconButton}
+          >
+            {archived ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -259,7 +344,7 @@ export function useNewsPage() {
             }}
             aria-label={t('edit')}
             title={t('edit')}
-            className="p-2 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-50"
+            className={iconButton}
           >
             <Pencil className="w-4 h-4" />
           </button>
@@ -303,6 +388,9 @@ export function useNewsPage() {
     setLoadingMore,
     loadError,
     setLoadError,
+    section,
+    chooseSection,
+    archived,
     groups,
     setGroups,
     children,
@@ -316,14 +404,10 @@ export function useNewsPage() {
     openId,
     setOpenId,
     chooseView,
-    showConsents,
-    setShowConsents,
     engagementFor,
     setEngagementFor,
     repliesFor,
     setRepliesFor,
-    consentVersion,
-    setConsentVersion,
     composer,
     setComposer,
     loadFirstPage,

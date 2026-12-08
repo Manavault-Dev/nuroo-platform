@@ -5,6 +5,8 @@ import { z } from 'zod'
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { requireOrgMember, memberBranchScope } from '../../infrastructure/auth/rbac.js'
 import { checkOrgHasFeature } from '../payments/planLimits.js'
+import { loadBranchFinance, type BranchMoney } from '../expenses/branchFinance.js'
+import { todayInOrgTime } from '../payments/invoiceReport.js'
 
 const ORG_BRANCHES = (orgId: string) => `organizations/${orgId}/branches`
 
@@ -192,6 +194,8 @@ export const branchesRoute: FastifyPluginAsync = async (fastify) => {
                     'branchId',
                     'name',
                     'revenueThisMonth',
+                    'expensesThisMonth',
+                    'operatingProfitThisMonth',
                     'unpaidCount',
                     'unpaidAmount',
                     'teamCount',
@@ -200,6 +204,8 @@ export const branchesRoute: FastifyPluginAsync = async (fastify) => {
                     branchId: { type: 'string' },
                     name: { type: 'string' },
                     revenueThisMonth: { type: 'number' },
+                    expensesThisMonth: { type: 'number' },
+                    operatingProfitThisMonth: { type: 'number' },
                     unpaidCount: { type: 'number' },
                     unpaidAmount: { type: 'number' },
                     teamCount: { type: 'number' },
@@ -208,12 +214,32 @@ export const branchesRoute: FastifyPluginAsync = async (fastify) => {
               },
               totals: {
                 type: 'object',
-                required: ['revenueThisMonth', 'unpaidCount', 'unpaidAmount', 'teamCount'],
+                required: [
+                  'revenueThisMonth',
+                  'expensesThisMonth',
+                  'operatingProfitThisMonth',
+                  'unpaidCount',
+                  'unpaidAmount',
+                  'teamCount',
+                ],
                 properties: {
                   revenueThisMonth: { type: 'number' },
+                  expensesThisMonth: { type: 'number' },
+                  operatingProfitThisMonth: { type: 'number' },
                   unpaidCount: { type: 'number' },
                   unpaidAmount: { type: 'number' },
                   teamCount: { type: 'number' },
+                },
+              },
+              // money that belongs to no branch (only for admins of the whole organization)
+              unassigned: {
+                type: ['object', 'null'],
+                properties: {
+                  revenueThisMonth: { type: 'number' },
+                  expensesThisMonth: { type: 'number' },
+                  operatingProfitThisMonth: { type: 'number' },
+                  unpaidCount: { type: 'number' },
+                  unpaidAmount: { type: 'number' },
                 },
               },
             },
@@ -254,9 +280,15 @@ export const branchesRoute: FastifyPluginAsync = async (fastify) => {
           .map(transformBranch)
           .filter((b) => !scope || b.id === scope)
 
-        const [membersSnap, invoicesSnap] = await Promise.all([
+        const month = todayInOrgTime().slice(0, 7)
+        const [membersSnap, money] = await Promise.all([
           db.collection(`organizations/${orgId}/members`).get(),
-          db.collection(`organizations/${orgId}/invoices`).limit(500).get(),
+          loadBranchFinance(
+            db,
+            orgId,
+            month,
+            branches.map((b) => b.id)
+          ),
         ])
 
         const teamCountByBranch = new Map<string, number>()
@@ -266,56 +298,40 @@ export const branchesRoute: FastifyPluginAsync = async (fastify) => {
           teamCountByBranch.set(branchId, (teamCountByBranch.get(branchId) ?? 0) + 1)
         }
 
-        const now = new Date()
-        const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-
-        const revenueByBranch = new Map<string, number>()
-        const unpaidCountByBranch = new Map<string, number>()
-        const unpaidAmountByBranch = new Map<string, number>()
-
-        for (const doc of invoicesSnap.docs) {
-          const inv = doc.data()
-          const branchId = (inv.branchId as string | null | undefined) ?? null
-          if (!branchId) continue
-          if (inv.status === 'paid') {
-            const inMonth =
-              (inv.dueDate as string | undefined)?.startsWith(month) ||
-              (inv.periodStart as string | undefined)?.startsWith(month)
-            if (inMonth) {
-              revenueByBranch.set(
-                branchId,
-                (revenueByBranch.get(branchId) ?? 0) + ((inv.amount as number) ?? 0)
-              )
-            }
-          } else if (['pending', 'overdue', 'upcoming'].includes(inv.status)) {
-            unpaidCountByBranch.set(branchId, (unpaidCountByBranch.get(branchId) ?? 0) + 1)
-            unpaidAmountByBranch.set(
-              branchId,
-              (unpaidAmountByBranch.get(branchId) ?? 0) + ((inv.amount as number) ?? 0)
-            )
-          }
+        const view = (m: BranchMoney) => ({
+          revenueThisMonth: m.revenue,
+          expensesThisMonth: m.expenses,
+          operatingProfitThisMonth: m.operatingProfit,
+          unpaidCount: m.unpaidCount,
+          unpaidAmount: m.unpaidAmount,
+        })
+        const none: BranchMoney = {
+          revenue: 0,
+          expenses: 0,
+          operatingProfit: 0,
+          unpaidCount: 0,
+          unpaidAmount: 0,
         }
 
         const stats = branches.map((b) => ({
           branchId: b.id,
           name: b.name,
-          revenueThisMonth: revenueByBranch.get(b.id) ?? 0,
-          unpaidCount: unpaidCountByBranch.get(b.id) ?? 0,
-          unpaidAmount: unpaidAmountByBranch.get(b.id) ?? 0,
+          ...view(money.byBranch.get(b.id) ?? none),
           teamCount: teamCountByBranch.get(b.id) ?? 0,
         }))
 
-        const totals = stats.reduce(
-          (acc, s) => ({
-            revenueThisMonth: acc.revenueThisMonth + s.revenueThisMonth,
-            unpaidCount: acc.unpaidCount + s.unpaidCount,
-            unpaidAmount: acc.unpaidAmount + s.unpaidAmount,
-            teamCount: acc.teamCount + s.teamCount,
-          }),
-          { revenueThisMonth: 0, unpaidCount: 0, unpaidAmount: 0, teamCount: 0 }
-        )
+        // An admin of one branch sees that branch alone; the money of no branch, and the
+        // organization as a whole, is for admins of the whole organization.
+        const teamCount = stats.reduce((sum, s) => sum + s.teamCount, 0)
+        const totals = scope
+          ? {
+              ...view(money.byBranch.get(scope) ?? none),
+              teamCount,
+            }
+          : { ...view(money.total), teamCount }
+        const unassigned = scope ? null : view(money.unassigned)
 
-        return { ok: true, month, stats, totals }
+        return { ok: true, month, stats, totals, unassigned }
       } catch (error: any) {
         console.error('[BRANCHES] Error computing branch stats:', error)
         return reply

@@ -297,16 +297,28 @@ export function withOrganizationApi<TBase extends ApiCoreCtor>(Base: TBase) {
           branchId: string
           name: string
           revenueThisMonth: number
+          expensesThisMonth: number
+          operatingProfitThisMonth: number
           unpaidCount: number
           unpaidAmount: number
           teamCount: number
         }>
         totals: {
           revenueThisMonth: number
+          expensesThisMonth: number
+          operatingProfitThisMonth: number
           unpaidCount: number
           unpaidAmount: number
           teamCount: number
         }
+        /** money that belongs to no branch; null for an admin of a single branch */
+        unassigned: {
+          revenueThisMonth: number
+          expensesThisMonth: number
+          operatingProfitThisMonth: number
+          unpaidCount: number
+          unpaidAmount: number
+        } | null
       }>(`/orgs/${orgId}/branches/stats`)
     }
 

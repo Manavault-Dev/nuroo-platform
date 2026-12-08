@@ -19,6 +19,8 @@ const invoice = (over: Partial<InvoiceDoc> = {}): InvoiceDoc => ({
   createdAt: new Date('2026-12-01T00:00:00Z'),
   updatedAt: new Date('2026-12-01T00:00:00Z'),
   paidAt: new Date('2026-12-05T10:00:00Z'),
+  paidAmount: 5000,
+  ledger: false,
   ...over,
 })
 

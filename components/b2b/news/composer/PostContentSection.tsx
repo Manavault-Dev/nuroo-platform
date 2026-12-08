@@ -1,10 +1,11 @@
 'use client'
 
-import { BODY_MAX, TITLE_MAX } from '@/lib/b2b/orgPosts'
+import { TITLE_MAX } from '@/lib/b2b/orgPosts'
 import type { ComposerCtx } from './usePostComposer'
+import { WritingBox } from './WritingBox'
 
 export function PostContentSection({ composer }: { composer: ComposerCtx }) {
-  const { bodyRef, draft, errorText, has, inputCls, set, t, uid } = composer
+  const { draft, errorText, has, inputCls, set, t, uid } = composer
 
   return (
     <>
@@ -41,29 +42,13 @@ export function PostContentSection({ composer }: { composer: ComposerCtx }) {
           >
             {t('bodyLabel')}
           </label>
-          <textarea
-            id={`${uid}-post-body`}
-            ref={bodyRef}
-            value={draft.body}
-            onChange={(e) => set('body', e.target.value)}
-            rows={6}
-            placeholder={t('bodyPlaceholder')}
-            aria-invalid={has('bodyRequired') || has('bodyTooLong')}
-            className={`${inputCls} resize-y`}
-          />
-          <div className="mt-1 flex items-start justify-between gap-3">
-            <p role="alert" className="text-xs text-red-600">
+          <WritingBox composer={composer} />
+          {(has('bodyRequired') || has('bodyTooLong')) && (
+            <p role="alert" className="mt-1 text-xs text-red-600">
               {has('bodyRequired') && errorText('bodyRequired')}
               {has('bodyTooLong') && errorText('bodyTooLong')}
             </p>
-            <span
-              className={`text-xs tabular-nums shrink-0 ${
-                draft.body.length > BODY_MAX ? 'text-red-600' : 'text-gray-400'
-              }`}
-            >
-              {draft.body.length}/{BODY_MAX}
-            </span>
-          </div>
+          )}
         </div>
       </div>
     </>

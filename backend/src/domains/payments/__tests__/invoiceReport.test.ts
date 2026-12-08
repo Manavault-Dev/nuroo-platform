@@ -29,6 +29,8 @@ const invoice = (over: Partial<InvoiceDoc> = {}): InvoiceDoc => ({
   createdBy: 'system',
   createdAt: new Date('2026-11-01T06:00:00Z'),
   updatedAt: new Date('2026-11-01T06:00:00Z'),
+  paidAmount: 0,
+  ledger: false,
   ...over,
 })
 
@@ -370,5 +372,116 @@ describe('cells and numbers', () => {
     expect(formatDay('garbage')).toBe('')
     expect(formatAmount(1234.5, 'ru')).toBe('1234,50')
     expect(formatAmount(1234.5, 'en')).toBe('1234.50')
+  })
+})
+
+describe('the summary read from the payments ledger', () => {
+  const event = (over: Record<string, unknown> = {}) => ({
+    id: `e${Math.random()}`,
+    invoiceId: 'i1',
+    childId: 'c1',
+    branchId: null,
+    date: '2026-11-05',
+    amount: 1000,
+    method: 'cash' as const,
+    source: 'ledger' as const,
+    recordedBy: 'a',
+    note: null,
+    ...over,
+  })
+  const input = { from: '2026-11-01', to: '2026-11-30', today: '2026-11-15' }
+
+  it('takes "received" from the payments, however they were paid', () => {
+    const summary = summarizeInvoices([invoice({ id: 'i1' }), invoice({ id: 'i2' })], input, {
+      received: [
+        event({ invoiceId: 'i1', amount: 4000, method: 'cash' }),
+        event({ invoiceId: 'i2', amount: 6000, method: 'bank_transfer' }),
+      ],
+      refunds: [],
+    })
+    expect(summary.received).toEqual({ count: 2, amount: 10000 })
+  })
+
+  it('counts an invoice paid in two parts as one invoice, and both parts as money', () => {
+    const summary = summarizeInvoices([invoice({ id: 'i1' })], input, {
+      received: [event({ amount: 3000 }), event({ amount: 2000, date: '2026-11-20' })],
+      refunds: [],
+    })
+    expect(summary.received).toEqual({ count: 1, amount: 5000 })
+  })
+
+  it('takes "refunded" from the refunds, by invoice', () => {
+    const summary = summarizeInvoices([invoice({ id: 'i1' })], input, {
+      received: [],
+      refunds: [
+        {
+          id: 'r',
+          invoiceId: 'i1',
+          childId: 'c1',
+          branchId: null,
+          date: '2026-11-07',
+          amount: 300,
+        },
+      ],
+    })
+    expect(summary.refunded).toEqual({ count: 1, amount: 300 })
+  })
+
+  it("does not count an invoice's own paid status as money when payments are given", () => {
+    const summary = summarizeInvoices(
+      [invoice({ status: 'paid', paidAt: new Date('2026-11-05T06:00:00Z') })],
+      input,
+      { received: [], refunds: [] }
+    )
+    expect(summary.received).toEqual({ count: 0, amount: 0 })
+  })
+
+  it('splits received by what the invoices are for', () => {
+    const summary = summarizeInvoices(
+      [invoice({ id: 'i1', sourceType: 'manual' }), invoice({ id: 'i2' })],
+      input,
+      {
+        received: [
+          event({ invoiceId: 'i1', amount: 700 }),
+          event({ invoiceId: 'i2', amount: 300 }),
+        ],
+        refunds: [],
+      }
+    )
+    expect(summary.bySource.manual?.received.amount).toBe(700)
+    expect(summary.bySource.monthly_tuition?.received.amount).toBe(300)
+  })
+
+  it('expects only what is still owed on a part-paid invoice', () => {
+    const summary = summarizeInvoices(
+      [
+        invoice({
+          id: 'i1',
+          status: 'pending',
+          dueDate: '2026-11-25',
+          amount: 10000,
+          paidAmount: 4000,
+        }),
+        invoice({
+          id: 'i2',
+          status: 'overdue',
+          dueDate: '2026-11-05',
+          amount: 5000,
+          paidAmount: 1000,
+        }),
+      ],
+      input,
+      { received: [], refunds: [] }
+    )
+    expect(summary.expected).toEqual({ count: 1, amount: 6000 })
+    expect(summary.overdue).toEqual({ count: 1, amount: 4000 })
+  })
+
+  it('still works from invoices alone when no payments are given', () => {
+    const summary = summarizeInvoices(
+      [invoice({ status: 'paid', paidAt: new Date('2026-11-05T06:00:00Z') })],
+      input
+    )
+    expect(summary.received).toEqual({ count: 1, amount: 5000 })
   })
 })

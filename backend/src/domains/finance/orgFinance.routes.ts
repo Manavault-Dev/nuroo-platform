@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { requireOrgMember, memberBranchScope } from '../../infrastructure/auth/rbac.js'
 import { checkOrgHasFeature } from '../payments/planLimits.js'
+import { childIdsInGroupsOf } from '../groups/groupRoster.js'
 
 const ORG_CHILDREN = (orgId: string) => `organizations/${orgId}/children`
 const ORG_ATTENDANCE = (orgId: string) => `organizations/${orgId}/attendance`
@@ -92,7 +93,7 @@ const okMessageResponseSchema = {
   properties: { ok: { type: 'boolean' }, message: { type: 'string' } },
 } as const
 
-async function resolveChildName(
+export async function resolveChildName(
   db: FirebaseFirestore.Firestore,
   childId: string,
   parentUserId?: string
@@ -137,8 +138,13 @@ async function resolveChildName(
   return 'Unknown'
 }
 
-function isActiveOrgChild(data: FirebaseFirestore.DocumentData): boolean {
-  return data.assigned !== false && !data.removedAt && !data.disconnectedAt
+/**
+ * On the roster. `assigned` decides: taking a child off (archive, a parent leaving) sets it to
+ * false and bringing it back sets it to true. The old `removedAt`/`disconnectedAt` marks stayed
+ * behind when a child came back through an invite, which hid it from attendance and finance.
+ */
+export function isActiveOrgChild(data: FirebaseFirestore.DocumentData): boolean {
+  return data.assigned !== false
 }
 
 async function isChildInSpecialistGroup(
@@ -147,30 +153,7 @@ async function isChildInSpecialistGroup(
   specialistId: string,
   childId: string
 ): Promise<boolean> {
-  const groupsSnap = await db
-    .collection(`specialists/${specialistId}/groups`)
-    .where('orgId', '==', orgId)
-    .get()
-
-  for (const groupDoc of groupsSnap.docs) {
-    const groupData = groupDoc.data()
-    const directChildIds: string[] = groupData.childIds || []
-    if (directChildIds.includes(childId)) {
-      return true
-    }
-
-    const parentsSnap = await db
-      .collection(`specialists/${specialistId}/groups/${groupDoc.id}/parents`)
-      .get()
-    for (const parentDoc of parentsSnap.docs) {
-      const childIds: string[] = parentDoc.data().childIds || []
-      if (childIds.includes(childId)) {
-        return true
-      }
-    }
-  }
-
-  return false
+  return (await childIdsInGroupsOf(db, specialistId, orgId)).has(childId)
 }
 
 export const financeRoute: FastifyPluginAsync = async (fastify) => {
@@ -244,29 +227,7 @@ export const financeRoute: FastifyPluginAsync = async (fastify) => {
             if (isActiveOrgChild(d.data())) childIdSet.add(d.id)
           })
 
-          // Groups are stored at specialists/{uid}/groups with orgId field
-          const groupsSnap = await db
-            .collection(`specialists/${uid}/groups`)
-            .where('orgId', '==', orgId)
-            .get()
-
-          for (const groupDoc of groupsSnap.docs) {
-            const gData = groupDoc.data()
-            // Groups may store childIds directly on the document
-            const directChildIds: string[] = gData.childIds || []
-            directChildIds.forEach((id) => childIdSet.add(id))
-
-            // Or children may be linked via parent docs in the group's parents subcollection
-            if (directChildIds.length === 0) {
-              const parentsSnap = await db
-                .collection(`specialists/${uid}/groups/${groupDoc.id}/parents`)
-                .get()
-              for (const parentDoc of parentsSnap.docs) {
-                const ids: string[] = parentDoc.data().childIds || []
-                ids.forEach((id) => childIdSet.add(id))
-              }
-            }
-          }
+          for (const id of await childIdsInGroupsOf(db, uid, orgId)) childIdSet.add(id)
 
           if (childIdSet.size === 0) {
             childDocs = []

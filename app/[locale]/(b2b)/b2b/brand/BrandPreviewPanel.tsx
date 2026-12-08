@@ -23,7 +23,7 @@ export function BrandPreviewPanel({ ctx }: { ctx: BrandCtx }) {
     <>
       {/* Preview panel — full workspace identity mockup */}
       <div className="lg:col-span-1">
-        <div className="sticky top-6 space-y-4">
+        <div className="sticky top-20 space-y-4">
           <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest">
             {t('preview')}
             {activeGeneratedTokens

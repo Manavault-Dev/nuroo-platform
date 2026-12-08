@@ -127,7 +127,7 @@ export function TaskSplitPanel({ ctx }: { ctx: ContentCtx }) {
 
           {/* Right: group assignment panel */}
           <div className="min-w-0 lg:w-80 lg:flex-shrink-0">
-            <div className="overflow-hidden rounded-xl border border-gray-100 bg-white lg:sticky lg:top-4">
+            <div className="overflow-hidden rounded-xl border border-gray-100 bg-white lg:sticky lg:top-20">
               <div className="px-4 py-3 border-b border-gray-100 flex items-center gap-2">
                 <Users2 className="w-4 h-4 text-primary-600" />
                 <span className="text-sm font-semibold text-gray-800">{t('assignToGroups')}</span>

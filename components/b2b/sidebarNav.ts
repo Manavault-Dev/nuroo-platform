@@ -19,8 +19,10 @@ import {
   Network,
   Settings,
   ShieldCheck,
+  TrendingUp,
   UserCheck,
   UserPlus,
+  UserX,
   UserRoundCheck,
   UsersRound,
   Users,
@@ -102,17 +104,13 @@ export function buildNavGroups({
       { href: withOrg('/b2b/video-courses'), labelKey: 'Видеокурсы', icon: MonitorPlay },
       { href: withOrg('/b2b/bookings'), labelKey: t('bookings'), icon: CalendarCheck },
       { href: withOrg('/b2b/events'), labelKey: t('events'), icon: CalendarHeart },
-      ...(!isOrgAdmin
-        ? [
-            {
-              href: `${withOrg('/b2b/finance')}${currentOrgId ? '&tab=attendance' : '?tab=attendance'}`,
-              labelKey: t('attendance'),
-              icon: UserRoundCheck,
-              requiredPlan: 'enterprise' as PlanId,
-              businessFeature: 'attendance' as BusinessFeature,
-            },
-          ]
-        : []),
+      {
+        href: withOrg('/b2b/attendance'),
+        labelKey: t('attendance'),
+        icon: UserRoundCheck,
+        requiredPlan: 'enterprise' as PlanId,
+        businessFeature: 'attendance' as BusinessFeature,
+      },
       ...(isOrgAdmin
         ? [
             {
@@ -187,9 +185,24 @@ export function buildNavGroups({
         labelKey: 'System',
         items: [
           {
+            href: '/b2b/admin/metrics',
+            labelKey: 'Метрики',
+            icon: TrendingUp,
+          },
+          {
+            href: '/b2b/admin/revenue',
+            labelKey: 'Доходы',
+            icon: Wallet,
+          },
+          {
             href: '/b2b/admin/pulse',
             labelKey: 'Пульс',
             icon: Activity,
+          },
+          {
+            href: '/b2b/admin/accounts',
+            labelKey: 'Аккаунты',
+            icon: UserX,
           },
           {
             href: '/b2b/admin/system',

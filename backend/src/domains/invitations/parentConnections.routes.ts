@@ -1,6 +1,7 @@
 import { FastifyPluginAsync } from 'fastify'
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { getConnectionsForSpecialist } from './invitations.helpers.js'
+import { isActiveOrgParent } from '../children/children.service.js'
 
 const errorResponseSchema = {
   type: 'object',
@@ -68,7 +69,8 @@ export const parentConnectionsRoute: FastifyPluginAsync = async (fastify) => {
           const orgParentRef = db.doc(`orgParents/${orgId}/parents/${parentUid}`)
           const orgParentSnap = await orgParentRef.get()
 
-          if (orgParentSnap.exists) {
+          // a parent whose record is in the centre's archive is no longer connected to it
+          if (isActiveOrgParent(orgParentSnap)) {
             const parentData = orgParentSnap.data()!
             connections.push({
               orgId,
@@ -248,7 +250,8 @@ export const parentConnectionsRoute: FastifyPluginAsync = async (fastify) => {
           const orgParentRef = db.doc(`orgParents/${orgId}/parents/${parentUid}`)
           const orgParentSnap = await orgParentRef.get()
 
-          if (orgParentSnap.exists) {
+          // a parent whose record is in the centre's archive is no longer connected to it
+          if (isActiveOrgParent(orgParentSnap)) {
             const parentData = orgParentSnap.data()!
             const specialistId = parentData.linkedSpecialistUid || null
             let specialistName: string | null = null

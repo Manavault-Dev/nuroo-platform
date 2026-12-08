@@ -180,7 +180,21 @@ export async function requireChildAccess(
   }
 
   if (role === 'org_admin') {
-    if (!assignmentSnap.exists || assignmentSnap.data()?.assigned !== true) {
+    const child = assignmentSnap.exists ? assignmentSnap.data() : undefined
+    // A child in the archive: its administrators read the history; nothing is added to it.
+    const branch = (memberData.branchId as string | null | undefined) ?? null
+    if (
+      child?.assigned === false &&
+      child.isDemo !== true &&
+      (!branch || (child.branchId ?? null) === branch)
+    ) {
+      if (request.method === 'GET') return resolvedChildId
+      return reply.code(409).send({
+        error: 'Ребёнок в архиве: верните его, чтобы вносить изменения',
+        code: 'CHILD_ARCHIVED',
+      }) as never
+    }
+    if (child?.assigned !== true) {
       return reply.code(404).send({ error: 'Child not assigned to this organization' }) as never
     }
 

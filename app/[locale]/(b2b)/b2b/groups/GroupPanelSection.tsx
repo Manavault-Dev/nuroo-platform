@@ -10,23 +10,25 @@ export function GroupPanelSection({ ctx }: { ctx: GroupsCtx }) {
   const {
     assignmentDetail,
     canManageGroup,
+    canManageMembers,
+    disconnectParent,
     disconnecting,
     groupAssignments,
     groupDetailLoading,
     groupPanelTab,
-    groupParents,
     handleDeleteAssignment,
     handleDeleteGroup,
-    handleDisconnect,
-    handleOpenAddParent,
-    handleRemoveParent,
     handleSelectAssignment,
     handleToggleAssignmentStatus,
     isOrgAdmin,
     locale,
+    members,
+    openAddChildren,
     openAssignFromLibraryModal,
     openEditGroupModal,
     prefetchAssignment,
+    removeChild,
+    removingChild,
     selectedGroup,
     setAssignmentDetail,
     setGroupPanelTab,
@@ -116,7 +118,7 @@ export function GroupPanelSection({ ctx }: { ctx: GroupsCtx }) {
                 {
                   key: 'members' as const,
                   label: t('tabMembers'),
-                  count: groupParents.length,
+                  count: members.length,
                   icon: Users,
                 },
               ].map(({ key, label, count, icon: Icon }) => (
@@ -139,13 +141,14 @@ export function GroupPanelSection({ ctx }: { ctx: GroupsCtx }) {
                   )}
                 </button>
               ))}
-              {groupPanelTab === 'members' && canManageGroup(selectedGroup) && (
+              {groupPanelTab === 'members' && canManageMembers(selectedGroup) && (
                 <button
-                  onClick={handleOpenAddParent}
+                  type="button"
+                  onClick={() => void openAddChildren()}
                   className="ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-gray-800 rounded-lg hover:bg-gray-900 transition-colors my-2"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
-                  {t('addMember')}
+                  {t('addChildren')}
                 </button>
               )}
             </div>
@@ -174,13 +177,15 @@ export function GroupPanelSection({ ctx }: { ctx: GroupsCtx }) {
               ) : (
                 <MembersTab
                   t={t}
-                  parents={groupParents}
+                  members={members}
                   selectedGroup={selectedGroup}
                   isOrgAdmin={isOrgAdmin}
-                  canManage={canManageGroup(selectedGroup)}
+                  canManage={canManageMembers(selectedGroup)}
+                  removing={removingChild}
                   disconnecting={disconnecting}
-                  onRemove={handleRemoveParent}
-                  onDisconnect={handleDisconnect}
+                  onRemove={(child) => void removeChild(child)}
+                  onDisconnect={(child) => void disconnectParent(child)}
+                  onAdd={() => void openAddChildren()}
                 />
               )}
             </div>

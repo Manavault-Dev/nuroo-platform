@@ -1,11 +1,13 @@
 import type { Firestore } from 'firebase-admin/firestore'
 
+import { childIdsOfGroup } from '../groups/groupRoster.js'
+
 /**
  * News for parents ("org posts").
  *
  * One collection — organizations/{orgId}/posts — with an explicit audience:
  *   - organization : every family connected to the organization
- *   - group        : families of one group (specialists/{owner}/groups/{id})
+ *   - group        : families whose child is in one group (specialists/{owner}/groups/{id})
  *   - child        : the family of one child
  *
  * Visibility is decided here, on the backend, for every read. The client never
@@ -31,6 +33,37 @@ export interface PostDoc {
   createdAt: Date
   updatedAt: Date
   deletedAt: Date | null
+  /** shown above the rest and never ages into the archive */
+  pinned?: boolean
+  pinnedAt?: Date | null
+  /** put into the archive by hand (older posts go there by themselves) */
+  archivedAt?: Date | null
+  archivedBy?: string | null
+}
+
+// ── Archive ───────────────────────────────────────────────────────────────────
+
+/** A post leaves the feed for the archive this long after it was published, unless pinned. */
+export const ARCHIVE_AFTER_DAYS = 90
+/** How many posts an organization can keep pinned at once. */
+export const MAX_PINNED = 5
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Posts published before this moment have aged into the archive. */
+export function archiveCutoff(now: Date = new Date()): Date {
+  return new Date(now.getTime() - ARCHIVE_AFTER_DAYS * DAY_MS)
+}
+
+export function isPinned(data: FirebaseFirestore.DocumentData): boolean {
+  return data.pinned === true
+}
+
+/** In the archive: put there by hand, or old and not pinned. Deleted posts are neither. */
+export function isArchived(data: FirebaseFirestore.DocumentData, now: Date = new Date()): boolean {
+  if (data.archivedAt) return true
+  if (isPinned(data)) return false
+  return toDate(data.createdAt).getTime() < archiveCutoff(now).getTime()
 }
 
 /** A photo or video of a post: an id, its size and kind — never a URL. */
@@ -61,6 +94,8 @@ export interface PostView {
   authorRole: PostDoc['authorRole']
   createdAt: string
   updatedAt: string
+  pinned: boolean
+  archived: boolean
 }
 
 export const REACTION_TYPES = ['heart', 'like', 'clap'] as const
@@ -81,7 +116,7 @@ export function cleanCounts(raw: unknown): ReactionCounts {
 
 export const postsPath = (orgId: string) => `organizations/${orgId}/posts`
 
-function toDate(value: unknown): Date {
+export function toDate(value: unknown): Date {
   if (value instanceof Date) return value
   const maybe = value as { toDate?: () => Date } | null | undefined
   if (maybe && typeof maybe.toDate === 'function') return maybe.toDate()
@@ -101,6 +136,8 @@ export function toPostView(id: string, data: FirebaseFirestore.DocumentData): Po
     authorRole: data.authorRole,
     createdAt: toDate(data.createdAt).toISOString(),
     updatedAt: toDate(data.updatedAt).toISOString(),
+    pinned: isPinned(data),
+    archived: isArchived(data),
   }
 }
 
@@ -205,16 +242,19 @@ export async function canParentSee(
       let lookup = ctx.groupMember.get(key)
       if (!lookup) {
         lookup = (async () => {
-          const [groupSnap, memberSnap] = await Promise.all([
-            db.doc(`specialists/${audience.groupOwnerId}/groups/${audience.groupId}`).get(),
-            db
-              .doc(
-                `specialists/${audience.groupOwnerId}/groups/${audience.groupId}/parents/${ctx.uid}`
-              )
-              .get(),
-          ])
+          const groupSnap = await db
+            .doc(`specialists/${audience.groupOwnerId}/groups/${audience.groupId}`)
+            .get()
           // The group must belong to THIS organization.
-          return groupSnap.exists && groupSnap.data()?.orgId === orgId && memberSnap.exists
+          if (!groupSnap.exists || groupSnap.data()?.orgId !== orgId) return false
+          // A family is in a group through its child.
+          const members = await childIdsOfGroup(
+            db,
+            audience.groupOwnerId,
+            audience.groupId,
+            groupSnap.data()
+          )
+          return members.some((id) => ctx.childIds.has(id))
         })()
         ctx.groupMember.set(key, lookup)
       }
@@ -256,6 +296,10 @@ export async function pagePosts<T = PostView>(
     visible: (data: FirebaseFirestore.DocumentData) => Promise<boolean>
     /** how to present an item; parents get the default (no audience details) */
     view?: (id: string, data: FirebaseFirestore.DocumentData) => T
+    /** posts published before this are not looked at (the feed stops where the archive begins) */
+    since?: Date
+    /** without a cursor, start with the posts published before this (the archive begins there) */
+    before?: Date
   }
 ): Promise<{ items: T[]; nextCursor: string | null }> {
   const BATCH = 30
@@ -270,11 +314,16 @@ export async function pagePosts<T = PostView>(
   for (let i = 0; i < MAX_BATCHES && items.length <= opts.limit && !exhausted; i++) {
     let query = db.collection(postsPath(orgId)).orderBy('createdAt', 'desc')
     if (last) query = query.startAfter(new Date(last.t))
+    else if (opts.before) query = query.startAfter(opts.before)
     const snap = await query.limit(BATCH).get()
     if (snap.docs.length < BATCH) exhausted = true
 
     for (const doc of snap.docs) {
       const data = doc.data()
+      if (opts.since && toDate(data.createdAt).getTime() < opts.since.getTime()) {
+        exhausted = true
+        break
+      }
       lastScanned = { createdAt: toDate(data.createdAt), id: doc.id }
       if (await opts.visible(data)) {
         items.push(present(doc.id, data))
@@ -299,6 +348,99 @@ export async function pagePosts<T = PostView>(
   return { items: page, nextCursor }
 }
 
+/**
+ * The pinned posts `visible` lets through, the most recently pinned first. They head the
+ * first page of the feed; the pages themselves skip them.
+ */
+export async function pinnedPosts<T = PostView>(
+  db: Firestore,
+  orgId: string,
+  opts: {
+    visible: (data: FirebaseFirestore.DocumentData) => Promise<boolean>
+    view?: (id: string, data: FirebaseFirestore.DocumentData) => T
+  }
+): Promise<T[]> {
+  const present = opts.view ?? ((id, data) => toPostView(id, data) as unknown as T)
+  const snap = await db.collection(postsPath(orgId)).where('pinned', '==', true).get()
+  const docs = snap.docs
+    .map((d) => ({ id: d.id, data: d.data() }))
+    .filter((d) => !d.data.deletedAt && !d.data.archivedAt)
+    .sort(
+      (a, b) =>
+        toDate(b.data.pinnedAt ?? b.data.createdAt).getTime() -
+        toDate(a.data.pinnedAt ?? a.data.createdAt).getTime()
+    )
+  const out: T[] = []
+  for (const d of docs) if (await opts.visible(d.data)) out.push(present(d.id, d.data))
+  return out
+}
+
+/**
+ * Posts put away by hand before they were old enough to age out, newest first. They are newer
+ * than every aged post, so they head the archive. Archived after the cutoff means published
+ * after it too, so one range on `archivedAt` finds them all (no extra index).
+ */
+async function archivedEarly<T>(
+  db: Firestore,
+  orgId: string,
+  cutoff: Date,
+  visible: (data: FirebaseFirestore.DocumentData) => Promise<boolean>,
+  present: (id: string, data: FirebaseFirestore.DocumentData) => T
+): Promise<T[]> {
+  const snap = await db.collection(postsPath(orgId)).where('archivedAt', '>=', cutoff).get()
+  const docs = snap.docs
+    .map((d) => ({ id: d.id, data: d.data() }))
+    .filter((d) => toDate(d.data.createdAt).getTime() >= cutoff.getTime())
+    .sort((a, b) => toDate(b.data.createdAt).getTime() - toDate(a.data.createdAt).getTime())
+  const out: T[] = []
+  for (const d of docs) if (await visible(d.data)) out.push(present(d.id, d.data))
+  return out
+}
+
+export type FeedSection = 'feed' | 'archive'
+
+/**
+ * One page of the feed or of the archive.
+ *   feed    : pinned posts first (on the first page), then the posts younger than the cutoff
+ *   archive : posts put away by hand early (on the first page), then the posts older than
+ *             the cutoff that nobody pinned. Reading starts at the cutoff: however much was
+ *             published lately, the first page of the archive is never an empty one.
+ */
+export async function pageSection<T = PostView>(
+  db: Firestore,
+  orgId: string,
+  section: FeedSection,
+  opts: {
+    limit: number
+    cursor?: string
+    visible: (data: FirebaseFirestore.DocumentData) => Promise<boolean>
+    view?: (id: string, data: FirebaseFirestore.DocumentData) => T
+  }
+): Promise<{ items: T[]; nextCursor: string | null }> {
+  const now = new Date()
+  if (section === 'archive') {
+    const cutoff = archiveCutoff(now)
+    const visible = async (data: FirebaseFirestore.DocumentData) =>
+      !data.deletedAt && isArchived(data, now) && opts.visible(data)
+    const present = opts.view ?? ((id, data) => toPostView(id, data) as unknown as T)
+    const [early, page] = await Promise.all([
+      opts.cursor ? Promise.resolve([] as T[]) : archivedEarly(db, orgId, cutoff, visible, present),
+      pagePosts(db, orgId, { ...opts, before: cutoff, visible }),
+    ])
+    return { items: [...early, ...page.items], nextCursor: page.nextCursor }
+  }
+  const [pinned, page] = await Promise.all([
+    opts.cursor ? Promise.resolve([] as T[]) : pinnedPosts(db, orgId, opts),
+    pagePosts(db, orgId, {
+      ...opts,
+      since: archiveCutoff(now),
+      visible: async (data) =>
+        !data.deletedAt && !data.archivedAt && !isPinned(data) && opts.visible(data),
+    }),
+  ])
+  return { items: [...pinned, ...page.items], nextCursor: page.nextCursor }
+}
+
 // ── Recipients (notifications) ────────────────────────────────────────────────
 
 export async function resolveRecipients(
@@ -314,19 +456,18 @@ export async function resolveRecipients(
       : []
   }
 
-  // Parents who are connected to the organization right now (revoked ones are not).
+  // Parents who are connected to the organization right now (revoked ones are not), by child.
   const childrenSnap = await db.collection(`organizations/${orgId}/children`).get()
-  const connected = new Set<string>()
+  const parentOf = new Map<string, string>()
   for (const d of childrenSnap.docs) {
     const data = d.data()
     if (data.assigned === true && typeof data.parentUserId === 'string' && data.parentUserId) {
-      connected.add(data.parentUserId)
+      parentOf.set(d.id, data.parentUserId)
     }
   }
-  if (audience.type === 'organization') return [...connected]
+  if (audience.type === 'organization') return [...new Set(parentOf.values())]
 
-  const groupParents = await db
-    .collection(`specialists/${audience.groupOwnerId}/groups/${audience.groupId}/parents`)
-    .get()
-  return groupParents.docs.map((d) => d.id).filter((uid) => connected.has(uid))
+  // The parents of the group's children; a child with no parent yet has no one to tell.
+  const members = await childIdsOfGroup(db, audience.groupOwnerId, audience.groupId)
+  return [...new Set(members.map((id) => parentOf.get(id)).filter((uid): uid is string => !!uid))]
 }

@@ -1,4 +1,4 @@
-import type { Assignment, ContentRoadmapItem, ContentTaskItem, Parent } from './types'
+import type { Assignment, ContentRoadmapItem, ContentTaskItem } from './types'
 
 export function mapAssignmentsFromHistory(
   raw: any[],
@@ -38,19 +38,5 @@ export function mapContentRoadmaps(roadmaps: any[], noNameLabel: string): Conten
     taskIds: Array.isArray(r.taskIds)
       ? r.taskIds
       : r.steps?.map((s: any) => s.taskId).filter(Boolean) || [],
-  }))
-}
-
-export function mapConnectionsToParents(connections: any[], unnamedLabel: string): Parent[] {
-  return connections.map((c: any) => ({
-    parentUserId: c.parentUserId,
-    name: c.parentName || unnamedLabel,
-    email: c.parentEmail || null,
-    children: (c.children || []).map((ch: any) => ({
-      id: ch.childId || ch.id,
-      name: ch.childName || ch.name || unnamedLabel,
-      age: ch.childAge || ch.age,
-    })),
-    addedAt: null,
   }))
 }

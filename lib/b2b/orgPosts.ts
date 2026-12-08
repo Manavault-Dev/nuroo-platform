@@ -83,6 +83,10 @@ export interface OrgPost {
   authorRole: 'org_admin' | 'specialist'
   createdAt: string
   updatedAt: string
+  /** heads the feed and never ages into the archive */
+  pinned?: boolean
+  /** in the archive: put there by hand, or older than 90 days and not pinned */
+  archived?: boolean
 }
 
 export interface OrgPostPage {
@@ -137,26 +141,6 @@ export function photoProblem(file: { type: string; size: number }): PhotoProblem
   if (!PHOTO_TYPES.includes(file.type)) return 'type'
   if (file.size > MAX_PHOTO_BYTES) return 'size'
   return null
-}
-
-export interface PhotoEligibility {
-  eligible: boolean
-  total: number
-  missing: number
-}
-
-export interface PhotoConsentChild {
-  id: string
-  name: string
-  granted: boolean
-  recordedAt: string | null
-  note: string | null
-}
-
-export interface PhotoConsents {
-  children: PhotoConsentChild[]
-  total: number
-  granted: number
 }
 
 export interface AudienceGroup {

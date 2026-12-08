@@ -1,4 +1,5 @@
 import type { ApiCoreCtor } from '../core'
+import type { GroupCandidate } from '../types/children'
 import { cache } from '../core'
 
 export function withGroupsApi<TBase extends ApiCoreCtor>(Base: TBase) {
@@ -102,23 +103,31 @@ export function withGroupsApi<TBase extends ApiCoreCtor>(Base: TBase) {
       return this.request<{ ok: boolean }>(`/orgs/${orgId}/groups/${groupId}`, { method: 'DELETE' })
     }
 
-    async addParentToGroup(
-      orgId: string,
-      groupId: string,
-      parentUserId: string,
-      childIds?: string[]
-    ) {
-      cache.invalidate(`group:${orgId}:${groupId}`)
-      return this.request<{ ok: boolean }>(`/orgs/${orgId}/groups/${groupId}/parents`, {
-        method: 'POST',
-        body: JSON.stringify({ parentUserId, childIds }),
-      })
+    /** The centre's children that can be put in a group (those in it marked). */
+    async getGroupCandidates(orgId: string, groupId: string, ownerId?: string) {
+      const query = ownerId ? `?ownerId=${encodeURIComponent(ownerId)}` : ''
+      return this.request<{ children: GroupCandidate[] }>(
+        `/orgs/${orgId}/groups/${groupId}/candidates${query}`
+      )
     }
 
-    async removeParentFromGroup(orgId: string, groupId: string, parentUserId: string) {
+    /** Puts children in a group, with or without a connected parent. */
+    async addChildrenToGroup(orgId: string, groupId: string, childIds: string[], ownerId?: string) {
       cache.invalidate(`group:${orgId}:${groupId}`)
-      return this.request<{ ok: boolean }>(
-        `/orgs/${orgId}/groups/${groupId}/parents/${parentUserId}`,
+      cache.invalidate(`groups:${orgId}`)
+      return this.request<{ ok: boolean; added: number }>(
+        `/orgs/${orgId}/groups/${groupId}/children`,
+        { method: 'POST', body: JSON.stringify({ childIds, ...(ownerId ? { ownerId } : {}) }) }
+      )
+    }
+
+    /** Takes a child out of a group; it stays at the centre. */
+    async removeChildFromGroup(orgId: string, groupId: string, childId: string, ownerId?: string) {
+      cache.invalidate(`group:${orgId}:${groupId}`)
+      cache.invalidate(`groups:${orgId}`)
+      const query = ownerId ? `?ownerId=${encodeURIComponent(ownerId)}` : ''
+      return this.request<{ ok: boolean; removed: boolean }>(
+        `/orgs/${orgId}/groups/${groupId}/children/${encodeURIComponent(childId)}${query}`,
         { method: 'DELETE' }
       )
     }

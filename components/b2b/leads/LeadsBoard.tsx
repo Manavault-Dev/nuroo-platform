@@ -193,7 +193,7 @@ export function LeadsBoard() {
       )}
 
       {/* Branch filter */}
-      {branches.length > 0 && (
+      {branches.length > 1 && (
         <div className="mb-4 flex items-center gap-2">
           <span className="text-sm text-gray-500">{t('branchLabel')}</span>
           <select

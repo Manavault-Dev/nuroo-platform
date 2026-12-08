@@ -385,7 +385,7 @@ export default function TeamPage() {
                       </div>
                       {!isCurrentUser && (
                         <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap md:w-auto md:justify-end">
-                          {branches.length > 0 && (
+                          {branches.length > 1 && (
                             <div className="flex gap-1.5 items-center">
                               <select
                                 value={member.branchId ?? ''}

@@ -5,6 +5,7 @@ import { type Branch } from '@/lib/b2b/api'
 import { X, Save, Loader2 } from 'lucide-react'
 import { Modal, ModalBody } from '@/components/ui/Modal'
 import { LeadsT } from '@/components/b2b/leads/leadsModel'
+import { soleBranchId } from '@/lib/b2b/branches'
 
 export function NewLeadModal({
   branches,
@@ -26,7 +27,7 @@ export function NewLeadModal({
   t: LeadsT
 }) {
   const [form, setForm] = useState({
-    branchId: '',
+    branchId: soleBranchId(branches),
     parentName: '',
     phone: '',
     email: '',
@@ -117,7 +118,7 @@ export function NewLeadModal({
               className="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400"
             />
           </div>
-          {branches.length > 0 && (
+          {branches.length > 1 && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 {t('newLead.branchLabel')}

@@ -1,11 +1,11 @@
 import admin from 'firebase-admin'
 import { dispatch } from '../../modules/notifications/index.js'
+import { childIdsOfGroup } from './groupRoster.js'
 
 export const DEFAULT_GROUP_COLOR = '#6366f1'
 
 export const COLLECTIONS = {
   SPECIALIST_GROUPS: (uid: string) => `specialists/${uid}/groups`,
-  GROUP_PARENTS: (uid: string, groupId: string) => `specialists/${uid}/groups/${groupId}/parents`,
   ORG_CHILDREN: (orgId: string) => `organizations/${orgId}/children`,
   ORG_MEMBERS: (orgId: string) => `organizations/${orgId}/members`,
   SPECIALISTS: 'specialists',
@@ -92,18 +92,44 @@ export async function fetchAllOrgGroups(
   return result
 }
 
-export async function countGroupParents(
+/** The centre's roster as the groups need it: each child on it, and its parent if connected. */
+export async function loadRosterParents(
   db: admin.firestore.Firestore,
-  uid: string,
-  groupId: string
-) {
-  const parentsSnapshot = await db.collection(COLLECTIONS.GROUP_PARENTS(uid, groupId)).get()
-  return parentsSnapshot.docs.length
+  orgId: string
+): Promise<Map<string, string | null>> {
+  const snap = await db
+    .collection(COLLECTIONS.ORG_CHILDREN(orgId))
+    .where('assigned', '==', true)
+    .get()
+  return new Map(
+    snap.docs.map((d) => {
+      const parent = d.data().parentUserId
+      return [d.id, typeof parent === 'string' && parent ? parent : null]
+    })
+  )
+}
+
+/**
+ * How many children a group has (those on the roster), and how many families its news
+ * reaches (their connected parents).
+ */
+export async function countGroupMembers(
+  db: admin.firestore.Firestore,
+  ownerId: string,
+  groupId: string,
+  roster: Map<string, string | null>,
+  group?: admin.firestore.DocumentData
+): Promise<{ childCount: number; parentCount: number }> {
+  const members = (await childIdsOfGroup(db, ownerId, groupId, group)).filter((id) =>
+    roster.has(id)
+  )
+  const parents = new Set(members.map((id) => roster.get(id)).filter(Boolean))
+  return { childCount: members.length, parentCount: parents.size }
 }
 
 export function transformGroup(
   doc: admin.firestore.QueryDocumentSnapshot,
-  parentCount: number,
+  counts: { childCount: number; parentCount: number },
   owner?: { ownerId: string; ownerName: string }
 ) {
   const data = doc.data()
@@ -113,7 +139,9 @@ export function transformGroup(
     description: data.description || null,
     color: data.color || DEFAULT_GROUP_COLOR,
     orgId: data.orgId,
-    parentCount,
+    childCount: counts.childCount,
+    /** families the group's news reaches */
+    parentCount: counts.parentCount,
     lastAssignedAt: data.lastAssignedAt?.toDate?.()?.toISOString() || null,
     lastAssignedTaskTitles: (data.lastAssignedTaskTitles as string[] | undefined) || null,
     createdAt: data.createdAt?.toDate?.()?.toISOString() || null,
@@ -309,18 +337,18 @@ export async function assignTasksToGroup(
     throw Object.assign(new Error('No valid content tasks found'), { statusCode: 400 })
   }
 
-  const parentsSnap = await db.collection(COLLECTIONS.GROUP_PARENTS(ownerId, groupId)).get()
-  const childIdSet = new Set<string>()
-  for (const parentDoc of parentsSnap.docs) {
-    const childIds = (parentDoc.data().childIds as string[]) || []
-    childIds.forEach((id) => childIdSet.add(id))
-  }
+  // Every child of the group on the centre's roster, whether or not a parent has connected:
+  // the homework waits in the child's record for the day they do.
+  const members = await childIdsOfGroup(db, ownerId, groupId)
+  const onRoster = members.length
+    ? await db.getAll(...members.map((id) => db.doc(`${COLLECTIONS.ORG_CHILDREN(orgId)}/${id}`)))
+    : []
+  const childIds = onRoster.filter((s) => s.exists && s.data()?.assigned === true).map((s) => s.id)
 
-  if (childIdSet.size === 0) {
+  if (childIds.length === 0) {
     throw Object.assign(new Error('No children in this group'), { statusCode: 400 })
   }
 
-  const childIds = Array.from(childIdSet)
   const now = admin.firestore.Timestamp.fromDate(new Date())
   const BATCH_SIZE = 400
   let tasksCreated = 0

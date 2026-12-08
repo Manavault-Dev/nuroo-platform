@@ -14,9 +14,15 @@
     display: none;
   }
 
+  /*
+   * Sideways overflow is cut with `clip`, not `hidden`: `hidden` turns the element into a
+   * scroll container that never scrolls, and then nothing inside can be `position: sticky`.
+   * `hidden` stays first for browsers without `clip` (Safari before 16).
+   */
   html {
     scroll-behavior: smooth;
     overflow-x: hidden;
+    overflow-x: clip;
     padding-left: env(safe-area-inset-left, 0);
     padding-right: env(safe-area-inset-right, 0);
   }
@@ -26,7 +32,14 @@
     -moz-osx-font-smoothing: grayscale;
     padding-bottom: env(safe-area-inset-bottom, 0);
     overflow-x: hidden;
+    overflow-x: clip;
     min-width: 0;
+  }
+
+  /* the same cut for a layout wrapper (see html above) */
+  .clip-x {
+    overflow-x: hidden;
+    overflow-x: clip;
   }
 }
 
@@ -296,12 +309,14 @@
   @media (max-width: 768px) {
     body {
       overflow-x: hidden;
+      overflow-x: clip;
     }
   }
 
   section {
     min-width: 0;
     overflow-x: hidden;
+    overflow-x: clip;
   }
 }
 

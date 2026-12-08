@@ -8,7 +8,7 @@ import { GroupPanelSection } from './GroupPanelSection'
 import { AssignmentDetailSection } from './AssignmentDetailSection'
 import { GroupFormModal } from './GroupFormModal'
 import { AssignFromLibraryModal } from './AssignFromLibraryModal'
-import { AddParentModal } from './AddParentModal'
+import { AddChildrenModal } from './AddChildrenModal'
 import { InviteCodeModal } from './InviteCodeModal'
 import { GradeModal } from './GradeModal'
 import { LightboxSection } from './LightboxSection'
@@ -141,7 +141,7 @@ export default function GroupsPage() {
 
       <AssignFromLibraryModal ctx={ctx} />
 
-      <AddParentModal ctx={ctx} />
+      <AddChildrenModal ctx={ctx} />
 
       <InviteCodeModal ctx={ctx} />
 

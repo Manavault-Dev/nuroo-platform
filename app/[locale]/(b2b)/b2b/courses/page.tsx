@@ -318,7 +318,7 @@ export default function CoursesPage() {
         </div>
       )}
 
-      {branches.length > 0 && (
+      {branches.length > 1 && (
         <div className="mb-5 flex w-fit items-center gap-2 rounded-2xl border border-gray-100 bg-white px-4 py-2 shadow-sm">
           <GitBranch className="w-4 h-4 text-purple-500" />
           <span className="text-sm text-gray-500">Филиал:</span>

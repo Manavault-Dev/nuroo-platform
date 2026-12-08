@@ -7,6 +7,7 @@ import type {
   InvoiceStatus,
 } from './providers/PaymentProvider.interface.js'
 import { config } from '../../config/index.js'
+import { providerPaymentData, providerPaymentId } from './invoicePayments.js'
 import { recordInvoiceEvent } from './invoiceEvents.js'
 import { onInvoicePaid } from './invoiceSourceHooks.js'
 import { resolveSourceType, type InvoiceSourceType } from './invoiceSource.js'
@@ -35,6 +36,8 @@ export interface InvoiceDoc {
   sourceType: InvoiceSourceType
   /** the booking, course or event it is for, when there is one */
   sourceId?: string
+  /** set on a one-time charge that is an entry fee */
+  chargeKind?: 'entry_fee'
   /** money given back, newest last; the invoice itself stays paid */
   refunds: Refund[]
   /** the child's name when the invoice was made, for a child the organization does not list */
@@ -42,7 +45,15 @@ export interface InvoiceDoc {
   createdBy: string
   createdAt: Date
   updatedAt: Date
+  /** the day it was paid in full; absent while something is still owed */
   paidAt?: Date
+  /**
+   * What has been paid so far (a part, or all). Invoices paid through Finik before payments were
+   * recorded one by one read as paid in full.
+   */
+  paidAmount: number
+  /** its payments are rows of the payments ledger; false for an invoice paid before the ledger */
+  ledger: boolean
 }
 
 function parseRefunds(raw: unknown): Refund[] {
@@ -83,12 +94,16 @@ export function docToInvoice(
     provider: d.provider ?? undefined,
     sourceType: resolveSourceType(d),
     sourceId: d.sourceId ?? undefined,
+    chargeKind: d.chargeKind === 'entry_fee' ? 'entry_fee' : undefined,
     refunds: parseRefunds(d.refunds),
     childName: d.childName ?? undefined,
     createdBy: d.createdBy,
     createdAt: d.createdAt?.toDate() ?? new Date(),
     updatedAt: d.updatedAt?.toDate() ?? new Date(),
     paidAt: d.paidAt?.toDate() ?? undefined,
+    paidAmount:
+      typeof d.paidAmount === 'number' ? d.paidAmount : d.status === 'paid' ? d.amount : 0,
+    ledger: d.ledger === true,
   }
 }
 
@@ -284,6 +299,9 @@ export async function cancelInvoice(
   if (!['pending', 'upcoming', 'overdue'].includes(invoice.status)) {
     throw new Error(`Cannot cancel invoice with status: ${invoice.status}`)
   }
+  if (invoice.paidAmount > 0) {
+    throw new Error('Cannot cancel an invoice that has payments: take the payments back first')
+  }
 
   const provider = await getOrgPaymentProvider(db, orgId, 'finik')
   if (provider && invoice.providerPaymentId) {
@@ -366,6 +384,13 @@ export async function updateInvoiceStatus(
   if (status === 'paid') {
     // Default to server time if caller does not supply paidAt
     updates.paidAt = paidAt ?? new Date()
+    // The money goes into the payments ledger first, under an id fixed for this invoice: if
+    // the next write fails and the provider reports again, the same row is written, not a second.
+    await db
+      .doc(`organizations/${orgId}/payments/${providerPaymentId(invoiceId)}`)
+      .set(providerPaymentData(existing, updates.paidAt as Date, transactionId))
+    updates.paidAmount = existing.amount
+    updates.ledger = true
   }
 
   await db.doc(`organizations/${orgId}/invoices/${invoiceId}`).update(updates)

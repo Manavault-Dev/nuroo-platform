@@ -12,16 +12,12 @@ import type {
   ContentRoadmapItem,
   ContentTaskItem,
   Group,
-  Parent,
+  GroupChild,
   Submission,
 } from './types'
-import {
-  mapAssignmentsFromHistory,
-  mapConnectionsToParents,
-  mapContentRoadmaps,
-  mapContentTasks,
-} from './mappers'
+import { mapAssignmentsFromHistory, mapContentRoadmaps, mapContentTasks } from './mappers'
 import { useAlert } from '@/components/ui/AlertDialog'
+import { useGroupMembers } from './useGroupMembers'
 
 export function useGroupsPage() {
   const t = useTranslations('b2b.pages.groups')
@@ -39,7 +35,6 @@ export function useGroupsPage() {
 
   // Group panel (right drawer)
   const [selectedGroup, setSelectedGroup] = useState<Group | null>(null)
-  const [groupParents, setGroupParents] = useState<Parent[]>([])
   const [groupAssignments, setGroupAssignments] = useState<Assignment[]>([])
   const [groupDetailLoading, setGroupDetailLoading] = useState(false)
   const [groupPanelTab, setGroupPanelTab] = useState<'assignments' | 'members'>('assignments')
@@ -92,14 +87,6 @@ export function useGroupsPage() {
   const [newTaskMediaFile, setNewTaskMediaFile] = useState<File | null>(null)
   const [newTaskUploadProgress, setNewTaskUploadProgress] = useState(0)
 
-  // Parent management
-  const [showAddParentModal, setShowAddParentModal] = useState(false)
-  const [availableParents, setAvailableParents] = useState<Parent[]>([])
-  const [selectedParentId, setSelectedParentId] = useState('')
-  const [parentSearchQuery, setParentSearchQuery] = useState('')
-  const [loadingParents, setLoadingParents] = useState(false)
-  const [disconnecting, setDisconnecting] = useState<string | null>(null)
-
   // Invite
   const [showInviteModal, setShowInviteModal] = useState(false)
   const [inviteCode, setInviteCode] = useState<string | null>(null)
@@ -116,6 +103,22 @@ export function useGroupsPage() {
     },
     [profile?.uid]
   )
+
+  // The children of the open group
+  const members = useGroupMembers({
+    orgId,
+    selectedGroup,
+    isOrgAdmin,
+    canManageGroup,
+    t,
+    showToast,
+    confirm,
+    onCounts: (groupId, counts) => {
+      setGroups((prev) => prev.map((g) => (g.id === groupId ? { ...g, ...counts } : g)))
+      setSelectedGroup((prev) => (prev && prev.id === groupId ? { ...prev, ...counts } : prev))
+    },
+  })
+  const { setMembers } = members
 
   // ─── Auth ───────────────────────────────────────────────────────────────────
 
@@ -148,7 +151,7 @@ export function useGroupsPage() {
       setSelectedGroup(group)
       setGroupPanelTab('assignments')
       setGroupDetailLoading(true)
-      setGroupParents([])
+      setMembers([])
       setGroupAssignments([])
       setAssignmentDetail(null)
       try {
@@ -158,7 +161,7 @@ export function useGroupsPage() {
             .getGroupAssignments(orgId, group.id, group.ownerId)
             .catch(() => ({ assignments: [] })),
         ])
-        setGroupParents(detailData.group?.parents || [])
+        setMembers((detailData.group?.children as GroupChild[] | undefined) ?? [])
         const raw = historyData.assignments || []
         const mapped = mapAssignmentsFromHistory(raw, t('assignmentDefaultTitle'))
         setGroupAssignments(mapped)
@@ -179,7 +182,7 @@ export function useGroupsPage() {
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
     },
-    [orgId, t]
+    [orgId, t, setMembers]
   )
 
   // ─── Task preview inside assignment detail ─────────────────────────────────
@@ -422,7 +425,7 @@ export function useGroupsPage() {
     })
   }
 
-  const totalChildren = groupParents.reduce((acc, p) => acc + p.children.length, 0)
+  const totalChildren = members.members.length
 
   const totalTasksToAssign = (() => {
     let n = selectedContentIds.size
@@ -535,66 +538,6 @@ export function useGroupsPage() {
     }
   }
 
-  // ─── Parent management ────────────────────────────────────────────────────────
-
-  const handleOpenAddParent = async () => {
-    if (!orgId) return
-    setLoadingParents(true)
-    try {
-      const data = await apiClient.getConnections(orgId)
-      setAvailableParents(mapConnectionsToParents(data.connections || [], t('unnamed')))
-      setShowAddParentModal(true)
-      setParentSearchQuery('')
-    } catch (e: unknown) {
-      showToast(e instanceof Error ? e.message : t('errorLoadParents'), 'error')
-    } finally {
-      setLoadingParents(false)
-    }
-  }
-
-  const handleAddParent = async () => {
-    if (!orgId || !selectedGroup || !selectedParentId) return
-    try {
-      await apiClient.addParentToGroup(orgId, selectedGroup.id, selectedParentId)
-      await handleSelectGroup(selectedGroup)
-      setShowAddParentModal(false)
-      setSelectedParentId('')
-      setParentSearchQuery('')
-      showToast(t('toastParentAdded'))
-    } catch (e: unknown) {
-      showToast(e instanceof Error ? e.message : t('errorGeneric'), 'error')
-    }
-  }
-
-  const handleRemoveParent = async (parentUserId: string) => {
-    if (!orgId || !selectedGroup) return
-    const confirmedRemoveParent = await confirm(t('confirmRemoveParent'))
-    if (!confirmedRemoveParent) return
-    try {
-      await apiClient.removeParentFromGroup(orgId, selectedGroup.id, parentUserId)
-      setGroupParents((prev) => prev.filter((p) => p.parentUserId !== parentUserId))
-      showToast(t('toastParentRemoved'))
-    } catch (e: unknown) {
-      showToast(e instanceof Error ? e.message : t('errorGeneric'), 'error')
-    }
-  }
-
-  const handleDisconnect = async (parentUserId: string) => {
-    if (!orgId || !isOrgAdmin) return
-    const confirmedDisconnect = await confirm(t('confirmDisconnectParent'))
-    if (!confirmedDisconnect) return
-    setDisconnecting(parentUserId)
-    try {
-      await apiClient.disconnectParent(orgId, parentUserId)
-      setGroupParents((prev) => prev.filter((p) => p.parentUserId !== parentUserId))
-      showToast(t('toastParentDisconnected'))
-    } catch (e: unknown) {
-      showToast(e instanceof Error ? e.message : t('errorGeneric'), 'error')
-    } finally {
-      setDisconnecting(null)
-    }
-  }
-
   const handleCreateInvite = async () => {
     if (!orgId) return
     setGeneratingInvite(true)
@@ -630,8 +573,6 @@ export function useGroupsPage() {
     confirm,
     selectedGroup,
     setSelectedGroup,
-    groupParents,
-    setGroupParents,
     groupAssignments,
     setGroupAssignments,
     groupDetailLoading,
@@ -696,18 +637,6 @@ export function useGroupsPage() {
     setNewTaskMediaFile,
     newTaskUploadProgress,
     setNewTaskUploadProgress,
-    showAddParentModal,
-    setShowAddParentModal,
-    availableParents,
-    setAvailableParents,
-    selectedParentId,
-    setSelectedParentId,
-    parentSearchQuery,
-    setParentSearchQuery,
-    loadingParents,
-    setLoadingParents,
-    disconnecting,
-    setDisconnecting,
     showInviteModal,
     setShowInviteModal,
     inviteCode,
@@ -739,10 +668,7 @@ export function useGroupsPage() {
     handleDeleteAssignment,
     handleToggleAssignmentStatus,
     handleSubmitGrade,
-    handleOpenAddParent,
-    handleAddParent,
-    handleRemoveParent,
-    handleDisconnect,
+    ...members,
     handleCreateInvite,
   }
 }
