@@ -48,6 +48,29 @@ export async function catalogFetch<T>(path: string, options?: RequestInit): Prom
   return res.json()
 }
 
+/** Downloads a file from a platform-admin endpoint and hands it to the browser to save. */
+export async function adminDownload(path: string, fallbackName: string): Promise<void> {
+  const token = await getIdToken()
+  if (!token) throw new Error('Нет сессии — войдите заново')
+  const res = await fetch(`${API_URL}${path}`, {
+    cache: 'no-store',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(body.error || res.statusText)
+  }
+  const named = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')
+  const url = URL.createObjectURL(await res.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = named?.[1] ?? fallbackName
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 /** Shrinks a photo in the browser so uploads stay small and fast. */
 export async function imageFileToDataUrl(file: File, maxSide = 1600, quality = 0.82) {
   const bitmap = await createImageBitmap(file)

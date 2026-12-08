@@ -19,8 +19,10 @@ import {
   Network,
   Settings,
   ShieldCheck,
+  TrendingUp,
   UserCheck,
   UserPlus,
+  UserX,
   UserRoundCheck,
   UsersRound,
   Users,
@@ -183,9 +185,24 @@ export function buildNavGroups({
         labelKey: 'System',
         items: [
           {
+            href: '/b2b/admin/metrics',
+            labelKey: 'Метрики',
+            icon: TrendingUp,
+          },
+          {
+            href: '/b2b/admin/revenue',
+            labelKey: 'Доходы',
+            icon: Wallet,
+          },
+          {
             href: '/b2b/admin/pulse',
             labelKey: 'Пульс',
             icon: Activity,
+          },
+          {
+            href: '/b2b/admin/accounts',
+            labelKey: 'Аккаунты',
+            icon: UserX,
           },
           {
             href: '/b2b/admin/system',

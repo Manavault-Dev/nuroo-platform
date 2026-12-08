@@ -20,6 +20,9 @@ import { systemDomain, notificationsDomain } from './domains/system/index.js'
 import { usersDomain } from './domains/users/index.js'
 import { meRoute } from './domains/users/me.routes.js'
 import { organizationsDomain } from './domains/organizations/index.js'
+import { platformMetricsDomain } from './domains/platformMetrics/index.js'
+import { platformAccountsDomain } from './domains/platformAccounts/index.js'
+import { recordUsefulRequest } from './domains/platformMetrics/usefulActions.js'
 import { invitationsDomain } from './domains/invitations/index.js'
 import { messagingDomain } from './domains/messaging/index.js'
 import { tasksDomain } from './domains/tasks/index.js'
@@ -254,6 +257,9 @@ async function buildServer() {
     applyPrivateCacheHeaders(request, reply)
   })
 
+  // A signed-in person's successful useful request counts towards the founder's activity metrics.
+  fastify.addHook('onResponse', recordUsefulRequest)
+
   // System routes (health, bootstrap) — no version prefix, needed by infra/load-balancers
   await fastify.register(systemDomain)
 
@@ -261,6 +267,8 @@ async function buildServer() {
   const v1Routes = [
     usersDomain,
     organizationsDomain,
+    platformMetricsDomain,
+    platformAccountsDomain,
     invitationsDomain,
     messagingDomain,
     tasksDomain,

@@ -169,7 +169,7 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
       adminView === 'platform' &&
       (pathForMatch === '/b2b' || pathForMatch === '/b2b/')
     ) {
-      router.replace('/b2b/admin/pulse')
+      router.replace('/b2b/admin/metrics')
     }
   }, [isPlatformAdmin, adminView, pathForMatch, router])
   const isEarlyAccess = billingData?.source === 'early_access'
