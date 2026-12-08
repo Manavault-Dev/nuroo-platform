@@ -27,6 +27,7 @@ export type ModalSize = keyof typeof SIZES
 const PRINT_CSS = `@media print {
   body > *:not([data-print-root]) { display: none !important; }
   [data-print-root] { position: static !important; display: block !important; padding: 0 !important; height: auto !important; }
+  [data-print-root] [data-print-frame] { position: static !important; display: block !important; padding: 0 !important; height: auto !important; }
   [data-print-root] [data-print-hide] { display: none !important; }
   [data-print-root] [data-print-sheet] { box-shadow: none !important; max-height: none !important; width: 100% !important; max-width: 100% !important; border-radius: 0 !important; }
 }`
@@ -58,8 +59,11 @@ function unlockPage() {
 
 /**
  * Keeps the window inside what is really visible. On a phone the on-screen keyboard and the
- * browser's own bars change the visible height (`vh` does not follow them), so the window is
- * fitted to the visual viewport: a sheet stays above the keyboard instead of sliding under it.
+ * browser's own bars change the visible height (`vh` does not follow them), so the frame that
+ * holds the window is fitted to the visual viewport: a sheet stays above the keyboard instead
+ * of sliding under it, and iOS has no reason to shift the whole screen. Browsers do not always
+ * report the keyboard's final size in one event (Chrome on iPhone), so the fit is repeated
+ * once the keyboard has finished moving.
  */
 function useFitToVisibleArea(ref: React.RefObject<HTMLDivElement | null>) {
   useEffect(() => {
@@ -71,14 +75,42 @@ function useFitToVisibleArea(ref: React.RefObject<HTMLDivElement | null>) {
       el.style.height = `${vv.height}px`
       el.style.bottom = 'auto'
     }
+    const timers: number[] = []
+    const fitAfterKeyboard = () => {
+      timers.splice(0).forEach(clearTimeout)
+      for (const ms of [100, 350, 700]) timers.push(window.setTimeout(fit, ms))
+    }
     fit()
     vv.addEventListener('resize', fit)
     vv.addEventListener('scroll', fit)
+    document.addEventListener('focusin', fitAfterKeyboard)
+    document.addEventListener('focusout', fitAfterKeyboard)
     return () => {
+      timers.forEach(clearTimeout)
       vv.removeEventListener('resize', fit)
       vv.removeEventListener('scroll', fit)
+      document.removeEventListener('focusin', fitAfterKeyboard)
+      document.removeEventListener('focusout', fitAfterKeyboard)
     }
   }, [ref])
+}
+
+/**
+ * On a phone, iOS draws the page itself — not the window, which is fixed to the visible area —
+ * under its see-through keyboard and browser bars. A white floor laid over the page there makes
+ * that strip read as the sheet carrying on, instead of a slice of the page showing through.
+ */
+function PageFloor({ layer }: { layer: string }) {
+  const view = window.innerHeight
+  return (
+    <div
+      data-print-hide
+      aria-hidden="true"
+      // same layer as the window and placed before it: over the page, under the window
+      className={clsx('pointer-events-none absolute inset-x-0 bg-white sm:hidden', layer)}
+      style={{ top: window.scrollY - view, height: view * 3 }}
+    />
+  )
 }
 
 export function Modal({
@@ -106,8 +138,8 @@ export function Modal({
   tall?: boolean
   children: ReactNode
 }) {
-  const root = useRef<HTMLDivElement>(null)
-  useFitToVisibleArea(root)
+  const frame = useRef<HTMLDivElement>(null)
+  useFitToVisibleArea(frame)
 
   useEffect(() => {
     lockPage()
@@ -126,36 +158,43 @@ export function Modal({
   if (typeof document === 'undefined') return null
 
   return createPortal(
-    <div
-      ref={root}
-      data-print-root={printable || undefined}
-      className={clsx(
-        'fixed inset-0 flex items-end justify-center overscroll-contain sm:items-center sm:p-4',
-        layer
-      )}
-    >
-      {printable && <style>{PRINT_CSS}</style>}
+    <>
+      <PageFloor layer={layer} />
       <div
-        data-print-hide={printable || undefined}
-        className="absolute inset-0 touch-none bg-black/40 backdrop-blur-sm"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-      <div
-        data-print-sheet={printable || undefined}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={labelledBy}
-        className={clsx(
-          // heights are shares of the visible area (see useFitToVisibleArea), not of `vh`
-          'relative flex max-h-[92%] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[90%] sm:rounded-3xl',
-          tall && 'h-[92%] sm:h-[min(52rem,90%)]',
-          SIZES[size]
-        )}
+        data-print-root={printable || undefined}
+        className={clsx('fixed inset-0 overscroll-contain', layer)}
       >
-        {children}
+        {printable && <style>{PRINT_CSS}</style>}
+        <div
+          data-print-hide={printable || undefined}
+          className="absolute inset-0 touch-none bg-black/40 backdrop-blur-sm"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+        <div
+          ref={frame}
+          data-print-frame={printable || undefined}
+          className="pointer-events-none absolute inset-0 flex items-end justify-center sm:items-center sm:p-4"
+        >
+          <div
+            data-print-sheet={printable || undefined}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={labelledBy}
+            className={clsx(
+              // heights are shares of the visible area (see useFitToVisibleArea), not of `vh`
+              // overflow-clip, not -hidden: iOS scrolls a hidden-overflow box to show a focused
+              // field, which slid the window's heading out of sight
+              'pointer-events-auto relative flex max-h-[92%] w-full flex-col overflow-clip rounded-t-3xl bg-white shadow-2xl sm:max-h-[90%] sm:rounded-3xl',
+              tall && 'h-[92%] sm:h-[min(52rem,90%)]',
+              SIZES[size]
+            )}
+          >
+            {children}
+          </div>
+        </div>
       </div>
-    </div>,
+    </>,
     document.body
   )
 }
