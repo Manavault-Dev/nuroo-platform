@@ -7,6 +7,7 @@
 import { ApiCore } from './core'
 import { withAccountApi } from './domains/account'
 import { withFinanceApi } from './domains/finance'
+import { withExpensesApi } from './domains/expenses'
 import { withChildrenApi } from './domains/children'
 import { withOrganizationApi } from './domains/organization'
 import { withNewsApi } from './domains/news'
@@ -24,18 +25,21 @@ export * from './types/children'
 export * from './types/organization'
 export * from './types/crm'
 export * from './types/finance'
+export * from './types/expenses'
 export * from './types/feed'
 export * from './types/content'
 
 const Composed = withAccountApi(
   withFinanceApi(
-    withChildrenApi(
-      withOrganizationApi(
-        withNewsApi(
-          withGroupsApi(
-            withAdminApi(
-              withContentApi(
-                withCrmApi(withFeedApi(withBookingsApi(withCohortsApi(withCoursesApi(ApiCore)))))
+    withExpensesApi(
+      withChildrenApi(
+        withOrganizationApi(
+          withNewsApi(
+            withGroupsApi(
+              withAdminApi(
+                withContentApi(
+                  withCrmApi(withFeedApi(withBookingsApi(withCohortsApi(withCoursesApi(ApiCore)))))
+                )
               )
             )
           )

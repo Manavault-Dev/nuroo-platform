@@ -1,9 +1,15 @@
 import type { ApiCoreCtor } from '../core'
 import { ApiError, cache } from '../core'
 import type {
-  AttendanceRecord,
+  AttendanceBoard,
+  DayStatus,
+  VacationInput,
+  VacationResult,
   BillingStatusResponse,
   ChildBillingProfile,
+  AcceptPaymentInput,
+  FeePlanInput,
+  PaymentBoard,
   CreateBillingProfileInput,
   CreateInvoiceInput,
   FeeRecord,
@@ -171,6 +177,132 @@ export function withFinanceApi<TBase extends ApiCoreCtor>(Base: TBase) {
       }
     }
 
+    /** Remove an invoice nobody paid, for good. Refused when money was paid or refunded on it. */
+    async deleteInvoice(orgId: string, invoiceId: string): Promise<void> {
+      cache.invalidate()
+      await this.request<{ ok: boolean }>(`/orgs/${orgId}/invoices/${invoiceId}`, {
+        method: 'DELETE',
+      })
+    }
+
+    /** Remove every canceled invoice at once. */
+    async deleteCanceledInvoices(orgId: string): Promise<{ deleted: number; moreRemain: boolean }> {
+      cache.invalidate()
+      const res = await this.request<{ ok: boolean; deleted: number; moreRemain: boolean }>(
+        `/orgs/${orgId}/invoices/delete-canceled`,
+        { method: 'POST', body: JSON.stringify({}) }
+      )
+      return { deleted: res.deleted, moreRemain: res.moreRemain }
+    }
+
+    /** The month board: each child with what is asked, paid and owed. Opening it makes the plans' charges. */
+    async getPaymentBoard(
+      orgId: string,
+      params?: { month?: string; branchId?: string }
+    ): Promise<PaymentBoard> {
+      const qs = new URLSearchParams()
+      if (params?.month) qs.set('month', params.month)
+      if (params?.branchId) qs.set('branchId', params.branchId)
+      const query = qs.toString()
+      const res = await this.request<{ ok: boolean } & PaymentBoard>(
+        `/orgs/${orgId}/payments/board${query ? `?${query}` : ''}`
+      )
+      return { month: res.month, today: res.today, rows: res.rows, totals: res.totals }
+    }
+
+    /** The family paid: it clears the oldest debt first. */
+    async acceptChildPayment(
+      orgId: string,
+      childId: string,
+      input: AcceptPaymentInput
+    ): Promise<{ applied: Array<{ invoiceId: string; amount: number }> }> {
+      cache.invalidate()
+      const res = await this.request<{
+        ok: boolean
+        applied: Array<{ invoiceId: string; amount: number }>
+      }>(`/orgs/${orgId}/children/${childId}/payments`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      })
+      return { applied: res.applied }
+    }
+
+    /** Change what one month asks of a child; 0 means not charged this month. */
+    async adjustChargeAmount(
+      orgId: string,
+      invoiceId: string,
+      input: { amount: number; note?: string | null }
+    ): Promise<void> {
+      cache.invalidate()
+      await this.request<{ ok: boolean }>(`/orgs/${orgId}/invoices/${invoiceId}/amount`, {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      })
+    }
+
+    /** Set what a child pays each month and the day it is due. */
+    async setChildFee(orgId: string, childId: string, input: FeePlanInput): Promise<void> {
+      cache.invalidate()
+      await this.request<{ ok: boolean }>(`/orgs/${orgId}/children/${childId}/fee`, {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      })
+    }
+
+    /**
+     * Something a child owes besides the plan (a trip, a uniform). `requestId` stays the same for
+     * one form, so a second click adds nothing.
+     */
+    async addChildCharge(
+      orgId: string,
+      childId: string,
+      input: {
+        requestId: string
+        amount: number
+        description: string
+        kind?: 'entry_fee'
+        dueDate?: string
+      }
+    ): Promise<void> {
+      cache.invalidate()
+      await this.request<{ ok: boolean }>(`/orgs/${orgId}/children/${childId}/charges`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      })
+    }
+
+    /** Give every child who has no plan the same one. Returns how many were given it. */
+    async setFeeForAll(orgId: string, input: FeePlanInput): Promise<number> {
+      cache.invalidate()
+      const res = await this.request<{ ok: boolean; count: number }>(
+        `/orgs/${orgId}/payments/fee`,
+        { method: 'PUT', body: JSON.stringify(input) }
+      )
+      return res.count
+    }
+
+    /** Remind the parents of children who are behind (they get a message in the app). */
+    async remindDebtors(
+      orgId: string
+    ): Promise<{ total: number; sent: number; noParent: number; recently: number }> {
+      const res = await this.request<{
+        ok: boolean
+        total: number
+        sent: number
+        noParent: number
+        recently: number
+      }>(`/orgs/${orgId}/payments/remind`, { method: 'POST', body: JSON.stringify({}) })
+      return { total: res.total, sent: res.sent, noParent: res.noParent, recently: res.recently }
+    }
+
+    /** Stop charging a child each month: what was charged stays. */
+    async clearChildFee(orgId: string, childId: string): Promise<void> {
+      cache.invalidate()
+      await this.request<{ ok: boolean }>(`/orgs/${orgId}/children/${childId}/fee`, {
+        method: 'DELETE',
+      })
+    }
+
     async getInvoiceEvents(orgId: string, invoiceId: string): Promise<InvoiceEvent[]> {
       const res = await this.request<{ ok: boolean; events: InvoiceEvent[] }>(
         `/orgs/${orgId}/invoices/${invoiceId}/events`
@@ -313,26 +445,43 @@ export function withFinanceApi<TBase extends ApiCoreCtor>(Base: TBase) {
       }>(`/payments/${paymentId}/verify`)
     }
 
-    // Finance — Attendance
-    async getAttendance(orgId: string, date: string) {
-      return this.request<{ ok: boolean; date: string; records: AttendanceRecord[] }>(
-        `/orgs/${orgId}/attendance?date=${date}`
+    // Attendance — by group, with vacations
+    async getAttendanceBoard(orgId: string, date?: string): Promise<AttendanceBoard> {
+      const res = await this.request<{ ok: boolean } & AttendanceBoard>(
+        `/orgs/${orgId}/attendance/board${date ? `?date=${date}` : ''}`
       )
+      return { date: res.date, today: res.today, groups: res.groups }
     }
 
-    async saveAttendance(
+    /** Save a whole group for a day in one go. */
+    async saveAttendanceDay(
       orgId: string,
-      data: {
-        childId: string
-        childName: string
-        date: string
-        status: 'present' | 'absent' | 'late'
-        note?: string
-      }
-    ) {
-      return this.request<{ ok: boolean }>(`/orgs/${orgId}/attendance`, {
-        method: 'POST',
+      data: { date: string; entries: Array<{ childId: string; status: DayStatus }> }
+    ): Promise<void> {
+      await this.request<{ ok: boolean }>(`/orgs/${orgId}/attendance/day`, {
+        method: 'PUT',
         body: JSON.stringify(data),
+      })
+    }
+
+    /** The child is away: not expected, and the months fully away are not charged. */
+    async setChildVacation(
+      orgId: string,
+      childId: string,
+      input: VacationInput
+    ): Promise<VacationResult> {
+      cache.invalidate()
+      const res = await this.request<{ ok: boolean } & VacationResult>(
+        `/orgs/${orgId}/children/${childId}/vacation`,
+        { method: 'PUT', body: JSON.stringify(input) }
+      )
+      return { zeroed: res.zeroed, kept: res.kept }
+    }
+
+    async clearChildVacation(orgId: string, childId: string): Promise<void> {
+      cache.invalidate()
+      await this.request<{ ok: boolean }>(`/orgs/${orgId}/children/${childId}/vacation`, {
+        method: 'DELETE',
       })
     }
 

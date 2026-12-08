@@ -47,6 +47,7 @@ export function InvoiceHistoryModal({ orgId, invoiceId, onClose }: Props) {
     }).format(new Date(iso))
 
   const status = (key: string) => (key ? t(`statuses.${key}`) : '')
+  const methodLabel = (key: string) => (key ? t(`methods.${key}`) : '')
 
   return (
     <Modal onClose={onClose} labelledBy="invoice-history-title">
@@ -90,11 +91,17 @@ export function InvoiceHistoryModal({ orgId, invoiceId, onClose }: Props) {
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-gray-900">
                         {t(text.title, {
-                          from: status(String(text.values.from)),
-                          to: status(String(text.values.to)),
+                          // an amount that was changed by hand has amounts here, not statuses
+                          from: text.title.startsWith('amountChanged')
+                            ? Number(text.values.from).toLocaleString(locale)
+                            : status(String(text.values.from)),
+                          to: text.title.startsWith('amountChanged')
+                            ? Number(text.values.to).toLocaleString(locale)
+                            : status(String(text.values.to)),
                           amount: Number(text.values.amount).toLocaleString(locale),
                           stage: text.values.stage ? t(`stages.${text.values.stage}`) : '',
                           reason: String(text.values.reason ?? ''),
+                          method: methodLabel(String(text.values.method ?? '')),
                         })}
                       </p>
                       <p className="mt-0.5 text-xs text-gray-400">

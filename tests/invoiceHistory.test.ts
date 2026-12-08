@@ -131,3 +131,101 @@ describe('reminders in the history', () => {
     })
   })
 })
+
+describe('money recorded by hand', () => {
+  const byStaff = (over: Partial<InvoiceEvent>) =>
+    event({
+      cause: 'staff_payment',
+      actorRole: 'staff',
+      actorId: 'u1',
+      transactionId: null,
+      ...over,
+    })
+
+  it('a payment taken is told with how it was paid', () => {
+    expect(
+      describeInvoiceEvent(
+        byStaff({
+          type: 'payment_recorded',
+          from: 'pending',
+          to: 'pending',
+          amount: 4000,
+          note: 'cash',
+        })
+      )
+    ).toMatchObject({
+      title: 'paymentRecorded',
+      values: { amount: 4000, method: 'cash', reason: '' },
+      tone: 'neutral',
+    })
+  })
+
+  it('a payment that settles the invoice is a good one, and its note is kept', () => {
+    expect(
+      describeInvoiceEvent(
+        byStaff({
+          type: 'payment_recorded',
+          from: 'pending',
+          to: 'paid',
+          amount: 6000,
+          note: 'bank_transfer: принесла мама',
+        })
+      )
+    ).toMatchObject({
+      title: 'paymentRecordedNote',
+      values: { method: 'bank_transfer', reason: 'принесла мама' },
+      tone: 'good',
+    })
+  })
+
+  it('a payment taken back is a bad one, with its reason', () => {
+    expect(
+      describeInvoiceEvent(
+        byStaff({
+          type: 'payment_voided',
+          from: 'paid',
+          to: 'pending',
+          amount: 6000,
+          note: 'не тот ребёнок',
+        })
+      )
+    ).toMatchObject({ title: 'paymentVoided', values: { reason: 'не тот ребёнок' }, tone: 'bad' })
+  })
+
+  it('an amount changed by hand reads as amounts, not as a change of status', () => {
+    expect(
+      describeInvoiceEvent(
+        byStaff({
+          type: 'status_changed',
+          from: '10000',
+          to: '8000',
+          amount: 8000,
+          note: 'amount changed: болел',
+        })
+      )
+    ).toMatchObject({
+      title: 'amountChangedNote',
+      values: { from: '10000', to: '8000', reason: 'болел' },
+      tone: 'neutral',
+    })
+    expect(
+      describeInvoiceEvent(
+        byStaff({
+          type: 'status_changed',
+          from: '10000',
+          to: '0',
+          amount: 0,
+          note: 'amount changed',
+        })
+      )
+    ).toMatchObject({ title: 'amountChanged' })
+  })
+
+  it('does not mistake an ordinary status change by staff for an amount change', () => {
+    expect(
+      describeInvoiceEvent(event({ cause: 'staff_cancel', actorRole: 'staff', to: 'canceled' }))
+    ).toMatchObject({
+      title: 'canceledByStaff',
+    })
+  })
+})
