@@ -20,6 +20,7 @@ let mockMemberSnap: { exists: boolean; data: () => Record<string, unknown> | und
 let mockOrgSnap: { exists: boolean; data: () => Record<string, unknown> | undefined }
 let mockUserOrgSnap: { exists: boolean; data: () => Record<string, unknown> | undefined }
 let mockSpecialistSnap: { exists: boolean; data: () => Record<string, unknown> | undefined }
+let mockChildSnap: { exists: boolean; data: () => Record<string, unknown> | undefined }
 
 vi.mock('../../database/firebase.js', () => ({
   getFirestore: vi.fn(() => ({
@@ -33,10 +34,13 @@ vi.mock('../../database/firebase.js', () => ({
       }),
       set: vi.fn().mockResolvedValue(undefined),
     })),
+    collection: vi.fn(() => ({
+      doc: vi.fn(() => ({ get: vi.fn(async () => mockChildSnap) })),
+    })),
   })),
 }))
 
-import { requireOrgAdmin } from '../rbac.js'
+import { requireChildAccess, requireOrgAdmin } from '../rbac.js'
 
 async function buildApp(user: { uid: string; email?: string } | null): Promise<FastifyInstance> {
   const app = Fastify({ logger: false })
@@ -112,5 +116,67 @@ describe('requireOrgAdmin — real Fastify reply, not mocked', () => {
 
     expect(res.statusCode).toBe(200)
     expect(res.json()).toEqual({ ok: true, role: 'org_admin' })
+  })
+})
+
+describe('requireChildAccess — a child in the archive', () => {
+  let app: FastifyInstance
+
+  const snap = (data: Record<string, unknown>) => ({ exists: true, data: () => data })
+  const admin = (extra: Record<string, unknown> = {}) =>
+    snap({ role: 'org_admin', status: 'active', ...extra })
+
+  async function build(): Promise<FastifyInstance> {
+    const a = Fastify({ logger: false })
+    a.addHook('onRequest', async (request) => {
+      ;(request as unknown as { user: { uid: string } }).user = { uid: 'admin1' }
+    })
+    const handler = async (request: never, reply: never) => {
+      const id = await requireChildAccess(request, reply, 'org1', 'c1')
+      if ((reply as { sent: boolean }).sent) return
+      return { ok: true, id }
+    }
+    a.get('/child', handler)
+    a.post('/child', handler)
+    await a.ready()
+    return a
+  }
+
+  beforeEach(() => {
+    mockMemberSnap = admin()
+    mockChildSnap = snap({ assigned: false, archived: { reason: 'graduated' } })
+  })
+
+  afterEach(async () => {
+    await app?.close()
+  })
+
+  it('lets an administrator read it', async () => {
+    app = await build()
+    const res = await app.inject({ method: 'GET', url: '/child' })
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toEqual({ ok: true, id: 'c1' })
+  })
+
+  it('refuses any change to it', async () => {
+    app = await build()
+    const res = await app.inject({ method: 'POST', url: '/child' })
+    expect(res.statusCode).toBe(409)
+    expect(res.json().code).toBe('CHILD_ARCHIVED')
+  })
+
+  it('stays hidden from an administrator of another branch', async () => {
+    mockMemberSnap = admin({ branchId: 'b2' })
+    mockChildSnap = snap({ assigned: false, branchId: 'b1', archived: {} })
+    app = await build()
+    const res = await app.inject({ method: 'GET', url: '/child' })
+    expect(res.statusCode).toBe(404)
+  })
+
+  it('leaves demo children out', async () => {
+    mockChildSnap = snap({ assigned: false, isDemo: true })
+    app = await build()
+    const res = await app.inject({ method: 'GET', url: '/child' })
+    expect(res.statusCode).toBe(404)
   })
 })

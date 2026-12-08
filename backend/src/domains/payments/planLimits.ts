@@ -431,6 +431,17 @@ export async function hasFeature(orgId: string, feature: keyof PlanFeatures): Pr
   return PLAN_CONFIG[planId].features[feature] === true
 }
 
+/** Children on the roster: the archive does not take up the plan's places. */
+async function countRosterChildren(orgId: string): Promise<number> {
+  const snap = await getFirestore()
+    .collection('organizations')
+    .doc(orgId)
+    .collection('children')
+    .select('assigned')
+    .get()
+  return snap.docs.filter((d) => d.data().assigned !== false).length
+}
+
 export async function checkOrgCanAddChild(orgId: string): Promise<{ ok: boolean; error?: string }> {
   const status = await getSubscriptionStatus(orgId)
   if (!status.active) {
@@ -439,9 +450,7 @@ export async function checkOrgCanAddChild(orgId: string): Promise<{ ok: boolean;
   const planId = normalizePlanId(status.planId ?? 'starter') ?? 'starter'
   const { maxChildren } = PLAN_CONFIG[planId]
   if (maxChildren === null) return { ok: true }
-  const db = getFirestore()
-  const snap = await db.collection('organizations').doc(orgId).collection('children').get()
-  if (snap.size >= maxChildren) {
+  if ((await countRosterChildren(orgId)) >= maxChildren) {
     return {
       ok: false,
       error: `You've reached the limit of ${maxChildren} children on your current plan. Upgrade to continue.`,
@@ -463,9 +472,7 @@ export async function checkOrgCanAddChildren(
   const planId = normalizePlanId(status.planId ?? 'starter') ?? 'starter'
   const { maxChildren } = PLAN_CONFIG[planId]
   if (maxChildren === null) return { ok: true }
-  const db = getFirestore()
-  const snap = await db.collection('organizations').doc(orgId).collection('children').get()
-  const remaining = maxChildren - snap.size
+  const remaining = maxChildren - (await countRosterChildren(orgId))
   if (count > remaining) {
     return {
       ok: false,

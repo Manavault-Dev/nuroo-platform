@@ -22,6 +22,7 @@ vi.mock('../earlyAccess.service.js', () => ({
 
 let orgDocData: Record<string, unknown> | undefined
 let childrenCount = 0
+let archivedCount = 0
 let membersCount = 0
 
 vi.mock('../../../infrastructure/database/firebase.js', () => ({
@@ -36,6 +37,16 @@ vi.mock('../../../infrastructure/database/firebase.js', () => ({
           get: vi.fn().mockResolvedValue({
             size: sub === 'children' ? childrenCount : sub === 'members' ? membersCount : 0,
           }),
+          select: vi.fn(() => ({
+            get: vi.fn().mockResolvedValue({
+              docs: [
+                ...Array.from({ length: childrenCount }, () => ({ data: () => ({}) })),
+                ...Array.from({ length: archivedCount }, () => ({
+                  data: () => ({ assigned: false }),
+                })),
+              ],
+            }),
+          })),
         })),
       })),
     })),
@@ -87,6 +98,7 @@ describe('planLimits', () => {
     vi.clearAllMocks()
     orgDocData = undefined
     childrenCount = 0
+    archivedCount = 0
     membersCount = 0
     mockGetBillingPlan.mockResolvedValue(null)
     mockGetEarlyAccess.mockResolvedValue({ active: false, scope: null, endsAt: null })
@@ -595,6 +607,14 @@ describe('planLimits', () => {
     it('allows adding a child one below the limit (29 of 30 on starter)', async () => {
       orgDocData = { billing: { status: 'active', plan: 'starter' } }
       childrenCount = 29
+      const result = await checkOrgCanAddChild('org1')
+      expect(result).toEqual({ ok: true })
+    })
+
+    it('leaves the archive out of the count (29 on the roster, 10 in the archive)', async () => {
+      orgDocData = { billing: { status: 'active', plan: 'starter' } }
+      childrenCount = 29
+      archivedCount = 10
       const result = await checkOrgCanAddChild('org1')
       expect(result).toEqual({ ok: true })
     })

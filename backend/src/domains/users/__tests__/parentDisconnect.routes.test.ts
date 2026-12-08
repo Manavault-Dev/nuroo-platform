@@ -207,7 +207,7 @@ describe('POST /parent/organizations/:orgId/disconnect', () => {
 
     await app.inject({ method: 'POST', url: '/parent/organizations/o1/disconnect' })
 
-    expect(disconnectParentFromOrg).toHaveBeenCalledWith(expect.anything(), 'o1', 'u1')
+    expect(disconnectParentFromOrg).toHaveBeenCalledWith(expect.anything(), 'o1', 'u1', 'left')
     expect(deleteCalls).toContain('organizations/o1/parents/u1')
     expect(store.has('organizations/o1/parents/u1')).toBe(false)
   })

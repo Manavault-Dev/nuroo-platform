@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { connectParentToOrg, isParentConnected } from '../children/children.service.js'
+import { isStaffArchived } from '../children/childArchive.js'
 import { requireOrgMember } from '../../infrastructure/auth/rbac.js'
 
 /**
@@ -390,6 +391,12 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
         }
       }
 
+      if (isStaffArchived(existingLink)) {
+        return reply.code(409).send({
+          error: 'Ребёнок в архиве центра: попросите администратора вернуть его',
+          code: 'CHILD_ARCHIVED',
+        })
+      }
       await orgChildRef.update({
         parentUserId: parentUid,
         assigned: true,
@@ -524,6 +531,12 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
         }
 
         const orgChildRef = db.doc(`organizations/${orgId}/children/${childId}`)
+        if (isStaffArchived((await orgChildRef.get()).data())) {
+          return reply.code(409).send({
+            error: 'Ребёнок в архиве центра: попросите администратора вернуть его',
+            code: 'CHILD_ARCHIVED',
+          })
+        }
         await orgChildRef.update({ parentUserId: claimantUid, assigned: true, assignedAt: now })
         await connectParentToOrg(db, { orgId, parentUid: claimantUid, source: 'child_invite' })
 

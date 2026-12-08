@@ -16,9 +16,11 @@ import {
   fetchChildProgress,
   countCompletedTasks,
   createChildRecord,
-  removeChildFromOrg,
   COLLECTIONS,
 } from './children.service.js'
+import { archiveChild } from './childArchive.service.js'
+import { archiveStateOf, parentToRestore } from './childArchive.js'
+import { todayInOrgTime } from '../payments/invoiceReport.js'
 
 const orgIdParamsSchema = {
   type: 'object',
@@ -286,7 +288,10 @@ export const childrenRecordsRoute: import('fastify').FastifyPluginAsync = async 
 
         const linkSnap = await db.doc(`${COLLECTIONS.ORG_CHILDREN(orgId)}/${resolvedChildId}`).get()
         const linkData = linkSnap.exists ? linkSnap.data() : null
-        const parentUserId = linkData?.parentUserId
+        // a child in the archive shows the parent it had
+        const parentUserId =
+          linkData?.parentUserId ??
+          (linkData?.assigned === false ? (parentToRestore(linkData) ?? undefined) : undefined)
 
         const childRef = db.doc(`${COLLECTIONS.CHILDREN}/${resolvedChildId}`)
         const childSnap = await childRef.get()
@@ -383,6 +388,7 @@ export const childrenRecordsRoute: import('fastify').FastifyPluginAsync = async 
           completedTasksCount,
           recentTasks,
           parentInfo,
+          archive: archiveStateOf(linkData ?? undefined),
         }
 
         return detail
@@ -401,16 +407,18 @@ export const childrenRecordsRoute: import('fastify').FastifyPluginAsync = async 
     {
       schema: {
         tags: ['Children'],
-        summary: 'Remove a child from an organization',
+        summary:
+          'Take a child off the roster: it goes to the archive (reason "other", left today). ' +
+          'Prefer POST …/archive, which records why and when.',
         params: orgIdChildIdParamsSchema,
         response: {
           200: {
             type: 'object',
-            required: ['ok', 'childId', 'groupsCleaned'],
+            required: ['ok', 'childId', 'archived'],
             properties: {
               ok: { type: 'boolean' },
               childId: { type: 'string' },
-              groupsCleaned: { type: 'number' },
+              archived: { type: 'boolean' },
             },
           },
           403: errorResponseSchema,
@@ -441,15 +449,18 @@ export const childrenRecordsRoute: import('fastify').FastifyPluginAsync = async 
           }
         }
 
-        try {
-          const { groupsCleaned } = await removeChildFromOrg(db, orgId, resolvedChildId, uid)
-          return { ok: true, childId: resolvedChildId, groupsCleaned }
-        } catch (err: unknown) {
-          if (err instanceof Error && (err as any).statusCode === 404) {
-            return reply.code(404).send({ error: 'Child not found in this organization' })
-          }
-          throw err
+        // Nothing is deleted any more: the child goes to the archive and can come back.
+        const result = await archiveChild(
+          db,
+          orgId,
+          resolvedChildId,
+          { reason: 'other', leftOn: todayInOrgTime(), note: null },
+          uid
+        )
+        if (!result.ok) {
+          return reply.code(404).send({ error: 'Child not found in this organization' })
         }
+        return { ok: true, childId: resolvedChildId, archived: true }
       } catch (error: unknown) {
         fastify.log.error({ err: error }, 'Route handler failed')
         return reply.code(500).send({

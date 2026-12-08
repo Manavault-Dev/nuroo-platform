@@ -56,6 +56,14 @@ export interface ChildDetail extends ChildSummary {
     status: 'completed' | 'pending' | 'in-progress'
     completedAt?: Date
   }>
+  /** why and when the child left, when it is in the archive */
+  archive?: {
+    reason: string
+    leftOn: string | null
+    note: string | null
+    archivedAt: string | null
+    archivedBy: string | null
+  } | null
 }
 
 export interface SpecialistNote {

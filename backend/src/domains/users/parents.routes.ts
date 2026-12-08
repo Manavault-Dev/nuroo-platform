@@ -259,7 +259,7 @@ export const parentsRoute: FastifyPluginAsync = async (fastify) => {
         // Leaves the organization everywhere it records the parent: the roster
         // (children released, groups updated, parents list), and the parent's own
         // record (linked organizations, active organization, connected mode).
-        const { standalone } = await disconnectParentFromOrg(db, orgId, uid)
+        const { standalone } = await disconnectParentFromOrg(db, orgId, uid, 'left')
         // ... plus the legacy copy of the parents list.
         await Promise.allSettled([db.doc(`organizations/${orgId}/parents/${uid}`).delete()])
 

@@ -30,6 +30,14 @@ vi.mock('firebase-admin', () => {
   }
 })
 
+/** A copy of a document, as a read gives one; time stamps (with toDate) are kept as they are. */
+const copy = (v: unknown): unknown =>
+  Array.isArray(v)
+    ? v.map(copy)
+    : isPlain(v)
+      ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copy(x)]))
+      : v
+
 const isPlain = (v: unknown): v is Doc =>
   typeof v === 'object' && v !== null && !Array.isArray(v) && !('toDate' in (v as object))
 
@@ -73,7 +81,7 @@ function docRef(path: string) {
     path,
     get: async () => ({
       exists: store.has(path),
-      data: () => (store.has(path) ? structuredClone(store.get(path)) : undefined),
+      data: () => (store.has(path) ? (copy(store.get(path)) as Doc) : undefined),
     }),
     set: async (data: Doc, o?: { merge?: boolean }) => {
       store.set(path, o?.merge ? deepMerge(store.get(path) ?? {}, data) : { ...data })
@@ -93,7 +101,7 @@ function collectionRef(path: string, filters: Array<[string, unknown]> = []) {
       const docs = [...store.entries()]
         .filter(([p]) => p.startsWith(`${path}/`) && !p.slice(path.length + 1).includes('/'))
         .filter(([, d]) => filters.every(([f, v]) => d[f] === v))
-        .map(([p, d]) => ({ ...docRef(p), data: () => structuredClone(d), ref: docRef(p) }))
+        .map(([p, d]) => ({ ...docRef(p), data: () => copy(d) as Doc, ref: docRef(p) }))
       return { empty: docs.length === 0, docs }
     },
   }
@@ -115,6 +123,7 @@ import {
   connectParentToOrg,
   disconnectParentFromOrg,
   forgetOrgOnParent,
+  isActiveOrgParent,
   isParentConnected,
   removeChildFromOrg,
 } from '../children.service.js'
@@ -187,6 +196,29 @@ describe('connectParentToOrg', () => {
 
     expect(store.get('users/u1')!.linkedOrganizationsById).toHaveProperty('o1')
   })
+
+  it('brings a parent back from the centre’s archive with the contacts it kept', async () => {
+    store.set('users/u1', {})
+    store.set('orgParents/o1/parents/u1', {
+      phone: '+996555000000',
+      archivedAt: { toDate: () => new Date() },
+      archiveReason: 'children_archived',
+    })
+
+    await connectParentToOrg(db, { orgId: 'o1', parentUid: 'u1', source: 'restore' })
+
+    const record = store.get('orgParents/o1/parents/u1')!
+    expect(record.phone).toBe('+996555000000')
+    expect('archivedAt' in record).toBe(false)
+    expect('archiveReason' in record).toBe(false)
+  })
+
+  it('says which parent records are in the archive', () => {
+    const snap = (data?: Doc) => ({ exists: !!data, data: () => data })
+    expect(isActiveOrgParent(snap({ source: 'x' }))).toBe(true)
+    expect(isActiveOrgParent(snap({ archivedAt: {} }))).toBe(false)
+    expect(isActiveOrgParent(snap())).toBe(false)
+  })
 })
 
 describe('disconnectParentFromOrg', () => {
@@ -221,7 +253,12 @@ describe('disconnectParentFromOrg', () => {
   it('sends the parent back to the start: no organization, no active organization, standalone', async () => {
     await disconnectParentFromOrg(db, 'o1', 'u1')
 
-    expect(store.has('orgParents/o1/parents/u1')).toBe(false)
+    // the centre keeps the record and its contacts, in its archive
+    expect(store.get('orgParents/o1/parents/u1')).toMatchObject({
+      source: 'child_invite',
+      archivedAt: expect.anything(),
+      archiveReason: 'disconnected',
+    })
     expect(store.get('users/u1')).toMatchObject({
       linkedOrganizationsById: {},
       activeOrgId: null,
@@ -249,7 +286,9 @@ describe('removeChildFromOrg', () => {
     const child = store.get('organizations/o1/children/c1')!
     expect(child).toMatchObject({ assigned: false, previousParentUserId: 'u1' })
     expect('parentUserId' in child).toBe(false)
-    expect(store.has('orgParents/o1/parents/u1')).toBe(false)
+    expect(store.get('orgParents/o1/parents/u1')).toMatchObject({
+      archiveReason: 'children_archived',
+    })
     const user = store.get('users/u1')!
     expect(Object.keys(user.linkedOrganizationsById as object)).toEqual(['o2'])
     expect(user).toMatchObject({ activeOrgId: null, activeOrgName: null })

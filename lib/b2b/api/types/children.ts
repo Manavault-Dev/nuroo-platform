@@ -66,6 +66,39 @@ export interface ChildDetail extends ChildSummary {
     status: 'completed' | 'pending' | 'in-progress'
     completedAt?: string
   }>
+  /** why and when the child left, when it is in the archive */
+  archive?: ArchiveState | null
+}
+
+/** Why a child left the centre. */
+export type ArchiveReason = 'graduated' | 'stopped' | 'transferred' | 'other'
+/** What the archive shows: a reason given, or what is known of an older removal. */
+export type ShownArchiveReason = ArchiveReason | 'unknown' | 'parent_left'
+
+export interface ArchiveState {
+  reason: ShownArchiveReason
+  /** the last day the child came */
+  leftOn: string | null
+  note: string | null
+  archivedAt: string | null
+  archivedBy: string | null
+}
+
+export interface ArchivedChild extends ArchiveState {
+  childId: string
+  name: string
+  branchId: string | null
+  archivedByName: string | null
+  /** what is still owed to the centre */
+  debt: number
+  /** the parent the child had, with the contacts the centre kept */
+  parent: { uid: string; name: string | null; phone: string | null; whatsapp: string | null } | null
+}
+
+export interface ArchiveChildInput {
+  reason: ArchiveReason
+  leftOn: string
+  note?: string | null
 }
 
 export interface SpecialistNote {

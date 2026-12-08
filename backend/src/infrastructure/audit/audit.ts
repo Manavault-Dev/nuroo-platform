@@ -55,6 +55,9 @@ export type AuditAction =
   | 'payments.debt_reminders_sent'
   | 'child.vacation_set'
   | 'child.vacation_cleared'
+  | 'child.archived'
+  | 'child.restored'
+  | 'child.deleted'
 
 export interface WriteAuditOptions {
   db: Firestore
