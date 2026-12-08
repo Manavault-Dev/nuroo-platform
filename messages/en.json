@@ -3228,6 +3228,212 @@
           "reason": "Reason",
           "toRequiredSick": "Enter the last day: an illness needs an end date"
         }
+      },
+      "childProfile": {
+        "tabs": {
+          "summary": "Summary",
+          "development": "Development",
+          "attendance": "Attendance",
+          "finance": "Finance",
+          "homework": "Homework",
+          "family": "Parents",
+          "intake": "Intake form"
+        },
+        "failed": "Could not load",
+        "retry": "Try again",
+        "cancel": "Cancel",
+        "save": "Save",
+        "delete": "Delete",
+        "close": "Close",
+        "edit": "Edit",
+        "placement": {
+          "title": "Group and programme",
+          "admission": "Admission date",
+          "admissionUnknown": "Not set",
+          "joinedHint": "In the system since {date}",
+          "setAdmission": "Set",
+          "group": "Group",
+          "noGroup": "No group",
+          "teacher": "Teacher",
+          "noTeacher": "Not assigned",
+          "program": "Classes in the programme",
+          "programEmpty": "No classes chosen",
+          "editProgram": "Choose classes",
+          "admissionModal": {
+            "title": "Admission date",
+            "label": "Admitted to the centre",
+            "clear": "Clear",
+            "failed": "Could not save"
+          },
+          "programModal": {
+            "title": "Child's programme",
+            "hint": "Tick the classes the programme includes.",
+            "addLabel": "Another class",
+            "addPlaceholder": "For example, Chess",
+            "add": "Add",
+            "failed": "Could not save"
+          }
+        },
+        "finance": {
+          "plan": "Monthly payment",
+          "planDue": "due the {day}th",
+          "noPlan": "No amount set",
+          "setPlan": "Set amount",
+          "changePlan": "Change",
+          "owed": "Owed",
+          "noDebt": "Nothing owed",
+          "lastPayment": "Last payment",
+          "noPayments": "No payments yet",
+          "entryFee": {
+            "title": "Entry fee",
+            "none": "Not charged",
+            "add": "Add entry fee",
+            "paidOn": "Paid {date}",
+            "waiting": "Awaiting payment, due {date}",
+            "overdue": "Overdue since {date}",
+            "partial": "{paid} of {amount} paid",
+            "preset": "Entry fee"
+          },
+          "history": {
+            "title": "Payment history",
+            "empty": "No charges yet",
+            "charged": "Charged",
+            "paidOn": "Paid {date}",
+            "paidPart": "Paid {paid}",
+            "openAll": "Payments, receipts, refunds",
+            "due": "due {date}"
+          },
+          "status": {
+            "paid": "Paid",
+            "pending": "Waiting",
+            "upcoming": "Upcoming",
+            "overdue": "Overdue",
+            "failed": "Failed",
+            "expired": "Expired",
+            "canceled": "Canceled"
+          }
+        },
+        "attendance": {
+          "rate": "Attendance over all time",
+          "rateOf": "{days} marked days",
+          "month": {
+            "came": "Present: {count}",
+            "absent": "Absent: {count}",
+            "late": "Late: {count}"
+          },
+          "empty": "Nothing marked this month",
+          "prevMonth": "Previous month",
+          "nextMonth": "Next month",
+          "legend": {
+            "present": "Present",
+            "absent": "Absent",
+            "late": "Late",
+            "vacation": "Not expected"
+          },
+          "none": "No attendance marks yet. They appear when a teacher marks the group on the Attendance page."
+        },
+        "development": {
+          "diagnostics": {
+            "title": "Diagnostics",
+            "subtitle": "Specialists' records. Change is counted from the same specialist's previous diagnostic.",
+            "add": "New diagnostic",
+            "edit": "Edit diagnostic",
+            "empty": "No diagnostics yet",
+            "emptyHint": "Speech therapists, defectologists and other specialists record results here.",
+            "area": "Specialist",
+            "areaPlaceholder": "For example, Speech therapist",
+            "date": "Date",
+            "scores": "Scores by area",
+            "scoreHint": "1 — needs a lot of help, 5 — age norm or above. Optional.",
+            "conclusion": "Conclusion",
+            "recommendations": "Recommendations",
+            "visibleToParent": "Show to the parent",
+            "visibleHint": "The parent will see the record in the app once that is switched on.",
+            "change": "Since the previous one: {delta}",
+            "by": "By {name}",
+            "deleteConfirm": "Delete the diagnostic of {date}?",
+            "deleteTitle": "Delete diagnostic",
+            "failed": "Could not save",
+            "deleteFailed": "Could not delete",
+            "needContent": "Give at least one score or write a conclusion",
+            "domains": {
+              "speech": "Speech",
+              "understanding": "Understanding",
+              "fineMotor": "Fine motor skills",
+              "grossMotor": "Gross motor skills",
+              "attention": "Attention",
+              "memory": "Memory",
+              "social": "Social skills",
+              "selfCare": "Self-care"
+            }
+          },
+          "journal": {
+            "title": "Successes and events",
+            "subtitle": "The child's achievements and anything worth recording.",
+            "add": "Add entry",
+            "edit": "Edit entry",
+            "empty": "No entries yet",
+            "emptyHint": "Record the first success or event.",
+            "filter": {
+              "all": "All",
+              "achievement": "Successes",
+              "event": "Events"
+            },
+            "type": "Type",
+            "kind": "What happened",
+            "date": "Date",
+            "titleLabel": "In short",
+            "titlePlaceholder": "For example, said \"mama\" for the first time",
+            "text": "Details",
+            "visibleToParent": "Show to the parent",
+            "by": "By {name}",
+            "deleteConfirm": "Delete the entry \"{title}\"?",
+            "deleteTitle": "Delete entry",
+            "failed": "Could not save",
+            "deleteFailed": "Could not delete",
+            "kinds": {
+              "illness": "Illness",
+              "injury": "Injury",
+              "groupChange": "Group change",
+              "holiday": "Celebration",
+              "parentTalk": "Talk with a parent",
+              "other": "Other"
+            }
+          }
+        },
+        "summary": {
+          "open": "Open",
+          "important": {
+            "title": "Good to know",
+            "open": "Full intake form",
+            "noIntake": "The intake form is not filled in yet.",
+            "none": "The intake form lists no concerns, conditions or medicines."
+          },
+          "development": {
+            "lastDiagnostic": "Latest diagnostic",
+            "lastJournal": "Latest successes and events"
+          },
+          "attendance": {
+            "thisMonth": "this month"
+          },
+          "finance": {
+            "overdue": "Overdue: {amount}"
+          }
+        },
+        "home": {
+          "title": "Homework",
+          "hint": "Tasks the parent does with the child in the app",
+          "rate": "Done in 30 days",
+          "last30": "Last 30 days",
+          "noTasks": "no tasks",
+          "legendAll": "All done",
+          "legendSome": "Partly done",
+          "legendNone": "No practice"
+        },
+        "family": {
+          "feedTitle": "Feed with parents",
+          "feedHint": "Specialist notes, homework and parent replies. A note marked for the parent shows in their app."
+        }
       }
     },
     "notifications": {

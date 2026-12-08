@@ -8,50 +8,60 @@ import { Link } from '@/i18n/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { useAuth } from '@/lib/b2b/AuthContext'
 import { PageSpinner } from '@/components/ui/Spinner'
-import { apiClient, type ChildDetail, type TimelineResponse } from '@/lib/b2b/api'
+import { ApiError, apiClient, type ChildDetail, type TimelineResponse } from '@/lib/b2b/api'
+import { useAlert } from '@/components/ui/AlertDialog'
+import { formatDay } from '@/lib/b2b/expenseForm'
 import { ActivityFeed } from '@/components/b2b/ActivityFeed'
 import { avatarGradient, initials } from '@/components/b2b/child/childAvatar'
 import { StatChip } from '@/components/b2b/child/ChildStatChip'
-import { OverviewTab } from '@/components/b2b/child/OverviewTab'
+import { SummaryTab } from '@/components/b2b/child/SummaryTab'
+import { HomeProgressCard } from '@/components/b2b/child/HomeProgressCard'
 import { AssignmentsTab } from '@/components/b2b/child/AssignmentsTab'
 import { GuardiansTab } from '@/components/b2b/child/GuardiansTab'
 import { IntakeTab } from '@/components/b2b/child/IntakeTab'
+import { FinanceTab } from '@/components/b2b/child/FinanceTab'
+import { AttendanceHistoryTab } from '@/components/b2b/child/AttendanceHistoryTab'
+import { DevelopmentTab } from '@/components/b2b/child/DevelopmentTab'
+import { useChildPlacement } from '@/components/b2b/child/useChildPlacement'
+import { usePageAuth } from '@/lib/b2b/usePageAuth'
 
 import {
   ArrowLeft,
-  CheckCircle,
   AlertCircle,
-  Smile,
-  Meh,
-  Frown,
   User,
-  Activity,
   FileText,
+  Wallet,
+  CalendarDays,
+  Stethoscope,
   BookOpen,
   Users,
-  Award,
-  ClipboardList,
+  LayoutDashboard,
   X,
   Sparkles,
   Loader2,
   Pencil,
   Check,
+  Archive,
+  Undo2,
 } from 'lucide-react'
 
 const AIReportBuilder = dynamic(() =>
   import('@/components/b2b/AIReportBuilder').then((m) => ({ default: m.AIReportBuilder }))
 )
 
-// ── Tab types ─────────────────────────────────────────────────────────────────
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+// One place for each kind of record: the summary only points to them, it does not repeat them.
 
-type Tab = 'overview' | 'activity' | 'assignments' | 'guardians' | 'intake'
+type Tab = 'summary' | 'development' | 'attendance' | 'finance' | 'homework' | 'family' | 'intake'
 
-const TABS: { id: Tab; labelKey: string; icon: React.ReactNode }[] = [
-  { id: 'overview', labelKey: 'tabOverview', icon: <ClipboardList className="w-4 h-4" /> },
-  { id: 'activity', labelKey: 'tabActivity', icon: <Activity className="w-4 h-4" /> },
-  { id: 'assignments', labelKey: 'tabAssignments', icon: <BookOpen className="w-4 h-4" /> },
-  { id: 'guardians', labelKey: 'tabGuardians', icon: <Users className="w-4 h-4" /> },
-  { id: 'intake', labelKey: 'tabIntake', icon: <FileText className="w-4 h-4" /> },
+const TABS: { id: Tab; icon: React.ReactNode; adminOnly?: boolean }[] = [
+  { id: 'summary', icon: <LayoutDashboard className="w-4 h-4" /> },
+  { id: 'development', icon: <Stethoscope className="w-4 h-4" /> },
+  { id: 'attendance', icon: <CalendarDays className="w-4 h-4" /> },
+  { id: 'finance', icon: <Wallet className="w-4 h-4" />, adminOnly: true },
+  { id: 'homework', icon: <BookOpen className="w-4 h-4" /> },
+  { id: 'family', icon: <Users className="w-4 h-4" /> },
+  { id: 'intake', icon: <FileText className="w-4 h-4" /> },
 ]
 
 // ── Main page ─────────────────────────────────────────────────────────────────
@@ -60,7 +70,7 @@ export default function ChildDetailPage() {
   const router = useRouter()
   const params = useParams()
   const searchParams = useSearchParams()
-  const { currentOrgId } = useAuth()
+  const { currentOrgId, profile } = useAuth()
   const childId = params.childId as string
   const orgId = searchParams.get('orgId') || currentOrgId || ''
 
@@ -68,14 +78,20 @@ export default function ChildDetailPage() {
   const [timeline, setTimeline] = useState<TimelineResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [activeTab, setActiveTab] = useState<Tab>('overview')
+  const [activeTab, setActiveTab] = useState<Tab>('summary')
   const [showAIReport, setShowAIReport] = useState(false)
   const [aiReportSent, setAIReportSent] = useState(false)
   const [editingName, setEditingName] = useState(false)
   const [nameInput, setNameInput] = useState('')
   const [savingName, setSavingName] = useState(false)
+  const [restoring, setRestoring] = useState(false)
+  const { alert, confirm } = useAlert()
+  const ta = useTranslations('b2b.pages.children.archive')
 
   const t = useTranslations('b2b.pages.childDetail')
+  const tp = useTranslations('b2b.pages.childProfile')
+  const { isAdmin } = usePageAuth()
+  const place = useChildPlacement(orgId, childId)
   const tAIReport = useTranslations('b2b.pages.aiReport')
   const locale = useLocale()
   const dateLocale = locale === 'ru' ? 'ru-RU' : locale === 'ky' ? 'ky-KG' : 'en-US'
@@ -124,22 +140,23 @@ export default function ChildDetailPage() {
 
   const formatShortDate = (d: string) => new Date(d).toLocaleDateString(dateLocale)
 
-  const formatDate = (d: string) => {
-    const date = new Date(d)
-    const now = new Date()
-    const yest = new Date(now)
-    yest.setDate(now.getDate() - 1)
-    if (date.toDateString() === now.toDateString()) return t('today')
-    if (date.toDateString() === yest.toDateString()) return t('yesterday')
-    return date.toLocaleDateString(dateLocale, { month: 'short', day: 'numeric' })
+  // Back from the archive: on the roster again, with the parent and the groups it had.
+  const handleRestore = async () => {
+    if (!childDetail || !(await confirm(ta('restoreConfirm', { name: childDetail.name })))) return
+    setRestoring(true)
+    try {
+      await apiClient.restoreChild(orgId, childId)
+      setChildDetail(await apiClient.getChildDetail(orgId, childId))
+      alert(ta('restored', { name: childDetail.name }), { type: 'success' })
+    } catch (err) {
+      const limit = err instanceof ApiError && err.code === 'PLAN_LIMIT'
+      alert(limit ? ta('restoreLimit') : err instanceof Error ? err.message : ta('restoreFailed'), {
+        type: 'error',
+      })
+    } finally {
+      setRestoring(false)
+    }
   }
-
-  const getFeedbackIcon = (mood: 'good' | 'ok' | 'hard') =>
-    ({
-      good: <Smile className="w-4 h-4 text-green-500" />,
-      ok: <Meh className="w-4 h-4 text-amber-500" />,
-      hard: <Frown className="w-4 h-4 text-red-500" />,
-    })[mood]
 
   // ── Loading ──────────────────────────────────────────────────────────────────
 
@@ -163,6 +180,7 @@ export default function ChildDetailPage() {
     )
 
   const grad = avatarGradient(childDetail.name)
+  const archive = childDetail.archive ?? null
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -222,25 +240,29 @@ export default function ChildDetailPage() {
                 ) : (
                   <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-900 leading-tight min-w-0">
                     <span className="truncate">{childDetail.name}</span>
-                    <button
-                      onClick={handleStartEditName}
-                      className="shrink-0 p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-                      title={t('editName')}
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
+                    {!archive && (
+                      <button
+                        onClick={handleStartEditName}
+                        className="shrink-0 p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                        title={t('editName')}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                    )}
                   </h1>
                 )}
-                <button
-                  onClick={() => {
-                    setShowAIReport(true)
-                    setAIReportSent(false)
-                  }}
-                  className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-primary-600 bg-primary-50 border border-primary-200 rounded-xl hover:bg-primary-100 transition-colors"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  {tAIReport('buttonLabel')}
-                </button>
+                {!archive && (
+                  <button
+                    onClick={() => {
+                      setShowAIReport(true)
+                      setAIReportSent(false)
+                    }}
+                    className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-primary-600 bg-primary-50 border border-primary-200 rounded-xl hover:bg-primary-100 transition-colors"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    {tAIReport('buttonLabel')}
+                  </button>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2 mt-2">
                 {childDetail.age && (
@@ -251,21 +273,12 @@ export default function ChildDetailPage() {
                     color="gray"
                   />
                 )}
-                <StatChip
-                  icon={<CheckCircle className="w-3.5 h-3.5" />}
-                  label={t('tasksCompleted')}
-                  value={childDetail.completedTasksCount}
-                  color="teal"
-                />
-                {childDetail.speechStepNumber && (
-                  <StatChip
-                    icon={<Award className="w-3.5 h-3.5" />}
-                    label={t('step')}
-                    value={childDetail.speechStepNumber}
-                    color="blue"
-                  />
-                )}
-                {childDetail.parentInfo ? (
+                {archive ? (
+                  <span className="flex items-center gap-1 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full">
+                    <Archive className="w-3.5 h-3.5" aria-hidden="true" />
+                    {ta('badge')}
+                  </span>
+                ) : childDetail.parentInfo ? (
                   <span className="flex items-center gap-1 text-xs font-medium text-green-700 bg-green-50 border border-green-100 px-2.5 py-1 rounded-full">
                     <span className="w-1.5 h-1.5 bg-green-500 rounded-full inline-block" />
                     {t('parentConnected')}
@@ -279,9 +292,42 @@ export default function ChildDetailPage() {
             </div>
           </div>
 
+          {/* In the archive: the history is here to read; nothing new is added */}
+          {archive && (
+            <div
+              role="status"
+              className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3"
+            >
+              <Archive className="h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
+              <div className="min-w-0 flex-1 basis-56 text-sm">
+                <p className="font-semibold text-amber-900">
+                  {ta('bannerTitle', { reason: ta(`reasons.${archive.reason}`) })}
+                  {archive.leftOn &&
+                    ` · ${ta('leftOnShort', { date: formatDay(archive.leftOn, locale) })}`}
+                </p>
+                <p className="text-amber-800">{archive.note || ta('bannerHint')}</p>
+              </div>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={handleRestore}
+                  disabled={restoring}
+                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-white px-4 text-sm font-semibold text-amber-900 ring-1 ring-amber-300 transition-colors hover:bg-amber-100 disabled:opacity-50"
+                >
+                  {restoring ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Undo2 className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  {ta('restore')}
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Tab nav */}
           <div className="flex items-center gap-1 -mb-px overflow-x-auto">
-            {TABS.map((tab) => (
+            {TABS.filter((tab) => !tab.adminOnly || isAdmin).map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
@@ -292,7 +338,7 @@ export default function ChildDetailPage() {
                 }`}
               >
                 {tab.icon}
-                {t(tab.labelKey)}
+                {tp(`tabs.${tab.id}`)}
               </button>
             ))}
           </div>
@@ -301,37 +347,61 @@ export default function ChildDetailPage() {
 
       {/* ── Tab content ────────────────────────────────────────────────────── */}
       <div className="px-4 sm:px-6 lg:px-8 py-8">
-        {activeTab === 'overview' && (
-          <OverviewTab
+        {activeTab === 'summary' && (
+          <SummaryTab
             orgId={orgId}
             childId={childId}
-            childDetail={childDetail}
-            timeline={timeline}
-            formatDate={formatDate}
-            formatShortDate={formatShortDate}
-            getFeedbackIcon={getFeedbackIcon}
-            t={t}
+            isAdmin={isAdmin}
+            placement={place}
+            onOpen={setActiveTab}
           />
         )}
 
-        {activeTab === 'activity' && (
-          <div className="max-w-4xl">
-            <ActivityFeed orgId={orgId} childId={childId} userRole="specialist" />
+        {activeTab === 'development' && (
+          <DevelopmentTab
+            orgId={orgId}
+            childId={childId}
+            isAdmin={isAdmin}
+            currentUid={profile?.uid ?? ''}
+            program={place.placement?.program ?? []}
+          />
+        )}
+
+        {activeTab === 'attendance' && <AttendanceHistoryTab orgId={orgId} childId={childId} />}
+
+        {activeTab === 'finance' && isAdmin && (
+          <FinanceTab orgId={orgId} childId={childId} name={childDetail.name} />
+        )}
+
+        {activeTab === 'homework' && (
+          <div className="space-y-6">
+            <HomeProgressCard childDetail={childDetail} timeline={timeline} />
+            <AssignmentsTab
+              orgId={orgId}
+              childId={childId}
+              t={t}
+              formatShortDate={formatShortDate}
+            />
           </div>
         )}
 
-        {activeTab === 'assignments' && (
-          <AssignmentsTab orgId={orgId} childId={childId} t={t} formatShortDate={formatShortDate} />
-        )}
-
-        {activeTab === 'guardians' && (
-          <GuardiansTab
-            orgId={orgId}
-            childId={childId}
-            childDetail={childDetail}
-            t={t}
-            formatShortDate={formatShortDate}
-          />
+        {activeTab === 'family' && (
+          <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
+            <section className="space-y-3 xl:col-span-2">
+              <div>
+                <h2 className="text-base font-bold text-gray-900">{tp('family.feedTitle')}</h2>
+                <p className="mt-0.5 text-sm text-gray-500">{tp('family.feedHint')}</p>
+              </div>
+              <ActivityFeed orgId={orgId} childId={childId} userRole="specialist" />
+            </section>
+            <GuardiansTab
+              orgId={orgId}
+              childId={childId}
+              childDetail={childDetail}
+              t={t}
+              formatShortDate={formatShortDate}
+            />
+          </div>
         )}
 
         {activeTab === 'intake' && <IntakeTab orgId={orgId} childId={childId} />}
