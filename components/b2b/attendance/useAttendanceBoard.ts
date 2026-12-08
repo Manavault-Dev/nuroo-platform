@@ -11,15 +11,19 @@ export function useAttendanceBoard(orgId: string) {
   const [failed, setFailed] = useState(false)
   const latest = useRef(0)
 
-  const load = useCallback(async () => {
+  /** Loads the day; gives back the board it got, or null if it failed or a newer load won. */
+  const load = useCallback(async (): Promise<AttendanceBoard | null> => {
     const mine = ++latest.current
     setLoading(true)
     setFailed(false)
     try {
       const result = await apiClient.getAttendanceBoard(orgId, date)
-      if (mine === latest.current) setBoard(result)
+      if (mine !== latest.current) return null
+      setBoard(result)
+      return result
     } catch {
       if (mine === latest.current) setFailed(true)
+      return null
     } finally {
       if (mine === latest.current) setLoading(false)
     }

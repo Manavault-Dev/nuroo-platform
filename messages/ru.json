@@ -3240,6 +3240,14 @@
           "kept": "Оставлено без изменений (там уже есть оплата): {count}.",
           "reason": "Причина",
           "toRequiredSick": "Укажите последний день: у болезни должна быть дата окончания"
+        },
+        "groupsTitle": "Группы",
+        "progress": "Отмечено групп: {done} из {total}",
+        "presentOf": "{present} из {total}",
+        "state": {
+          "todo": "Не отмечено",
+          "changed": "Не сохранено",
+          "empty": "Нет детей"
         }
       },
       "childProfile": {

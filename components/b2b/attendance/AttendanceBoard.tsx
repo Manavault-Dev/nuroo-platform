@@ -11,32 +11,48 @@ import { apiClient, type AttendanceChild, type AttendanceGroup } from '@/lib/b2b
 import {
   effective,
   entriesToSave,
+  firstGroupToShow,
   marksOf,
+  nextGroupToMark,
   nextMark,
   shiftDay,
   type Marks,
 } from '@/lib/b2b/attendance'
 import { GroupCard } from './GroupCard'
+import { GroupList } from './GroupList'
+import { GroupAccordion } from './GroupAccordion'
 import { useAttendanceBoard } from './useAttendanceBoard'
 import { VacationModal } from './VacationModal'
 
 /**
  * The attendance of a day. Everyone starts as present: a teacher taps the few who are not there
- * and presses one button. On a wide screen every group is on the page at once; on a phone the
- * groups fold up one under another, the first one open.
+ * and presses one button. On a computer the groups are listed on the left and the picked group's
+ * children are on the right; on a phone the groups fold into one list, one open at a time.
+ * Saving a group moves on to the next one still waiting.
  */
 export function AttendanceBoard({ orgId }: { orgId: string }) {
   const t = useTranslations('b2b.pages.attendance')
   const locale = useLocale()
   const { alert } = useAlert()
   const a = useAttendanceBoard(orgId)
-  const [openKey, setOpenKey] = useState<string | null | undefined>(undefined)
+  // null until the person picks a group: then the day opens on the first one still waiting
+  const [pickedKey, setPickedKey] = useState<string | null>(null)
+  // on a phone every group can be folded (all done, or the person closed the open one)
+  const [folded, setFolded] = useState(false)
   const [marks, setMarks] = useState<Marks>({})
+  // the marks as they are now, also inside a save that started before the latest taps
+  const marksNow = useRef(marks)
+  marksNow.current = marks
   const [savingKey, setSavingKey] = useState<string | null>(null)
   const [justSavedKey, setJustSavedKey] = useState<string | null>(null)
   const [vacationFor, setVacationFor] = useState<AttendanceChild | null>(null)
 
   const groups = useMemo(() => a.board?.groups ?? [], [a.board])
+  // a new day opens on its own first group waiting
+  useEffect(() => {
+    setPickedKey(null)
+    setFolded(false)
+  }, [a.board?.date])
   // the marks of the day as the server has them, to tell what a teacher has changed since
   const server = useRef<{ day: string | null; marks: Marks }>({ day: null, marks: {} })
 
@@ -77,7 +93,16 @@ export function AttendanceBoard({ orgId }: { orgId: string }) {
     setSavingKey(group.key)
     try {
       await apiClient.saveAttendanceDay(orgId, { date: a.day, entries })
-      await a.reload()
+      const fresh = await a.reload()
+      // the next group is chosen from the day as it is now: the server's groups (a colleague
+      // may have marked one meanwhile) and the taps made while this one was saving
+      const done = (fresh?.groups ?? groups).map((g) =>
+        g.key === group.key ? { ...g, markedAt: g.markedAt ?? new Date().toISOString() } : g
+      )
+      const next = nextGroupToMark(done, marksNow.current, group.key)
+      setPickedKey(next ?? group.key)
+      // nothing left: on a phone the list folds up, every group showing its tick
+      setFolded(!next)
       setJustSavedKey(group.key)
       setTimeout(() => setJustSavedKey((k) => (k === group.key ? null : k)), 2500)
     } catch {
@@ -87,7 +112,19 @@ export function AttendanceBoard({ orgId }: { orgId: string }) {
     }
   }
 
-  const shownOpen = openKey === undefined ? groups[0]?.key : openKey
+  const shownKey =
+    pickedKey && groups.some((g) => g.key === pickedKey)
+      ? pickedKey
+      : firstGroupToShow(groups, marks)
+  const shown = groups.find((g) => g.key === shownKey) ?? null
+  const toggle = (key: string) => {
+    if (key === shownKey && !folded) {
+      setFolded(true)
+    } else {
+      setPickedKey(key)
+      setFolded(false)
+    }
+  }
 
   return (
     <section className="w-full space-y-5">
@@ -140,25 +177,44 @@ export function AttendanceBoard({ orgId }: { orgId: string }) {
       ) : groups.length === 0 ? (
         <EmptyState icon={Users} tone="sky" title={t('emptyTitle')} hint={t('emptyHint')} />
       ) : (
-        <div
-          className={`grid items-start gap-4 sm:gap-5 lg:grid-cols-[repeat(auto-fill,minmax(24rem,1fr))] ${
-            a.loading ? 'opacity-60 transition-opacity' : ''
-          }`}
-        >
-          {groups.map((group) => (
-            <GroupCard
-              key={group.key}
-              group={group}
+        <div className={a.loading ? 'opacity-60 transition-opacity' : ''}>
+          {/* phone and tablet: one list of groups, one open at a time */}
+          <div className="lg:hidden">
+            <GroupAccordion
+              groups={groups}
               marks={marks}
-              open={group.key === shownOpen}
-              onToggle={() => setOpenKey(group.key === shownOpen ? null : group.key)}
-              saving={savingKey === group.key}
-              justSaved={justSavedKey === group.key}
+              openKey={folded ? null : shownKey}
+              onToggle={toggle}
+              savingKey={savingKey}
+              justSavedKey={justSavedKey}
               onTap={tap}
-              onSave={() => void save(group)}
+              onSave={(group) => void save(group)}
               onVacation={setVacationFor}
             />
-          ))}
+          </div>
+          {/* computer: the groups as a list beside the children */}
+          <div className="hidden items-start gap-5 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)]">
+            <div className="sticky top-20">
+              <GroupList
+                groups={groups}
+                marks={marks}
+                selectedKey={shownKey}
+                onSelect={setPickedKey}
+              />
+            </div>
+            {shown && (
+              <GroupCard
+                key={shown.key}
+                group={shown}
+                marks={marks}
+                saving={savingKey === shown.key}
+                justSaved={justSavedKey === shown.key}
+                onTap={tap}
+                onSave={() => void save(shown)}
+                onVacation={setVacationFor}
+              />
+            )}
+          </div>
         </div>
       )}
 

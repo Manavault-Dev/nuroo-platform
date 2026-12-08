@@ -3240,6 +3240,14 @@
           "kept": "Left as it was (money already paid): {count}.",
           "reason": "Reason",
           "toRequiredSick": "Enter the last day: an illness needs an end date"
+        },
+        "groupsTitle": "Groups",
+        "progress": "Groups marked: {done} of {total}",
+        "presentOf": "{present} of {total}",
+        "state": {
+          "todo": "Not marked",
+          "changed": "Not saved",
+          "empty": "No children"
         }
       },
       "childProfile": {

@@ -3240,6 +3240,14 @@
           "kept": "Өзгөртүүсүз калды (төлөм бар): {count}.",
           "reason": "Себеби",
           "toRequiredSick": "Акыркы күндү көрсөтүңүз: оорунун аяктоо күнү болушу керек"
+        },
+        "groupsTitle": "Топтор",
+        "progress": "Белгиленген топтор: {done} / {total}",
+        "presentOf": "{present} / {total}",
+        "state": {
+          "todo": "Белгилене элек",
+          "changed": "Сактала элек",
+          "empty": "Балдар жок"
         }
       },
       "childProfile": {
