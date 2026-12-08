@@ -17,6 +17,8 @@ export type InvoiceEventType =
   | 'ignored'
   | 'reminder_sent'
   | 'refunded'
+  | 'payment_recorded'
+  | 'payment_voided'
 
 /** What caused the change. */
 export type InvoiceEventCause =
@@ -28,6 +30,7 @@ export type InvoiceEventCause =
   | 'reminder_schedule' // the payment reminder schedule
   | 'reconciliation' // found by checking against the payment provider
   | 'staff_refund' // a person recorded a refund
+  | 'staff_payment' // a person recorded a payment, or took one back
   | 'booking_checkout' // made when a parent booked and had to pay
 
 export type InvoiceActorRole = 'staff' | 'system' | 'provider'

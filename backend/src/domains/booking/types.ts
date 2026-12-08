@@ -115,7 +115,18 @@ export interface WaitlistDoc {
 
 /** Audit log entry — immutable record of who changed what */
 export interface AuditEntry {
-  entityType: 'booking' | 'cohort' | 'participant' | 'recommendation' | 'organization' | 'post'
+  entityType:
+    | 'booking'
+    | 'cohort'
+    | 'participant'
+    | 'recommendation'
+    | 'organization'
+    | 'post'
+    | 'expense'
+    | 'expenseCategory'
+    | 'invoice'
+    | 'child'
+    | 'group'
   entityId: string
   orgId: string
   action: string // e.g. 'reschedule', 'cancel', 'status_change', 'payment_update'

@@ -3,6 +3,9 @@ import { invoiceRoutes } from './invoice.routes.js'
 import { invoiceReportRoutes } from './invoiceReport.routes.js'
 import { invoiceRefundRoutes } from './invoiceRefund.routes.js'
 import { invoiceReceiptRoutes } from './invoiceReceipt.routes.js'
+import { invoicePaymentsRoutes } from './invoicePayments.routes.js'
+import { invoiceDeleteRoutes } from './invoiceDelete.routes.js'
+import { paymentBoardRoutes } from './board/board.routes.js'
 import { billingCronRoutes } from './billingCron.routes.js'
 import { billingRemindersRoutes } from './billingReminders.routes.js'
 import { billingReconciliationRoutes } from './billingReconciliation.routes.js'
@@ -19,6 +22,9 @@ export const paymentsDomain: FastifyPluginAsync = async (fastify) => {
   await fastify.register(invoiceReportRoutes)
   await fastify.register(invoiceRefundRoutes)
   await fastify.register(invoiceReceiptRoutes)
+  await fastify.register(invoicePaymentsRoutes)
+  await fastify.register(invoiceDeleteRoutes)
+  await fastify.register(paymentBoardRoutes)
   await fastify.register(billingCronRoutes)
   await fastify.register(billingRemindersRoutes)
   await fastify.register(billingReconciliationRoutes)

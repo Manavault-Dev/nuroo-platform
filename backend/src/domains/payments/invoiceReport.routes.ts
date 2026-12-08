@@ -2,6 +2,7 @@ import type { Firestore } from 'firebase-admin/firestore'
 import type { FastifyPluginAsync } from 'fastify'
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { requireOrgAdmin, memberBranchScope } from '../../infrastructure/auth/rbac.js'
+import { incomeEvents, loadInvoicesById, loadLedgerPayments } from './incomeLedger.js'
 import { pickStoredProfileName } from '../children/children.service.js'
 import { docToInvoice, type InvoiceDoc } from './invoice.service.js'
 import { isInvoiceSourceType, type InvoiceSourceType } from './invoiceSource.js'
@@ -115,7 +116,8 @@ export async function nameRows(
 
   return invoices.map((invoice) => ({
     invoice,
-    childName: childNames.get(invoice.childId) ?? '',
+    // a child deleted from the archive is gone; its charges keep the name
+    childName: childNames.get(invoice.childId) || invoice.childName || '',
     parentName: parentNames.get(invoice.parentId) ?? '',
     branchName: invoice.branchId ? (branchNames.get(invoice.branchId) ?? '') : '',
   }))
@@ -152,23 +154,38 @@ export const invoiceReportRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.code(400).send({ error: PERIOD_ERRORS[period.reason], code: 'INVALID_PERIOD' })
       }
 
-      const { invoices, truncated } = await loadInvoicesForPeriod(
-        getFirestore(),
-        orgId,
-        period.from,
-        period.to
-      )
+      const db = getFirestore()
+      const { invoices, truncated } = await loadInvoicesForPeriod(db, orgId, period.from, period.to)
+      const ledger = await loadLedgerPayments(db, orgId, period.from, period.to)
       const branch = memberBranchScope(member) ?? request.query.branchId
-      const scoped = branch ? invoices.filter((i) => (i.branchId ?? null) === branch) : invoices
+
+      // Every payment counts, wherever its invoice falls due: fetch the invoices it is for.
+      const have = new Set(invoices.map((i) => i.id))
+      const income = incomeEvents({
+        invoices,
+        payments: ledger.payments,
+        from: period.from,
+        to: period.to,
+      })
+      const missing = [...new Set(income.received.map((e) => e.invoiceId))].filter(
+        (id) => !have.has(id)
+      )
+      const all = [...invoices, ...(await loadInvoicesById(db, orgId, missing))]
+
+      const inBranch = (id: string | null | undefined) => (branch ? (id ?? null) === branch : true)
+      const scoped = all.filter((i) => inBranch(i.branchId))
 
       return {
         ok: true,
-        truncated,
-        summary: summarizeInvoices(scoped, {
-          from: period.from,
-          to: period.to,
-          today: todayInOrgTime(),
-        }),
+        truncated: truncated || ledger.truncated,
+        summary: summarizeInvoices(
+          scoped,
+          { from: period.from, to: period.to, today: todayInOrgTime() },
+          {
+            received: income.received.filter((e) => inBranch(e.branchId)),
+            refunds: income.refunds.filter((r) => inBranch(r.branchId)),
+          }
+        ),
       }
     }
   )

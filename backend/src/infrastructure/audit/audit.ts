@@ -40,6 +40,19 @@ export type AuditAction =
   | 'post.updated'
   | 'post.deleted'
   | 'child.photo_consent_changed'
+  | 'expense.created'
+  | 'expense.updated'
+  | 'expense.deleted'
+  | 'expense.category_created'
+  | 'expense.category_updated'
+  | 'expense.category_deleted'
+  | 'expense.recurring_created'
+  | 'expense.recurring_updated'
+  | 'expense.recurring_deleted'
+  | 'expense.recurring_paid'
+  | 'expense.recurring_skipped'
+  | 'invoice.deleted'
+  | 'payments.debt_reminders_sent'
 
 export interface WriteAuditOptions {
   db: Firestore

@@ -24,6 +24,7 @@ import { invitationsDomain } from './domains/invitations/index.js'
 import { messagingDomain } from './domains/messaging/index.js'
 import { tasksDomain } from './domains/tasks/index.js'
 import { financeDomain } from './domains/finance/index.js'
+import { expensesDomain } from './domains/expenses/index.js'
 import { aiDomain } from './domains/ai/index.js'
 import { childrenDomain } from './domains/children/index.js'
 import { groupsDomain } from './domains/groups/index.js'
@@ -263,6 +264,7 @@ async function buildServer() {
     messagingDomain,
     tasksDomain,
     financeDomain,
+    expensesDomain,
     aiDomain,
     childrenDomain,
     groupsDomain,
