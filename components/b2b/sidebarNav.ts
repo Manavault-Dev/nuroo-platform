@@ -102,17 +102,13 @@ export function buildNavGroups({
       { href: withOrg('/b2b/video-courses'), labelKey: 'Видеокурсы', icon: MonitorPlay },
       { href: withOrg('/b2b/bookings'), labelKey: t('bookings'), icon: CalendarCheck },
       { href: withOrg('/b2b/events'), labelKey: t('events'), icon: CalendarHeart },
-      ...(!isOrgAdmin
-        ? [
-            {
-              href: `${withOrg('/b2b/finance')}${currentOrgId ? '&tab=attendance' : '?tab=attendance'}`,
-              labelKey: t('attendance'),
-              icon: UserRoundCheck,
-              requiredPlan: 'enterprise' as PlanId,
-              businessFeature: 'attendance' as BusinessFeature,
-            },
-          ]
-        : []),
+      {
+        href: withOrg('/b2b/attendance'),
+        labelKey: t('attendance'),
+        icon: UserRoundCheck,
+        requiredPlan: 'enterprise' as PlanId,
+        businessFeature: 'attendance' as BusinessFeature,
+      },
       ...(isOrgAdmin
         ? [
             {

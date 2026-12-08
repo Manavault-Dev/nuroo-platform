@@ -47,9 +47,13 @@ describe('the title in the top bar', () => {
     })
   })
 
-  it('the finance page is called Attendance for people who are not admins', () => {
+  it('finance and attendance are each called by their own name', () => {
     expect(resolvePageTitle('/b2b/finance', admin)).toEqual({ source: 'sidebar', key: 'finance' })
-    expect(resolvePageTitle('/b2b/finance', staff)).toEqual({
+    expect(resolvePageTitle('/b2b/attendance', staff)).toEqual({
+      source: 'sidebar',
+      key: 'attendance',
+    })
+    expect(resolvePageTitle('/b2b/attendance', admin)).toEqual({
       source: 'sidebar',
       key: 'attendance',
     })

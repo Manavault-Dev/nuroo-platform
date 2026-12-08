@@ -51,7 +51,8 @@ const TITLES: Array<[path: string, title: Spec]> = [
   ['/b2b/billing', sidebar('billing')],
   ['/b2b/invoices', sidebar('billing')],
   ['/b2b/integrations', sidebar('integrations')],
-  ['/b2b/finance', ({ isOrgAdmin }) => sidebar(isOrgAdmin ? 'finance' : 'attendance')],
+  ['/b2b/finance', sidebar('finance')],
+  ['/b2b/attendance', sidebar('attendance')],
 
   ['/b2b/admin/pulse', text('Пульс')],
   ['/b2b/admin/system', text('App Control')],
