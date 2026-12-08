@@ -575,7 +575,31 @@
         "toastArchived": "Archived. Parents can still find it in the Archive section",
         "toastRestored": "Returned to the feed",
         "toastRestoredPinned": "Returned and pinned: the post is older than 90 days and would move back to the archive otherwise",
-        "pinLimit": "Up to {max} posts can be pinned. Unpin one first."
+        "pinLimit": "Up to {max} posts can be pinned. Unpin one first.",
+        "writing": {
+          "dictate": "Dictate",
+          "stop": "Done",
+          "cancelRecording": "Discard recording",
+          "transcribing": "Turning speech into text…",
+          "recordingHint": "Speak in your own words — up to {max} minutes. Press ✓ when you finish.",
+          "polish": "Make it professional",
+          "polishing": "Writing…",
+          "polished": "Text rewritten. Check it before publishing.",
+          "undo": "Back to my text",
+          "hint": "Dictate or type in your own words — Nuroo will turn it into a clear post for parents.",
+          "errors": {
+            "micUnsupported": "This browser can't record sound. Open the cabinet in Chrome or Safari.",
+            "micDenied": "No access to the microphone. Allow it in the browser settings and try again.",
+            "noMic": "No microphone found. Connect one and try again.",
+            "nothingHeard": "No speech was recognised. Try again, closer to the microphone.",
+            "unavailable": "The assistant is unavailable right now. Please write the text yourself.",
+            "failed": "That didn't work. Please try again.",
+            "tooShort": "Type or dictate at least a few words.",
+            "micBusy": "The microphone is busy in another app (a call, for example). Close it and try again.",
+            "tooLong": "The text is longer than {max} characters. Shorten it and try again."
+          },
+          "listening": "Speak — I'm listening…"
+        }
       },
       "dashboard": {
         "viewAll": "View all →",

@@ -92,6 +92,43 @@ export function withNewsApi<TBase extends ApiCoreCtor>(Base: TBase) {
       )
     }
 
+    // Writing help: dictate a post, make rough words professional
+    async transcribePostNote(orgId: string, audio: Blob) {
+      const formData = new FormData()
+      formData.append('audio', audio, 'note')
+
+      if (!this.token) await this.resolveToken(false)
+      const headers = new Headers()
+      if (this.token) headers.set('Authorization', `Bearer ${this.token}`)
+
+      const response = await fetch(`${this.baseUrl}/orgs/${orgId}/posts/writing/transcribe`, {
+        method: 'POST',
+        body: formData,
+        headers,
+        cache: 'no-store',
+      })
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ error: `HTTP ${response.status}` }))
+        throw new ApiError(error.error || 'Transcription failed', response.status, error.code)
+      }
+      return response.json() as Promise<{ text: string }>
+    }
+
+    async polishPostText(
+      orgId: string,
+      input: {
+        text: string
+        title: string | null
+        type: 'announcement' | 'activity_update' | 'child_update'
+        language: 'ru' | 'en' | 'ky'
+      }
+    ) {
+      return this.request<{ title: string; body: string }>(`/orgs/${orgId}/posts/writing/polish`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      })
+    }
+
     // Photos in news for parents
     async uploadPostPhoto(orgId: string, file: File) {
       const formData = new FormData()
