@@ -343,6 +343,22 @@ describe('parent join link', () => {
       expect(childRecords()).toHaveLength(2)
     })
 
+    it('asks about a second child while the first one still waits for approval', async () => {
+      const code = await createLink(true)
+
+      await join({ uid: 'p1' }, code, AIDANA)
+      const second = await join({ uid: 'p1' }, code, {
+        childFirstName: 'Тимур',
+        dateOfBirth: '2020-01-02',
+      })
+
+      expect(second.json()).toMatchObject({ status: 'pending' })
+      expect(requestDocs()).toEqual([
+        expect.objectContaining({ childFirstName: 'Айдана', status: 'pending' }),
+        expect.objectContaining({ childFirstName: 'Тимур', status: 'pending' }),
+      ])
+    })
+
     it.each([
       ['no name', { ...AIDANA, childFirstName: '  ' }],
       ['no date of birth', { childFirstName: 'Айдана' }],

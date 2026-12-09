@@ -9,11 +9,7 @@
  */
 import type { Firestore } from 'firebase-admin/firestore'
 import { childIdsOfGroup } from '../groups/groupRoster.js'
-import {
-  fetchAllOrgGroups,
-  fetchGroupsWithFallback,
-  getSpecialistDisplayName,
-} from '../groups/groups.service.js'
+import { fetchAllOrgGroups, getSpecialistDisplayName } from '../groups/groups.service.js'
 import {
   onVacation,
   docToVacation,
@@ -171,24 +167,14 @@ async function loadOrgChildren(db: Firestore, orgId: string): Promise<Map<string
   return map
 }
 
-export async function loadGroups(
-  db: Firestore,
-  orgId: string,
-  member: StaffMember
-): Promise<RawGroup[]> {
-  const rows =
-    member.role === 'org_admin'
-      ? await fetchAllOrgGroups(db, orgId)
-      : (await fetchGroupsWithFallback(db, member.uid, orgId)).docs.map(
-          (doc: FirebaseFirestore.QueryDocumentSnapshot) => ({ doc, ownerId: member.uid })
-        )
+/** All groups of the organization: every staff member works with every child (Dec 2026). */
+export async function loadGroups(db: Firestore, orgId: string): Promise<RawGroup[]> {
+  const rows = await fetchAllOrgGroups(db, orgId)
   const owners = new Map<string, string | null>()
   const out: RawGroup[] = []
   for (const { doc, ownerId } of rows) {
     const data = doc.data()
-    if (member.role === 'org_admin' && !owners.has(ownerId)) {
-      owners.set(ownerId, await getSpecialistDisplayName(db, ownerId))
-    }
+    if (!owners.has(ownerId)) owners.set(ownerId, await getSpecialistDisplayName(db, ownerId))
     out.push({
       id: doc.id,
       name: String(data.name ?? ''),
@@ -227,7 +213,7 @@ export async function loadAttendanceBoard(
   date: string
 ): Promise<BoardGroup[]> {
   const [groups, children, records] = await Promise.all([
-    loadGroups(db, orgId, member),
+    loadGroups(db, orgId),
     loadOrgChildren(db, orgId),
     loadRecords(db, orgId, date),
   ])
@@ -237,7 +223,7 @@ export async function loadAttendanceBoard(
     records,
     date,
     branchScope,
-    ungroupedFor: member.role === 'org_admin' ? 'all' : member.uid,
+    ungroupedFor: 'all',
   })
 }
 
@@ -248,17 +234,14 @@ export async function visibleChildren(
   member: StaffMember,
   branchScope: string | null
 ): Promise<Map<string, OrgChild>> {
-  const [groups, children] = await Promise.all([
-    loadGroups(db, orgId, member),
-    loadOrgChildren(db, orgId),
-  ])
+  const [groups, children] = await Promise.all([loadGroups(db, orgId), loadOrgChildren(db, orgId)])
   const board = assembleBoard({
     groups,
     children,
     records: new Map(),
     date: '0000-00-00',
     branchScope,
-    ungroupedFor: member.role === 'org_admin' ? 'all' : member.uid,
+    ungroupedFor: 'all',
   })
   const allowed = new Map<string, OrgChild>()
   for (const group of board) {

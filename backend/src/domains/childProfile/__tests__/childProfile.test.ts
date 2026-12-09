@@ -144,8 +144,10 @@ describe('the routes', () => {
       expect(res.teacher).toEqual({ id: 't1', name: 'Мээрим Т.' })
     })
 
-    it('does not show a child to a specialist who has nothing to do with them', async () => {
+    it('shows any child of the centre to any specialist, but not across branches', async () => {
       member = { uid: 't9', role: 'specialist' }
+      expect((await call('GET', `${base}/placement`)).statusCode).toBe(200)
+      member = { uid: 't9', role: 'specialist', branchId: 'b2' }
       expect((await call('GET', `${base}/placement`)).statusCode).toBe(404)
     })
 
@@ -367,8 +369,10 @@ describe('the routes', () => {
       ).toBe(400)
     })
 
-    it('stays out of reach of a specialist who does not have this child', async () => {
+    it('is open to every specialist of the centre, and closed to another branch', async () => {
       member = { uid: 't9', role: 'specialist' }
+      expect((await call('GET', `${base}/journal`)).statusCode).toBe(200)
+      member = { uid: 't9', role: 'specialist', branchId: 'b2' }
       expect((await call('GET', `${base}/journal`)).statusCode).toBe(404)
       expect(
         (

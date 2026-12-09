@@ -137,7 +137,7 @@ export function WritingBox({ composer }: { composer: ComposerCtx }) {
           placeholder={recording ? t('writing.listening') : t('bodyPlaceholder')}
           aria-invalid={invalid}
           aria-describedby={`${uid}-post-body-help`}
-          className="block w-full resize-none overflow-y-auto rounded-t-2xl bg-transparent px-4 pb-2 pt-3.5 text-[15px] leading-relaxed text-gray-900 outline-none placeholder:text-gray-400"
+          className="block w-full resize-none overflow-y-auto rounded-t-2xl bg-transparent px-4 pb-2 pt-3.5 text-base leading-relaxed text-gray-900 outline-none placeholder:text-gray-400"
         />
 
         {polishing && (

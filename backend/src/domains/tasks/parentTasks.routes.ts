@@ -494,15 +494,16 @@ export const parentTasksRoute: FastifyPluginAsync = async (fastify) => {
         }
         if (!orgId) return reply.code(400).send({ error: 'orgId is required' })
 
-        // Resolve the actual child document — parent passes their own uid as childId,
-        // so we look up by parentUserId if direct lookup fails or doesn't belong to uid.
+        // Resolve the actual child document. Older app versions pass the parent's own uid
+        // as childId; only then do we look the child up by parent. A family with several
+        // children asks by the child's real id and gets exactly that child — never a sibling.
         let orgChildSnap: FirebaseFirestore.DocumentSnapshot | null = null
         let resolvedChildId = childId
 
         const directSnap = await db.doc(`${COLLECTIONS.ORG_CHILDREN(orgId)}/${childId}`).get()
         if (directSnap.exists && directSnap.data()?.parentUserId === uid) {
           orgChildSnap = directSnap
-        } else {
+        } else if (childId === uid) {
           const byParent = await db
             .collection(COLLECTIONS.ORG_CHILDREN(orgId))
             .where('parentUserId', '==', uid)

@@ -36,6 +36,17 @@
     min-width: 0;
   }
 
+  /*
+   * An iPhone zooms the whole page in when a field set smaller than 16px gets focus, and the
+   * screen then slides about while one types. There (and only there — `-webkit-touch-callout`
+   * exists on iOS alone) small fields get 16px; computers and Android keep the design's sizes.
+   */
+  @supports (-webkit-touch-callout: none) {
+    :is(input, select, textarea):is(.text-xs, .text-sm) {
+      font-size: 16px;
+    }
+  }
+
   /* the same cut for a layout wrapper (see html above) */
   .clip-x {
     overflow-x: hidden;

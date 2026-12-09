@@ -531,7 +531,7 @@ describe('photos in news for parents', () => {
       expect(JSON.stringify(item)).not.toMatch(/https?:|storage|\.jpg/)
     })
 
-    it('staff: the uploader and admins can preview; other staff and parents cannot', async () => {
+    it('staff, before publishing: the uploader and admins can preview; other staff and parents cannot', async () => {
       const pending = await uploadOk('spec1')
       const preview = (uid: string) =>
         app.inject({ method: 'GET', url: `/orgs/${ORG}/posts/media/${pending}`, headers: as(uid) })
@@ -539,6 +539,21 @@ describe('photos in news for parents', () => {
       expect((await preview('spec1')).statusCode).toBe(200)
       expect((await preview('admin1')).statusCode).toBe(200)
       expect((await preview('spec2')).statusCode).toBe(404)
+      expect((await preview('p1')).statusCode).toBe(403)
+    })
+
+    it('staff, once published: every staff member sees the photo of a colleague’s post', async () => {
+      const photo = await uploadOk('spec1')
+      expect((await publish('spec1', groupPhotoPost([photo]))).statusCode).toBe(201)
+      const preview = (uid: string) =>
+        app.inject({
+          method: 'GET',
+          url: `/orgs/${ORG}/posts/media/${photo}?size=thumb`,
+          headers: as(uid),
+        })
+
+      expect((await preview('spec2')).statusCode).toBe(200)
+      expect((await preview('admin1')).statusCode).toBe(200)
       expect((await preview('p1')).statusCode).toBe(403)
     })
   })

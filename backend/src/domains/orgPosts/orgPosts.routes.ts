@@ -101,6 +101,7 @@ const postResponseSchema = {
     body: { type: 'string' },
     authorName: { type: 'string' },
     authorRole: { type: 'string' },
+    authorId: { type: 'string' },
     createdAt: { type: 'string' },
     updatedAt: { type: 'string' },
     pinned: { type: 'boolean' },
@@ -238,7 +239,7 @@ export const orgPostsRoute: FastifyPluginAsync = async (fastify) => {
         })
       }
 
-      const audience = await resolveStaffAudience(request, reply, db, orgId, isAdmin, requested)
+      const audience = await resolveStaffAudience(request, reply, db, orgId, requested)
       if (!audience) return
 
       // ── Photos: must be your own fresh uploads ──
@@ -362,11 +363,9 @@ export const orgPostsRoute: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { orgId } = request.params
-      const member = await requireOrgMember(request, reply, orgId)
+      await requireOrgMember(request, reply, orgId)
       if (reply.sent) return
 
-      const uid = request.user!.uid
-      const isAdmin = member.role === 'org_admin'
       const limit = Math.min(Math.max(parseInt(request.query.limit ?? '20', 10) || 20, 1), 50)
 
       return pageSection(
@@ -376,7 +375,8 @@ export const orgPostsRoute: FastifyPluginAsync = async (fastify) => {
         {
           limit,
           cursor: request.query.cursor,
-          visible: async (data) => isAdmin || data.authorId === uid,
+          // every staff member sees all the centre's news (Dec 2026); changing stays with the author and admin
+          visible: async () => true,
           view: toStaffPostView,
         }
       )

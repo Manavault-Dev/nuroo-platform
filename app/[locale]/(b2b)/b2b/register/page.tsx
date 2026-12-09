@@ -7,7 +7,8 @@ import { register, signInWithGoogle, beginAuthAttempt, getAuthEpoch } from '@/li
 import { apiClient } from '@/lib/b2b/api'
 import { Link } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
-import { UserPlus, Mail, Lock, User, AlertCircle, CheckCircle2 } from 'lucide-react'
+import { UserPlus, Mail, User, AlertCircle, CheckCircle2 } from 'lucide-react'
+import { PasswordInput } from '@/components/b2b/auth/PasswordInput'
 import { useAuth } from '@/lib/b2b/AuthContext'
 import { getWorkspacePath, type B2bOrgMembership } from '@/src/config/routes'
 
@@ -289,22 +290,12 @@ function RegisterForm() {
               <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
                 {t('password')}
               </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  placeholder="••••••••"
-                />
-              </div>
+              <PasswordInput
+                id="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={setPassword}
+              />
             </div>
 
             {invitePreview ? (

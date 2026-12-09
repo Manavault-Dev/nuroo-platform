@@ -10,7 +10,9 @@ function normalizeOrgRole(role: unknown): OrgMember['role'] {
 async function recoverIndexedMembership(
   db: ReturnType<typeof getFirestore>,
   orgId: string,
-  uid: string
+  uid: string,
+  /** an admin removed them on purpose: only the owner check may bring them back */
+  removed = false
 ): Promise<OrgMember | null> {
   const now = new Date()
   const memberRef = db.doc(`organizations/${orgId}/members/${uid}`)
@@ -33,13 +35,19 @@ async function recoverIndexedMembership(
     return { uid, role: 'org_admin', status: 'active', addedAt: now }
   }
 
-  // Check 2: specialists/{uid}.orgId points to this org (primary specialist = owner)
-  if (specialistSnap.exists && specialistSnap.data()?.orgId === orgId) {
+  if (removed) return null
+
+  // Check 2: specialists/{uid}.orgId points to this org. Joining by invite writes this too,
+  // so the role comes from the same profile (an invited specialist stays a specialist);
+  // only old owner profiles without a role fall back to admin.
+  const specialistData = specialistSnap.exists ? specialistSnap.data() : undefined
+  if (specialistData?.orgId === orgId) {
+    const role = specialistData.role ? normalizeOrgRole(specialistData.role) : 'org_admin'
     await memberRef.set(
-      { uid, role: 'org_admin', status: 'active', addedAt: now, updatedAt: now },
+      { uid, role, status: 'active', addedAt: now, updatedAt: now },
       { merge: true }
     )
-    return { uid, role: 'org_admin', status: 'active', addedAt: now }
+    return { uid, role, status: 'active', addedAt: now }
   }
 
   // Check 3: user has an active entry in specialists/{uid}/organizations/{orgId}
@@ -93,7 +101,9 @@ export async function requireOrgMember(
 
   const data = memberSnap.data()
   if (data?.status !== 'active') {
-    const recoveredMember = await recoverIndexedMembership(db, orgId, uid)
+    // Someone an admin removed stays removed — only the owner can't be locked out.
+    const removed = Boolean(data?.removedAt)
+    const recoveredMember = await recoverIndexedMembership(db, orgId, uid, removed)
     if (recoveredMember) return recoveredMember
 
     return reply.code(403).send({ error: 'Member account is not active' }) as never
@@ -201,47 +211,18 @@ export async function requireChildAccess(
     return resolvedChildId
   }
 
+  // A specialist works with every child of the organization, like an administrator (founder's
+  // decision, Dec 2026) — inside their branch when they belong to one.
   if (role === 'specialist') {
-    if (!assignmentSnap.exists) {
+    const child = assignmentSnap.exists ? assignmentSnap.data() : undefined
+    if (child?.assigned !== true) {
       return reply.code(404).send({ error: 'Child not assigned to this organization' }) as never
     }
-
-    const assignmentData = assignmentSnap.data()
-    if (assignmentData?.assigned !== true) {
-      return reply.code(403).send({ error: 'Child assignment is inactive' }) as never
+    const branch = (memberData.branchId as string | null | undefined) ?? null
+    if (branch && (child.branchId ?? null) !== branch) {
+      return reply.code(404).send({ error: 'Child not assigned to this organization' }) as never
     }
-
-    const assignedSpecialistId = assignmentData.assignedSpecialistId
-    if (assignedSpecialistId === uid) {
-      return resolvedChildId
-    }
-
-    const groupsSnap = await db
-      .collection(`specialists/${uid}/groups`)
-      .where('orgId', '==', orgId)
-      .get()
-
-    if (groupsSnap.empty) {
-      return reply.code(403).send({ error: 'Child is not assigned to you' }) as never
-    }
-
-    // Fetch all group-parent subcollections in parallel instead of sequentially
-    const allParentsSnaps = await Promise.all(
-      groupsSnap.docs.map((groupDoc) =>
-        db.collection(`specialists/${uid}/groups/${groupDoc.id}/parents`).get()
-      )
-    )
-
-    const hasAccess = allParentsSnaps.some((parentsSnap) =>
-      parentsSnap.docs.some((parentDoc) => {
-        const childIds = (parentDoc.data().childIds as string[]) || []
-        return childIds.includes(resolvedChildId)
-      })
-    )
-
-    if (hasAccess) return resolvedChildId
-
-    return reply.code(403).send({ error: 'Child is not assigned to you' }) as never
+    return resolvedChildId
   }
 
   return reply.code(403).send({ error: 'Invalid role' }) as never

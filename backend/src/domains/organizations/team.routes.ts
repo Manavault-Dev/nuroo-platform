@@ -1,9 +1,10 @@
-import { FastifyPluginAsync } from 'fastify'
+import { FastifyPluginAsync, FastifyReply } from 'fastify'
 import admin from 'firebase-admin'
 import { z } from 'zod'
 
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { requireOrgMember, memberBranchScope } from '../../infrastructure/auth/rbac.js'
+import type { OrgMember } from '../../shared/types/domain.js'
 import { checkOrgHasFeature } from '../payments/planLimits.js'
 
 const COLLECTIONS = {
@@ -22,11 +23,91 @@ const updateMemberDisplayNameSchema = z.object({
 })
 
 const BRANCH_ROLES = ['branch_admin', 'admissions_manager', 'finance_manager', 'teacher'] as const
+type BranchRole = (typeof BRANCH_ROLES)[number]
+type OrgRole = 'org_admin' | 'specialist'
+
+/**
+ * A job title in a branch also decides what the person may do, so the label never lies:
+ * a teacher is a specialist; the branch admin, finance and admissions managers run the
+ * branch — money and leads included — as its administrators.
+ */
+export function roleForBranchRole(branchRole: BranchRole): OrgRole {
+  return branchRole === 'teacher' ? 'specialist' : 'org_admin'
+}
+
+/** After a role change, the branch title that matches it (keeps a fitting one). */
+export function branchRoleForRole(role: OrgRole, current: BranchRole | null): BranchRole | null {
+  if (!current) return null
+  if (roleForBranchRole(current) === role) return current
+  return role === 'org_admin' ? 'branch_admin' : 'teacher'
+}
 
 const updateMemberBranchSchema = z.object({
   branchId: z.string().max(200).nullable(),
   branchRole: z.enum(BRANCH_ROLES).nullable().optional(),
 })
+
+const OWNER_LOCKED =
+  'This is the owner of the organization. Hand the organization over to another admin first.'
+const OTHER_BRANCH = 'You can only manage the people of your own branch.'
+
+/**
+ * Loads the person an admin wants to change and refuses (reply sent, null returned) when
+ * the admin works for one branch and the person is not in it — a branch admin never
+ * touches head-office staff or another branch.
+ */
+async function loadManagedMember(
+  db: admin.firestore.Firestore,
+  reply: FastifyReply,
+  orgId: string,
+  actor: OrgMember,
+  targetUid: string
+) {
+  const memberRef = db.doc(`${COLLECTIONS.ORG_MEMBERS(orgId)}/${targetUid}`)
+  const memberSnap = await memberRef.get()
+  if (!memberSnap.exists) {
+    reply.code(404).send({ error: 'Member not found' })
+    return null
+  }
+  const scope = memberBranchScope(actor)
+  if (scope && (memberSnap.data()?.branchId ?? null) !== scope) {
+    reply.code(403).send({ error: OTHER_BRANCH, code: 'other_branch' })
+    return null
+  }
+  return { memberRef, data: memberSnap.data()! }
+}
+
+async function ownerOf(db: admin.firestore.Firestore, orgId: string): Promise<string | null> {
+  const snap = await db.doc(`${COLLECTIONS.ORGANIZATIONS}/${orgId}`).get()
+  return (snap.data()?.createdBy as string | undefined) ?? null
+}
+
+/** Writes a role everywhere the app reads it: the member, their list of centres, their profile. */
+async function writeRole(
+  db: admin.firestore.Firestore,
+  orgId: string,
+  targetUid: string,
+  role: OrgRole,
+  now: admin.firestore.Timestamp
+) {
+  const orgSnap = await db.doc(`${COLLECTIONS.ORGANIZATIONS}/${orgId}`).get()
+  await db.doc(`${COLLECTIONS.USER_ORGS(targetUid)}/${orgId}`).set(
+    {
+      orgId,
+      orgName: orgSnap.data()?.name || orgId,
+      country: orgSnap.data()?.country ?? null,
+      role,
+      status: 'active',
+      updatedAt: now,
+    },
+    { merge: true }
+  )
+  const specialistRef = db.doc(`${COLLECTIONS.SPECIALISTS}/${targetUid}`)
+  const specialistSnap = await specialistRef.get()
+  if (specialistSnap.exists) {
+    await specialistRef.update({ orgId, role, updatedAt: now })
+  }
+}
 
 const orgIdParamsSchema = {
   type: 'object',
@@ -48,6 +129,8 @@ const errorResponseSchema = {
   required: ['error'],
   properties: {
     error: { type: 'string' },
+    /** machine-readable reason the page turns into a sentence: owner | other_branch */
+    code: { type: 'string' },
     message: { type: 'string' },
     details: { type: 'string' },
   },
@@ -64,6 +147,7 @@ const teamMemberSchema = {
     'joinedAt',
     'branchId',
     'branchRole',
+    'isOwner',
   ],
   properties: {
     uid: { type: 'string' },
@@ -74,6 +158,8 @@ const teamMemberSchema = {
     joinedAt: { type: 'string', format: 'date-time' },
     branchId: { type: ['string', 'null'] },
     branchRole: { type: ['string', 'null'] },
+    /** the person who owns the centre — can't be removed or demoted, only handed over */
+    isOwner: { type: 'boolean' },
   },
 } as const
 
@@ -100,7 +186,8 @@ async function getSpecialistProfile(
 
 function transformTeamMember(
   doc: admin.firestore.QueryDocumentSnapshot,
-  specialistData: admin.firestore.DocumentData | null
+  specialistData: admin.firestore.DocumentData | null,
+  ownerUid: string | null
 ) {
   const memberData = doc.data()
   const specialistUid = doc.id
@@ -114,6 +201,7 @@ function transformTeamMember(
     joinedAt: extractJoinedAt(memberData),
     branchId: memberData.branchId ?? null,
     branchRole: memberData.branchRole ?? null,
+    isOwner: ownerUid === specialistUid,
   }
 }
 
@@ -146,15 +234,22 @@ export const teamRoute: FastifyPluginAsync = async (fastify) => {
         }
 
         const db = getFirestore()
-        const membersSnapshot = await db.collection(COLLECTIONS.ORG_MEMBERS(orgId)).get()
+        const [membersSnapshot, ownerUid] = await Promise.all([
+          db.collection(COLLECTIONS.ORG_MEMBERS(orgId)).get(),
+          ownerOf(db, orgId),
+        ])
 
-        const activeMembers = membersSnapshot.docs.filter((doc) => isActiveMember(doc.data()))
+        // A branch admin sees the people of their branch — the ones they can manage.
+        const scope = memberBranchScope(member)
+        const activeMembers = membersSnapshot.docs.filter(
+          (doc) => isActiveMember(doc.data()) && (!scope || (doc.data().branchId ?? null) === scope)
+        )
 
         const teamMembers = await Promise.all(
           activeMembers.map(async (doc) => {
             const specialistUid = doc.id
             const specialistData = await getSpecialistProfile(db, specialistUid)
-            return transformTeamMember(doc, specialistData)
+            return transformTeamMember(doc, specialistData, ownerUid)
           })
         )
 
@@ -190,7 +285,11 @@ export const teamRoute: FastifyPluginAsync = async (fastify) => {
           200: {
             type: 'object',
             required: ['ok', 'role'],
-            properties: { ok: { type: 'boolean' }, role: { type: 'string' } },
+            properties: {
+              ok: { type: 'boolean' },
+              role: { type: 'string' },
+              branchRole: { type: ['string', 'null'] },
+            },
           },
           400: errorResponseSchema,
           401: errorResponseSchema,
@@ -220,42 +319,18 @@ export const teamRoute: FastifyPluginAsync = async (fastify) => {
         const body = updateMemberRoleSchema.parse(request.body)
         const db = getFirestore()
 
-        const memberRef = db.doc(`${COLLECTIONS.ORG_MEMBERS(orgId)}/${targetUid}`)
-        const memberSnap = await memberRef.get()
-        if (!memberSnap.exists) {
-          return reply.code(404).send({ error: 'Member not found' })
+        const target = await loadManagedMember(db, reply, orgId, member, targetUid)
+        if (!target) return
+        if (body.role !== 'org_admin' && (await ownerOf(db, orgId)) === targetUid) {
+          return reply.code(400).send({ error: OWNER_LOCKED, code: 'owner' })
         }
 
         const now = admin.firestore.Timestamp.fromDate(new Date())
-        await memberRef.update({
-          role: body.role,
-          updatedAt: now,
-        })
+        const branchRole = branchRoleForRole(body.role, target.data.branchRole ?? null)
+        await target.memberRef.update({ role: body.role, branchRole, updatedAt: now })
+        await writeRole(db, orgId, targetUid, body.role, now)
 
-        const orgSnap = await db.doc(`${COLLECTIONS.ORGANIZATIONS}/${orgId}`).get()
-        await db.doc(`${COLLECTIONS.USER_ORGS(targetUid)}/${orgId}`).set(
-          {
-            orgId,
-            orgName: orgSnap.data()?.name || orgId,
-            country: orgSnap.data()?.country ?? null,
-            role: body.role,
-            status: 'active',
-            updatedAt: now,
-          },
-          { merge: true }
-        )
-
-        const specialistRef = db.doc(`${COLLECTIONS.SPECIALISTS}/${targetUid}`)
-        const specialistSnap = await specialistRef.get()
-        if (specialistSnap.exists) {
-          await specialistRef.update({
-            orgId,
-            role: body.role,
-            updatedAt: now,
-          })
-        }
-
-        return { ok: true, role: body.role }
+        return { ok: true, role: body.role, branchRole }
       } catch (error: unknown) {
         const err = error as { message?: string; stack?: string }
         console.error('[TEAM] Error updating member role:', error)
@@ -294,11 +369,12 @@ export const teamRoute: FastifyPluginAsync = async (fastify) => {
         response: {
           200: {
             type: 'object',
-            required: ['ok', 'branchId', 'branchRole'],
+            required: ['ok', 'branchId', 'branchRole', 'role'],
             properties: {
               ok: { type: 'boolean' },
               branchId: { type: ['string', 'null'] },
               branchRole: { type: ['string', 'null'] },
+              role: { type: 'string' },
             },
           },
           400: errorResponseSchema,
@@ -332,23 +408,26 @@ export const teamRoute: FastifyPluginAsync = async (fastify) => {
           if (!branchSnap.exists) return reply.code(404).send({ error: 'Branch not found' })
         }
 
-        const memberRef = db.doc(`${COLLECTIONS.ORG_MEMBERS(orgId)}/${targetUid}`)
-        const memberSnap = await memberRef.get()
-        if (!memberSnap.exists) {
-          return reply.code(404).send({ error: 'Member not found' })
+        if (targetUid === request.user!.uid) {
+          return reply.code(400).send({ error: 'Cannot move yourself to a branch.' })
+        }
+        const target = await loadManagedMember(db, reply, orgId, member, targetUid)
+        if (!target) return
+        // The owner always runs the whole centre, never one branch.
+        if (body.branchId && (await ownerOf(db, orgId)) === targetUid) {
+          return reply.code(400).send({ error: OWNER_LOCKED, code: 'owner' })
         }
 
-        await memberRef.update({
-          branchId: body.branchId,
-          branchRole: body.branchId ? (body.branchRole ?? null) : null,
-          updatedAt: admin.firestore.Timestamp.fromDate(new Date()),
-        })
+        const branchRole = body.branchId ? (body.branchRole ?? 'teacher') : null
+        const currentRole: OrgRole = target.data.role === 'org_admin' ? 'org_admin' : 'specialist'
+        // Head office keeps the role it had; in a branch the title decides it.
+        const role = branchRole ? roleForBranchRole(branchRole) : currentRole
+        const now = admin.firestore.Timestamp.fromDate(new Date())
 
-        return {
-          ok: true,
-          branchId: body.branchId,
-          branchRole: body.branchId ? (body.branchRole ?? null) : null,
-        }
+        await target.memberRef.update({ branchId: body.branchId, branchRole, role, updatedAt: now })
+        if (role !== currentRole) await writeRole(db, orgId, targetUid, role, now)
+
+        return { ok: true, branchId: body.branchId, branchRole, role }
       } catch (error: unknown) {
         const err = error as { message?: string; stack?: string }
         console.error('[TEAM] Error assigning member branch:', error)
@@ -404,14 +483,11 @@ export const teamRoute: FastifyPluginAsync = async (fastify) => {
         const body = updateMemberDisplayNameSchema.parse(request.body)
         const db = getFirestore()
 
-        const memberRef = db.doc(`${COLLECTIONS.ORG_MEMBERS(orgId)}/${targetUid}`)
-        const memberSnap = await memberRef.get()
-        if (!memberSnap.exists) {
-          return reply.code(404).send({ error: 'Member not found' })
-        }
+        const target = await loadManagedMember(db, reply, orgId, member, targetUid)
+        if (!target) return
 
         const now = admin.firestore.Timestamp.fromDate(new Date())
-        await memberRef.update({
+        await target.memberRef.update({
           orgDisplayName: body.orgDisplayName ?? admin.firestore.FieldValue.delete(),
           updatedAt: now,
         })
@@ -464,13 +540,14 @@ export const teamRoute: FastifyPluginAsync = async (fastify) => {
 
         const db = getFirestore()
 
-        const memberRef = db.doc(`${COLLECTIONS.ORG_MEMBERS(orgId)}/${targetUid}`)
-        const memberSnap = await memberRef.get()
-        if (!memberSnap.exists) {
-          return reply.code(404).send({ error: 'Member not found' })
+        const target = await loadManagedMember(db, reply, orgId, member, targetUid)
+        if (!target) return
+        // Removing the owner would not hold (they are let back in as the owner) — say so.
+        if ((await ownerOf(db, orgId)) === targetUid) {
+          return reply.code(400).send({ error: OWNER_LOCKED, code: 'owner' })
         }
 
-        await memberRef.update({
+        await target.memberRef.update({
           status: 'inactive',
           removedAt: admin.firestore.Timestamp.fromDate(new Date()),
           removedBy: currentUid,

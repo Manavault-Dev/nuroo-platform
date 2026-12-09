@@ -14,6 +14,7 @@ import {
 } from './orgPosts.mediaRoutes.js'
 import {
   canParentSee,
+  childrenConcerned,
   getParentChildIds,
   getParentChildIdsCached,
   type PostMediaRef as MediaEntry,
@@ -53,6 +54,8 @@ const postResponseSchema = {
     updatedAt: { type: 'string' },
     pinned: { type: 'boolean' },
     archived: { type: 'boolean' },
+    /** which of the caller's children it is about (all of them for news to the whole centre) */
+    forChildIds: { type: 'array', items: { type: 'string' } },
   },
 } as const
 
@@ -117,7 +120,13 @@ export const parentFeedRoute: FastifyPluginAsync = async (fastify) => {
         limit,
         cursor: request.query.cursor,
         visible: (data) => canParentSee(db, orgId, data, ctx),
+        // keep who it was addressed to, just long enough to mark each post with its child
+        view: (id, data) => ({ ...toPostView(id, data), audience: data.audience }),
       })
+      // The group lookups were made while filtering; this reuses them.
+      const concerned = await Promise.all(
+        page.items.map((item) => childrenConcerned(db, orgId, { audience: item.audience }, ctx))
+      )
       // Each item also says what THIS parent reacted with.
       const mine = await myReactions(
         db,
@@ -132,8 +141,10 @@ export const parentFeedRoute: FastifyPluginAsync = async (fastify) => {
         page.items.map((i) => i.id)
       )
       return {
-        items: page.items.map((item) => ({
+        // the audience stays on the server: a parent never learns which other children it reached
+        items: page.items.map(({ audience: _audience, ...item }, i) => ({
           ...item,
+          forChildIds: concerned[i],
           mine: mine.get(item.id) ?? null,
           thread: threads.get(item.id) ?? { count: 0, unread: 0 },
         })),
@@ -175,7 +186,8 @@ export const parentFeedRoute: FastifyPluginAsync = async (fastify) => {
 
       const snap = await db.doc(`${postsPath(orgId)}/${postId}`).get()
       const ctx = makeParentContext(request.user.uid, childIds)
-      if (!snap.exists || !(await canParentSee(db, orgId, snap.data()!, ctx))) {
+      const forChildIds = snap.exists ? await childrenConcerned(db, orgId, snap.data()!, ctx) : []
+      if (forChildIds.length === 0) {
         return reply.code(404).send({ error: 'Post not found', code: 'POST_NOT_FOUND' })
       }
 
@@ -184,6 +196,7 @@ export const parentFeedRoute: FastifyPluginAsync = async (fastify) => {
       const threads = await myThreads(db, orgId, request.user.uid, [snap.id])
       return {
         ...toPostView(snap.id, snap.data()!),
+        forChildIds,
         mine: mine.get(snap.id) ?? null,
         thread: threads.get(snap.id) ?? { count: 0, unread: 0 },
       }

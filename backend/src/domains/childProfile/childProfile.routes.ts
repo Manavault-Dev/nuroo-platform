@@ -56,7 +56,7 @@ export const childProfileRoutes: FastifyPluginAsync = async (fastify) => {
 
       const [snap, groups, catalog] = await Promise.all([
         db.doc(CHILD(orgId, childId)).get(),
-        loadGroups(db, orgId, who.member),
+        loadGroups(db, orgId),
         loadCatalog(orgId),
       ])
       const data = snap.data() ?? {}

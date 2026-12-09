@@ -13,6 +13,7 @@ import type { DecodedIdToken } from 'firebase-admin/auth'
 import { config } from './config/index.js'
 import { initializeFirebaseAdmin, getAuth } from './infrastructure/database/firebase.js'
 import { cacheGet, cacheSet, cacheDel } from './infrastructure/cache/token-cache.js'
+import { trustCloudRunProxy } from './infrastructure/http/clientAddress.js'
 import type { AuthenticatedUser } from './shared/types/domain.js'
 
 // Domain imports — structured by bounded context
@@ -78,6 +79,7 @@ async function buildServer() {
   // noisy, without another code change.
   const fastify = Fastify({
     logger: { level: process.env.LOG_LEVEL ?? 'info' },
+    trustProxy: trustCloudRunProxy,
   })
 
   Sentry.setupFastifyErrorHandler(fastify)

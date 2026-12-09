@@ -81,6 +81,8 @@ export interface OrgPost {
   replies?: { threads: number; unread: number }
   authorName: string
   authorRole: 'org_admin' | 'specialist'
+  /** who wrote it (staff only) — only they and admins may change it or read the replies */
+  authorId?: string
   createdAt: string
   updatedAt: string
   /** heads the feed and never ages into the archive */
@@ -175,12 +177,11 @@ export const EMPTY_DRAFT: PostDraft = {
 }
 
 /**
- * Who may address whom. Mirrors the server (which enforces it): whole-
- * organization news is for admins only; specialists write to their own groups
- * and children.
+ * Who may address whom. Mirrors the server (which enforces it): every staff member — admin or
+ * specialist — may write to the whole organization, any group or one child (Dec 2026).
  */
-export function allowedAudiences(isAdmin: boolean): OrgPostAudienceType[] {
-  return isAdmin ? ['organization', 'group', 'child'] : ['group', 'child']
+export function allowedAudiences(): OrgPostAudienceType[] {
+  return ['organization', 'group', 'child']
 }
 
 /** A news item about one child is always a child update — nothing else is. */
@@ -211,7 +212,7 @@ export function validateDraft(draft: PostDraft, ctx: DraftContext): DraftErrorCo
 
   if (!draft.audienceType) {
     errors.push('audienceRequired')
-  } else if (!allowedAudiences(ctx.isAdmin).includes(draft.audienceType)) {
+  } else if (!allowedAudiences().includes(draft.audienceType)) {
     errors.push('audienceNotAllowed')
   } else if (draft.audienceType === 'group') {
     const group = ctx.groups.find((g) => g.id === draft.groupId)
@@ -247,9 +248,8 @@ export function buildCreateInput(
 
   if (draft.audienceType === 'group') {
     input.audience.groupId = draft.groupId
-    // Only admins name the owner; a specialist's own groups are implied.
-    if (ctx.isAdmin)
-      input.audience.groupOwnerId = ctx.groups.find((g) => g.id === draft.groupId)?.ownerId
+    // the group's owner, so a colleague's group can be named too
+    input.audience.groupOwnerId = ctx.groups.find((g) => g.id === draft.groupId)?.ownerId
   } else if (draft.audienceType === 'child') {
     input.audience.childId = draft.childId
   }
