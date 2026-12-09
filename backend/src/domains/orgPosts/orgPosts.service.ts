@@ -213,30 +213,34 @@ export function clearParentChildIdsCache(): void {
 export interface ParentContext {
   uid: string
   childIds: Set<string>
-  /** group membership lookups, shared across one feed request */
-  groupMember: Map<string, Promise<boolean>>
+  /** this parent's children in a group, looked up once per feed request */
+  groupMember: Map<string, Promise<string[]>>
 }
 
 export function makeParentContext(uid: string, childIds: string[]): ParentContext {
   return { uid, childIds: new Set(childIds), groupMember: new Map() }
 }
 
-/** Can this parent see this post? Deleted posts are never visible. */
-export async function canParentSee(
+/**
+ * Which of this parent's children a post is about — so a family with two children in
+ * one centre reads one feed, each post marked with its child. All of them for news to
+ * the whole centre; none when the post is not for this family (or is deleted).
+ */
+export async function childrenConcerned(
   db: Firestore,
   orgId: string,
   data: FirebaseFirestore.DocumentData,
   ctx: ParentContext
-): Promise<boolean> {
-  if (data.deletedAt) return false
-  if (ctx.childIds.size === 0) return false // not connected (or revoked)
+): Promise<string[]> {
+  if (data.deletedAt) return []
+  if (ctx.childIds.size === 0) return [] // not connected (or revoked)
 
   const audience = data.audience as PostAudience | undefined
   switch (audience?.type) {
     case 'organization':
-      return true
+      return [...ctx.childIds]
     case 'child':
-      return ctx.childIds.has(audience.childId)
+      return ctx.childIds.has(audience.childId) ? [audience.childId] : []
     case 'group': {
       const key = `${audience.groupOwnerId}/${audience.groupId}`
       let lookup = ctx.groupMember.get(key)
@@ -246,7 +250,7 @@ export async function canParentSee(
             .doc(`specialists/${audience.groupOwnerId}/groups/${audience.groupId}`)
             .get()
           // The group must belong to THIS organization.
-          if (!groupSnap.exists || groupSnap.data()?.orgId !== orgId) return false
+          if (!groupSnap.exists || groupSnap.data()?.orgId !== orgId) return []
           // A family is in a group through its child.
           const members = await childIdsOfGroup(
             db,
@@ -254,15 +258,25 @@ export async function canParentSee(
             audience.groupId,
             groupSnap.data()
           )
-          return members.some((id) => ctx.childIds.has(id))
+          return [...new Set(members.filter((id) => ctx.childIds.has(id)))]
         })()
         ctx.groupMember.set(key, lookup)
       }
       return lookup
     }
     default:
-      return false
+      return []
   }
+}
+
+/** Can this parent see this post? Deleted posts are never visible. */
+export async function canParentSee(
+  db: Firestore,
+  orgId: string,
+  data: FirebaseFirestore.DocumentData,
+  ctx: ParentContext
+): Promise<boolean> {
+  return (await childrenConcerned(db, orgId, data, ctx)).length > 0
 }
 
 // ── Cursor ────────────────────────────────────────────────────────────────────

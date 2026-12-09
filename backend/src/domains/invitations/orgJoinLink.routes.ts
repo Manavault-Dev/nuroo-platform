@@ -336,18 +336,17 @@ export const orgJoinLinkRoute: FastifyPluginAsync = async (fastify) => {
         const orgName = String(org.name ?? '')
 
         // Pressing the button twice, or opening the link again, must not pile up requests.
+        // Only for the same child: a brother or sister gets a request of their own.
         const mine = await db
           .collection(requestsPath(orgId))
           .where('parentUid', '==', parentUid)
           .get()
-        const open = mine.docs.find((d) => d.data().status === 'pending')
+        const sameChild = (d: { data(): Record<string, unknown> }) =>
+          d.data().dateOfBirth === dateOfBirth &&
+          namesCompatible(String(d.data().childName ?? ''), fullChildName(input))
+        const open = mine.docs.find((d) => d.data().status === 'pending' && sameChild(d))
         if (open) return { ok: true, status: 'pending', orgId, orgName }
-        const done = mine.docs.find(
-          (d) =>
-            d.data().status === 'approved' &&
-            d.data().dateOfBirth === dateOfBirth &&
-            namesCompatible(String(d.data().childName ?? ''), fullChildName(input))
-        )
+        const done = mine.docs.find((d) => d.data().status === 'approved' && sameChild(d))
         if (done) {
           return {
             ok: true,

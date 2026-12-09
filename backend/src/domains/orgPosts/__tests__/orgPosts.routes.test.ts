@@ -371,6 +371,7 @@ describe('news for parents', () => {
           'authorRole',
           'body',
           'createdAt',
+          'forChildIds',
           'id',
           'media',
           'mine',
@@ -383,6 +384,49 @@ describe('news for parents', () => {
           'updatedAt',
         ].sort()
       )
+    })
+  })
+
+  // ── a family with several children ────────────────────────────────────────
+
+  describe('one feed for the whole family', () => {
+    beforeEach(() => {
+      // p1 also has Тимур (c5) here — not in the morning group
+      db.seed('organizations/o1/children/c5', { assigned: true, parentUserId: 'p1' })
+    })
+
+    it('marks each post with the children it is about', async () => {
+      await publish('admin1', orgPost)
+      await publish('spec1', groupPost)
+      await publish('admin1', { ...childPost, audience: { type: 'child', childId: 'c5' } })
+
+      const items = (await feed('p1')).json().items as Array<{
+        audienceType: string
+        forChildIds: string[]
+      }>
+      const byAudience = Object.fromEntries(
+        items.map((i) => [i.audienceType, [...i.forChildIds].sort()])
+      )
+      expect(byAudience).toEqual({
+        organization: ['c1', 'c5'],
+        group: ['c1'],
+        child: ['c5'],
+      })
+    })
+
+    it('a single post says it too', async () => {
+      const created = (await publish('spec1', groupPost)).json()
+      const one = await app.inject({
+        method: 'GET',
+        url: `/orgs/o1/parent/feed/${created.id}`,
+        headers: as('p1'),
+      })
+      expect(one.json().forChildIds).toEqual(['c1'])
+    })
+
+    it('a parent with one child still gets just that child', async () => {
+      await publish('admin1', orgPost)
+      expect((await feed('p2')).json().items[0].forChildIds).toEqual(['c2'])
     })
   })
 
