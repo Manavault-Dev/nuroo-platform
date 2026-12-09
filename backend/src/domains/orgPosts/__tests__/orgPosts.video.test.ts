@@ -12,6 +12,7 @@ import sharp from 'sharp'
 import { FakeDb } from './fakeFirestore.js'
 import {
   VIDEO_CHUNK_BYTES,
+  MAX_RESPONSE_BYTES,
   looksLikeMp4OrMov,
   parseRange,
   totalChunksFor,
@@ -139,6 +140,19 @@ describe('rules', () => {
     expect(parseRange('bytes=-0', 1000)).toBe('unsatisfiable')
     expect(parseRange('garbage', 1000)).toBeNull()
     expect(parseRange('bytes=-', 1000)).toBeNull()
+  })
+
+  it('never answers with more than Cloud Run lets through in one response', () => {
+    const big = 120 * 1024 * 1024
+    expect(parseRange('bytes=0-', big)).toEqual({ start: 0, end: MAX_RESPONSE_BYTES - 1 })
+    expect(parseRange('bytes=1000-', big)).toEqual({
+      start: 1000,
+      end: 1000 + MAX_RESPONSE_BYTES - 1,
+    })
+    // the tail of the file is still reached by asking for it
+    const tail = big - 1000
+    expect(parseRange(`bytes=${tail}-`, big)).toEqual({ start: tail, end: big - 1 })
+    expect(MAX_RESPONSE_BYTES).toBeLessThan(32 * 1024 * 1024)
   })
 })
 
