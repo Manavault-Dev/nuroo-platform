@@ -71,7 +71,8 @@ export async function sendVideo(
   mediaId: string,
   info: VideoInfo
 ) {
-  const etag = mediaEtag(mediaId, 'video')
+  // the length is part of the tag: a replaced file is not mistaken for the one a player kept
+  const etag = mediaEtag(mediaId, `video-${info.bytes}`)
   if (isNotModified(request, etag)) return sendNotModified(reply, etag)
 
   const range = parseRange(request.headers.range, info.bytes)
