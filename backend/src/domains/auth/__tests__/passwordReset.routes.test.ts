@@ -8,6 +8,8 @@ import Fastify from 'fastify'
 import type { FastifyInstance } from 'fastify'
 import rateLimit from '@fastify/rate-limit'
 
+import { trustCloudRunProxy } from '../../../infrastructure/http/clientAddress.js'
+
 const mockGenerateLink = vi.fn()
 vi.mock('firebase-admin/auth', () => ({
   getAuth: () => ({ generatePasswordResetLink: mockGenerateLink }),
@@ -21,8 +23,9 @@ vi.mock('../../../modules/email/resend.provider.js', () => ({
 const { passwordResetRoutes } = await import('../password-reset.routes.js')
 
 async function buildApp(): Promise<FastifyInstance> {
-  const app = Fastify()
-  await app.register(rateLimit, { global: false })
+  // as in index.ts: one trusted proxy (Cloud Run), limits keyed by the caller's address
+  const app = Fastify({ trustProxy: trustCloudRunProxy })
+  await app.register(rateLimit, { global: false, keyGenerator: (request) => request.ip })
   await app.register(passwordResetRoutes)
   await app.ready()
   return app
@@ -81,5 +84,33 @@ describe('POST /auth/forgot-password', () => {
 
     expect(blocked.statusCode).toBe(429)
     expect(mockSend).toHaveBeenCalledTimes(5)
+  })
+
+  describe('behind the Cloud Run proxy', () => {
+    // Every request reaches us from the proxy; the caller's address is the last forwarded one.
+    const askVia = (forwardedFor: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/auth/forgot-password',
+        payload: { email: 'anna@example.com', lang: 'ru' },
+        remoteAddress: '169.254.1.1',
+        headers: { 'x-forwarded-for': forwardedFor },
+      })
+
+    it('counts each person separately, so one family never blocks another', async () => {
+      for (let i = 0; i < 5; i++) {
+        expect((await askVia('203.0.113.7')).statusCode).toBe(200)
+      }
+      expect((await askVia('203.0.113.7')).statusCode).toBe(429)
+
+      expect((await askVia('198.51.100.20')).statusCode).toBe(200)
+    })
+
+    it('ignores an address the caller wrote into the header themselves', async () => {
+      for (let i = 0; i < 5; i++) {
+        expect((await askVia(`10.0.0.${i}, 203.0.113.7`)).statusCode).toBe(200)
+      }
+      expect((await askVia('10.0.0.99, 203.0.113.7')).statusCode).toBe(429)
+    })
   })
 })
