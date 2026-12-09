@@ -146,9 +146,19 @@ describe('the child questionnaire (routes)', () => {
   })
 
   describe('who may change a child’s answers', () => {
-    it('a specialist whose child it is not may not, and nothing is written', async () => {
+    it('any specialist of the centre may, not only the one the child is assigned to', async () => {
       caller = 'spec2'
-      const res = await put({ mainConcerns: 'чужой ребёнок' })
+      expect((await put({ mainConcerns: 'коллега' })).statusCode).toBe(200)
+    })
+
+    it('a specialist of another branch may not, and nothing is written', async () => {
+      store.set('organizations/o1/members/spec4', {
+        role: 'specialist',
+        status: 'active',
+        branchId: 'b2',
+      })
+      caller = 'spec4'
+      const res = await put({ mainConcerns: 'чужой филиал' })
 
       expect(res.statusCode).toBe(403)
       expect(store.get(INTAKE)).toBeUndefined()

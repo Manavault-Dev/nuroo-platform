@@ -8,7 +8,6 @@ import {
   DEFAULT_GROUP_COLOR,
   COLLECTIONS,
   fetchAllOrgGroups,
-  fetchGroupsWithFallback,
   countGroupMembers,
   loadRosterParents,
   getSpecialistDisplayName,
@@ -188,8 +187,8 @@ export const groupCrudRoute: import('fastify').FastifyPluginAsync = async (fasti
     async (request, reply) => {
       try {
         const { orgId } = request.params
-        const member = await requireOrgMember(request, reply, orgId)
-        const { uid } = request.user!
+        await requireOrgMember(request, reply, orgId)
+        if (reply.sent) return
         const db = getFirestore()
 
         // Fetch live assignment summaries once for the whole org — single query,
@@ -210,23 +209,14 @@ export const groupCrudRoute: import('fastify').FastifyPluginAsync = async (fasti
 
         const roster = await loadRosterParents(db, orgId)
 
-        if (member.role === 'org_admin') {
-          const allGroupsWithOwner = await fetchAllOrgGroups(db, orgId)
-          const groups = await Promise.all(
-            allGroupsWithOwner.map(async ({ doc, ownerId }) => {
-              const counts = await countGroupMembers(db, ownerId, doc.id, roster, doc.data())
-              const ownerName = await getSpecialistDisplayName(db, ownerId)
-              return applyLiveSummary(transformGroup(doc, counts, { ownerId, ownerName }))
-            })
-          )
-          return { ok: true, groups, count: groups.length }
-        }
-
-        const groupsSnapshot = await fetchGroupsWithFallback(db, uid, orgId)
+        // Every staff member sees all groups of the centre, each with its owner (Dec 2026);
+        // changing a group stays with its owner and the administrator.
+        const allGroupsWithOwner = await fetchAllOrgGroups(db, orgId)
         const groups = await Promise.all(
-          groupsSnapshot.docs.map(async (doc: FirebaseFirestore.QueryDocumentSnapshot) => {
-            const counts = await countGroupMembers(db, uid, doc.id, roster, doc.data())
-            return applyLiveSummary(transformGroup(doc, counts))
+          allGroupsWithOwner.map(async ({ doc, ownerId }) => {
+            const counts = await countGroupMembers(db, ownerId, doc.id, roster, doc.data())
+            const ownerName = await getSpecialistDisplayName(db, ownerId)
+            return applyLiveSummary(transformGroup(doc, counts, { ownerId, ownerName }))
           })
         )
 
@@ -338,7 +328,7 @@ export const groupCrudRoute: import('fastify').FastifyPluginAsync = async (fasti
         querystring: {
           type: 'object',
           properties: {
-            ownerId: { type: 'string', description: 'Owning specialist (org_admin only)' },
+            ownerId: { type: 'string', description: 'Owning specialist (defaults to the caller)' },
           },
         },
         response: {
@@ -352,12 +342,11 @@ export const groupCrudRoute: import('fastify').FastifyPluginAsync = async (fasti
     async (request, reply) => {
       try {
         const { orgId, groupId } = request.params
-        const member = await requireOrgMember(request, reply, orgId)
+        await requireOrgMember(request, reply, orgId)
+        if (reply.sent) return
         const { uid } = request.user!
-        const ownerId =
-          member.role === 'org_admin' && request.query?.ownerId
-            ? (request.query as { ownerId: string }).ownerId
-            : uid
+        // any staff member may look at any group of the centre
+        const ownerId = (request.query as { ownerId?: string } | undefined)?.ownerId || uid
 
         const db = getFirestore()
         const groupRef = db.doc(`${COLLECTIONS.SPECIALIST_GROUPS(ownerId)}/${groupId}`)
@@ -375,10 +364,6 @@ export const groupCrudRoute: import('fastify').FastifyPluginAsync = async (fasti
           })
         }
 
-        if (member.role === 'specialist' && ownerId !== uid) {
-          return reply.code(403).send({ error: 'You can only view your own groups' })
-        }
-
         const children = await describeGroupChildren(db, orgId, ownerId, groupId, groupData)
         const families = new Set(children.map((c) => c.parentUserId).filter(Boolean))
 
@@ -394,7 +379,7 @@ export const groupCrudRoute: import('fastify').FastifyPluginAsync = async (fasti
           createdAt: groupData.createdAt?.toDate?.()?.toISOString() || null,
           updatedAt: groupData.updatedAt?.toDate?.()?.toISOString() || null,
         }
-        if (member.role === 'org_admin' && ownerId !== uid) {
+        if (ownerId !== uid) {
           groupPayload.ownerId = ownerId
           groupPayload.ownerName = await getSpecialistDisplayName(db, ownerId)
         }

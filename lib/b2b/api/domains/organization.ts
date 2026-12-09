@@ -17,6 +17,7 @@ export function withOrganizationApi<TBase extends ApiCoreCtor>(Base: TBase) {
           joinedAt: string
           branchId: string | null
           branchRole: BranchRole | null
+          isOwner?: boolean
         }>
       >(`/orgs/${orgId}/team`, `team:${orgId}`, 'default')
     }
@@ -28,10 +29,13 @@ export function withOrganizationApi<TBase extends ApiCoreCtor>(Base: TBase) {
 
     async updateMemberRole(orgId: string, uid: string, role: 'org_admin' | 'specialist') {
       cache.invalidate(`team:${orgId}`)
-      return this.request<{ ok: boolean; role: string }>(`/orgs/${orgId}/members/${uid}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ role }),
-      })
+      return this.request<{ ok: boolean; role: string; branchRole?: BranchRole | null }>(
+        `/orgs/${orgId}/members/${uid}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ role }),
+        }
+      )
     }
 
     async assignMemberBranch(
@@ -40,13 +44,15 @@ export function withOrganizationApi<TBase extends ApiCoreCtor>(Base: TBase) {
       data: { branchId: string | null; branchRole?: BranchRole | null }
     ) {
       cache.invalidate(`team:${orgId}`)
-      return this.request<{ ok: boolean; branchId: string | null; branchRole: BranchRole | null }>(
-        `/orgs/${orgId}/members/${uid}/branch`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify(data),
-        }
-      )
+      return this.request<{
+        ok: boolean
+        branchId: string | null
+        branchRole: BranchRole | null
+        role?: 'org_admin' | 'specialist'
+      }>(`/orgs/${orgId}/members/${uid}/branch`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      })
     }
 
     // Invites

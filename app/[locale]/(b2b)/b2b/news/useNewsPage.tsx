@@ -25,7 +25,7 @@ import { PAGE_SIZE, VIEW_KEY, type Section, View } from './newsHelpers'
 export function useNewsPage() {
   const t = useTranslations('b2b.pages.news')
   const locale = useLocale()
-  const { orgId, isAdmin, isLoading: authLoading } = usePageAuth()
+  const { orgId, isAdmin, profile, isLoading: authLoading } = usePageAuth()
   const { confirm } = useAlert()
   const { toasts, show } = useToast()
 
@@ -285,6 +285,9 @@ export function useNewsPage() {
 
   const iconButton = 'p-2 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-50'
 
+  // Everyone on the team reads every post; only its author and admins may change it or read the replies.
+  const canManage = (post: OrgPost) => isAdmin || (!!profile?.uid && post.authorId === profile.uid)
+
   // One post as a full card: the same in the list and in the window opened from the gallery.
   const renderCard = (post: OrgPost) => (
     <PostCard
@@ -304,60 +307,66 @@ export function useNewsPage() {
         />
       }
       engagement={
-        <EngagementSummary
-          post={post}
-          onOpen={() => setEngagementFor(post.id)}
-          onOpenReplies={() => setRepliesFor(post.id)}
-        />
+        canManage(post) ? (
+          <EngagementSummary
+            post={post}
+            onOpen={() => setEngagementFor(post.id)}
+            onOpenReplies={() => setRepliesFor(post.id)}
+          />
+        ) : (
+          <EngagementSummary post={post} />
+        )
       }
       authorName={post.authorName}
       dateLabel={formatDate(post.createdAt)}
       editedLabel={post.updatedAt !== post.createdAt ? t('edited') : null}
       pinnedLabel={post.pinned ? t('pinned') : null}
       actions={
-        <>
-          {!archived && (
+        !canManage(post) ? undefined : (
+          <>
+            {!archived && (
+              <button
+                type="button"
+                onClick={() => void handlePin(post, !post.pinned)}
+                aria-label={post.pinned ? t('unpin') : t('pin')}
+                title={post.pinned ? t('unpin') : t('pin')}
+                className={iconButton}
+              >
+                {post.pinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />}
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => void handlePin(post, !post.pinned)}
-              aria-label={post.pinned ? t('unpin') : t('pin')}
-              title={post.pinned ? t('unpin') : t('pin')}
+              onClick={() => void handleArchive(post, !archived)}
+              aria-label={archived ? t('restore') : t('archive')}
+              title={archived ? t('restore') : t('archive')}
               className={iconButton}
             >
-              {post.pinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />}
+              {archived ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => void handleArchive(post, !archived)}
-            aria-label={archived ? t('restore') : t('archive')}
-            title={archived ? t('restore') : t('archive')}
-            className={iconButton}
-          >
-            {archived ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setOpenId(null)
-              setComposer({ mode: 'edit', post })
-            }}
-            aria-label={t('edit')}
-            title={t('edit')}
-            className={iconButton}
-          >
-            <Pencil className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleDelete(post)}
-            aria-label={t('delete')}
-            title={t('delete')}
-            className="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-        </>
+            <button
+              type="button"
+              onClick={() => {
+                setOpenId(null)
+                setComposer({ mode: 'edit', post })
+              }}
+              aria-label={t('edit')}
+              title={t('edit')}
+              className={iconButton}
+            >
+              <Pencil className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleDelete(post)}
+              aria-label={t('delete')}
+              title={t('delete')}
+              className="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </>
+        )
       }
     />
   )

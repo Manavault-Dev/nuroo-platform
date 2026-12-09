@@ -1,11 +1,7 @@
 import admin from 'firebase-admin'
 import type { GroupLink } from './childArchive.js'
 import { dispatch } from '../../modules/notifications/index.js'
-import {
-  childIdsInGroupsOf,
-  removeChildFromOrgGroups,
-  removeChildrenFromOrgGroups,
-} from '../groups/groupRoster.js'
+import { removeChildFromOrgGroups, removeChildrenFromOrgGroups } from '../groups/groupRoster.js'
 
 export const COLLECTIONS = {
   ORG_CHILDREN: (orgId: string) => `organizations/${orgId}/children`,
@@ -37,49 +33,23 @@ export interface ParentConnection {
   children: ChildInfo[]
 }
 
-export async function fetchAssignedChildren(
+/**
+ * The children on the organization's roster. Everyone on the staff sees the whole roster — an
+ * administrator and a specialist alike (founder's decision, Dec 2026: a specialist works with
+ * all children of the centre; only money, adding/archiving children, the team and the plan stay
+ * with the administrator). A branch-scoped member sees their branch only.
+ */
+export async function fetchOrgChildren(
   db: admin.firestore.Firestore,
   orgId: string,
-  role: string,
-  uid: string,
   /** Enterprise branch scope — restricts results to one branch. `null` = see all (HQ). */
   branchScope: string | null = null
 ): Promise<{ docs: admin.firestore.QueryDocumentSnapshot[] }> {
-  const orgChildrenRef = db.collection(COLLECTIONS.ORG_CHILDREN(orgId))
-
-  if (role === 'org_admin') {
-    let query = orgChildrenRef.where('assigned', '==', true) as admin.firestore.Query
-    if (branchScope) query = query.where('branchId', '==', branchScope)
-    return query.get()
-  }
-
-  const directSnap = await orgChildrenRef
-    .where('assigned', '==', true)
-    .where('assignedSpecialistId', '==', uid)
-    .get()
-
-  const seenIds = new Set(directSnap.docs.map((d) => d.id))
-  const allDocs: admin.firestore.QueryDocumentSnapshot[] = branchScope
-    ? directSnap.docs.filter((d) => (d.data().branchId ?? null) === branchScope)
-    : [...directSnap.docs]
-
-  const newChildIds = [...(await childIdsInGroupsOf(db, uid, orgId))].filter(
-    (id) => !seenIds.has(id)
-  )
-  for (let i = 0; i < newChildIds.length; i += 10) {
-    const batch = newChildIds.slice(i, i + 10)
-    const batchSnap = await orgChildrenRef
-      .where(admin.firestore.FieldPath.documentId(), 'in', batch)
-      .get()
-    // a child that left the centre may still sit in an old group list: only the roster counts
-    const docs = batchSnap.docs.filter(
-      (d) =>
-        d.data().assigned === true && (!branchScope || (d.data().branchId ?? null) === branchScope)
-    )
-    allDocs.push(...docs)
-  }
-
-  return { docs: allDocs }
+  let query = db
+    .collection(COLLECTIONS.ORG_CHILDREN(orgId))
+    .where('assigned', '==', true) as admin.firestore.Query
+  if (branchScope) query = query.where('branchId', '==', branchScope)
+  return query.get()
 }
 
 export function pickStoredProfileName(

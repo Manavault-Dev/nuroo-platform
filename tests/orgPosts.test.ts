@@ -36,15 +36,12 @@ const draft = (over: Partial<PostDraft>): PostDraft => ({
 })
 
 describe('who may address whom', () => {
-  it('admins can address everyone, specialists only groups and children', () => {
-    expect(allowedAudiences(true)).toEqual(['organization', 'group', 'child'])
-    expect(allowedAudiences(false)).toEqual(['group', 'child'])
+  it('every staff member can address everyone', () => {
+    expect(allowedAudiences()).toEqual(['organization', 'group', 'child'])
   })
 
-  it('a specialist cannot publish to the whole organization', () => {
-    expect(validateDraft(draft({ audienceType: 'organization' }), ctx(false))).toContain(
-      'audienceNotAllowed'
-    )
+  it('a specialist can publish to the whole organization, like an admin', () => {
+    expect(validateDraft(draft({ audienceType: 'organization' }), ctx(false))).toEqual([])
     expect(validateDraft(draft({ audienceType: 'organization' }), ctx(true))).toEqual([])
   })
 })
@@ -120,9 +117,9 @@ describe('buildCreateInput', () => {
     })
   })
 
-  it('a specialist does not send an owner id', () => {
+  it("a specialist names the group's owner too, so a colleague's group works", () => {
     const input = buildCreateInput(draft({ audienceType: 'group', groupId: 'g1' }), ctx(false))
-    expect(input.audience).toEqual({ type: 'group', groupId: 'g1' })
+    expect(input.audience).toEqual({ type: 'group', groupId: 'g1', groupOwnerId: 'spec1' })
   })
 
   it('a child post carries only the child and is a child update', () => {

@@ -4,7 +4,7 @@ import admin from 'firebase-admin'
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { requireOrgMember } from '../../infrastructure/auth/rbac.js'
 import { checkOrgHasFeature } from '../payments/planLimits.js'
-import { childIdsInGroupsOf, childIdsOfGroup } from '../groups/groupRoster.js'
+import { childIdsOfGroup } from '../groups/groupRoster.js'
 
 const COLLECTIONS = {
   ORG_CHILDREN: (orgId: string) => `organizations/${orgId}/children`,
@@ -335,7 +335,7 @@ export const reportsRoute: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       try {
         const { orgId } = request.params
-        const member = await requireOrgMember(request, reply, orgId)
+        await requireOrgMember(request, reply, orgId)
         if (reply.sent) return
 
         const featureCheck = await checkOrgHasFeature(orgId, 'reports')
@@ -343,7 +343,6 @@ export const reportsRoute: FastifyPluginAsync = async (fastify) => {
           return reply.code(403).send({ error: featureCheck.error, upgradeRequired: true })
         }
 
-        const uid = request.user!.uid
         const daysParam = request.query.days
         const days = Math.min(Math.max(parseInt(daysParam || '30', 10) || 30, 7), 90)
 
@@ -353,33 +352,8 @@ export const reportsRoute: FastifyPluginAsync = async (fastify) => {
         const start30 = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
 
         const orgChildrenRef = db.collection(COLLECTIONS.ORG_CHILDREN(orgId))
-        let docs: admin.firestore.QueryDocumentSnapshot[]
-
-        if (member.role === 'org_admin') {
-          const snap = await orgChildrenRef.where('assigned', '==', true).get()
-          docs = snap.docs
-        } else {
-          const directSnap = await orgChildrenRef
-            .where('assigned', '==', true)
-            .where('assignedSpecialistId', '==', uid)
-            .get()
-
-          const seenIds = new Set(directSnap.docs.map((d) => d.id))
-          docs = [...directSnap.docs]
-
-          const newChildIds = [...(await childIdsInGroupsOf(db, uid, orgId))].filter(
-            (childId) => !seenIds.has(childId)
-          )
-          newChildIds.forEach((childId) => seenIds.add(childId))
-
-          const childBatches = await Promise.all(
-            Array.from({ length: Math.ceil(newChildIds.length / 10) }, (_, index) => {
-              const batch = newChildIds.slice(index * 10, index * 10 + 10)
-              return orgChildrenRef.where(admin.firestore.FieldPath.documentId(), 'in', batch).get()
-            })
-          )
-          childBatches.forEach((batchSnap) => docs.push(...batchSnap.docs))
-        }
+        // Every staff member sees the report on the whole centre, like an administrator (Dec 2026).
+        const docs = (await orgChildrenRef.where('assigned', '==', true).get()).docs
 
         const childIds: string[] = []
         const parentByChild = new Map<string, string>()
@@ -469,10 +443,9 @@ export const reportsRoute: FastifyPluginAsync = async (fastify) => {
           ownerId?: string
         }> = []
 
-        const specialistIdsToFetch: string[] =
-          member.role === 'org_admin'
-            ? (await db.collection(COLLECTIONS.ORG_MEMBERS(orgId)).get()).docs.map((d) => d.id)
-            : [uid]
+        const specialistIdsToFetch: string[] = (
+          await db.collection(COLLECTIONS.ORG_MEMBERS(orgId)).get()
+        ).docs.map((d) => d.id)
 
         const groupCompletionBySpecialist = await Promise.all(
           specialistIdsToFetch.map(async (specialistUid) => {
@@ -481,8 +454,7 @@ export const reportsRoute: FastifyPluginAsync = async (fastify) => {
               .where('orgId', '==', orgId)
               .get()
 
-            const specialistName =
-              member.role === 'org_admin' ? await getCachedUserName(specialistUid) : undefined
+            const specialistName = await getCachedUserName(specialistUid)
 
             return Promise.all(
               groupsSnapshot.docs.map(async (groupDoc) => {
@@ -507,7 +479,7 @@ export const reportsRoute: FastifyPluginAsync = async (fastify) => {
                   percent: groupTotal > 0 ? Math.round((groupCompleted / groupTotal) * 100) : 0,
                   childCount: allChildIdsInGroup.size,
                   ...(specialistName && { specialistName }),
-                  ...(member.role === 'org_admin' && { ownerId: specialistUid }),
+                  ownerId: specialistUid,
                 }
               })
             )
@@ -554,8 +526,7 @@ export const reportsRoute: FastifyPluginAsync = async (fastify) => {
 
         const lowActivity = parentActivity.filter((p) => p.completedLast7 === 0)
 
-        const childIdSet = member.role === 'org_admin' ? undefined : new Set(childIds)
-        const contentActivity = await getOrgContentCompletions(db, orgId, start30, childIdSet)
+        const contentActivity = await getOrgContentCompletions(db, orgId, start30, undefined)
 
         return {
           ok: true,

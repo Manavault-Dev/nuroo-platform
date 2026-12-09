@@ -5,7 +5,6 @@ import { z } from 'zod'
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { requireOrgMember, memberBranchScope } from '../../infrastructure/auth/rbac.js'
 import { checkOrgHasFeature } from '../payments/planLimits.js'
-import { childIdsInGroupsOf } from '../groups/groupRoster.js'
 
 const ORG_CHILDREN = (orgId: string) => `organizations/${orgId}/children`
 const ORG_ATTENDANCE = (orgId: string) => `organizations/${orgId}/attendance`
@@ -147,15 +146,6 @@ export function isActiveOrgChild(data: FirebaseFirestore.DocumentData): boolean 
   return data.assigned !== false
 }
 
-async function isChildInSpecialistGroup(
-  db: FirebaseFirestore.Firestore,
-  orgId: string,
-  specialistId: string,
-  childId: string
-): Promise<boolean> {
-  return (await childIdsInGroupsOf(db, specialistId, orgId)).has(childId)
-}
-
 export const financeRoute: FastifyPluginAsync = async (fastify) => {
   fastify.get<{ Params: { orgId: string }; Querystring: { date?: string } }>(
     '/orgs/:orgId/attendance',
@@ -198,7 +188,6 @@ export const financeRoute: FastifyPluginAsync = async (fastify) => {
       try {
         const { orgId } = request.params
         const member = await requireOrgMember(request, reply, orgId)
-        const uid = request.user!.uid
 
         const date = (request.query as any).date || new Date().toISOString().split('T')[0]
 
@@ -206,46 +195,11 @@ export const financeRoute: FastifyPluginAsync = async (fastify) => {
 
         const scope = memberBranchScope(member)
 
-        let childDocs: admin.firestore.QueryDocumentSnapshot[]
-        if (member.role === 'org_admin') {
-          const snap = await db.collection(ORG_CHILDREN(orgId)).get()
-          childDocs = snap.docs.filter(
-            (doc) =>
-              isActiveOrgChild(doc.data()) && (!scope || (doc.data().branchId ?? null) === scope)
-          )
-        } else {
-          // Collect child IDs from two sources:
-          // 1. Children directly assigned via assignedSpecialistId
-          // 2. Children belonging to any group owned by this specialist in this org
-          const childIdSet = new Set<string>()
-
-          const directSnap = await db
-            .collection(ORG_CHILDREN(orgId))
-            .where('assignedSpecialistId', '==', uid)
-            .get()
-          directSnap.docs.forEach((d) => {
-            if (isActiveOrgChild(d.data())) childIdSet.add(d.id)
-          })
-
-          for (const id of await childIdsInGroupsOf(db, uid, orgId)) childIdSet.add(id)
-
-          if (childIdSet.size === 0) {
-            childDocs = []
-          } else {
-            // Fetch org children for all collected IDs (in batches of 10 for Firestore `in` limit)
-            const allIds = Array.from(childIdSet)
-            const batches: admin.firestore.QueryDocumentSnapshot[][] = []
-            for (let i = 0; i < allIds.length; i += 10) {
-              const chunk = allIds.slice(i, i + 10)
-              const batchSnap = await db
-                .collection(ORG_CHILDREN(orgId))
-                .where(admin.firestore.FieldPath.documentId(), 'in', chunk)
-                .get()
-              batches.push(batchSnap.docs.filter((doc) => isActiveOrgChild(doc.data())))
-            }
-            childDocs = batches.flat()
-          }
-        }
+        // the whole roster for every staff member (Dec 2026), inside their branch
+        const childDocs = (await db.collection(ORG_CHILDREN(orgId)).get()).docs.filter(
+          (doc) =>
+            isActiveOrgChild(doc.data()) && (!scope || (doc.data().branchId ?? null) === scope)
+        )
 
         const children = await Promise.all(
           childDocs.map(async (doc) => {
@@ -336,24 +290,10 @@ export const financeRoute: FastifyPluginAsync = async (fastify) => {
             .code(403)
             .send({ error: 'Only admins and specialists can mark attendance', code: 'FORBIDDEN' })
         }
+        // any child of the centre, inside the marker's branch (Dec 2026)
         const scope = memberBranchScope(member)
-        if (member.role === 'org_admin' && scope) {
-          const childBranchId = orgChildSnap.data()?.branchId ?? null
-          if (childBranchId !== scope) {
-            return reply.code(403).send({ error: 'Child belongs to a different branch' })
-          }
-        }
-        if (member.role !== 'org_admin') {
-          const childData = orgChildSnap.data()!
-          const hasAccess =
-            childData.assignedSpecialistId === markedBy ||
-            (await isChildInSpecialistGroup(db, orgId, markedBy, body.childId))
-
-          if (!hasAccess) {
-            return reply
-              .code(403)
-              .send({ error: 'Child is not assigned to you', code: 'FORBIDDEN' })
-          }
+        if (scope && (orgChildSnap.data()?.branchId ?? null) !== scope) {
+          return reply.code(403).send({ error: 'Child belongs to a different branch' })
         }
 
         const docId = `${body.date}_${body.childId}`

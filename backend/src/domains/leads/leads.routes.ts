@@ -168,6 +168,10 @@ export const leadsRoute: FastifyPluginAsync = async (fastify) => {
       const { orgId } = request.params
       const member = await requireOrgMember(request, reply, orgId)
       if (reply.sent) return
+      // Leads are future clients' names and phone numbers — admins only.
+      if (member.role !== 'org_admin') {
+        return reply.code(403).send({ error: 'Only org admins can work with leads' })
+      }
 
       const featureCheck = await checkOrgHasFeature(orgId, 'crm')
       if (!featureCheck.ok) {
@@ -233,6 +237,10 @@ export const leadsRoute: FastifyPluginAsync = async (fastify) => {
       const { orgId } = request.params
       const member = await requireOrgMember(request, reply, orgId)
       if (reply.sent) return
+      // Leads are future clients' names and phone numbers — admins only.
+      if (member.role !== 'org_admin') {
+        return reply.code(403).send({ error: 'Only org admins can work with leads' })
+      }
 
       const featureCheck = await checkOrgHasFeature(orgId, 'crm')
       if (!featureCheck.ok) {
@@ -328,6 +336,10 @@ export const leadsRoute: FastifyPluginAsync = async (fastify) => {
       const { orgId } = request.params
       const member = await requireOrgMember(request, reply, orgId)
       if (reply.sent) return
+      // Leads are future clients' names and phone numbers — admins only.
+      if (member.role !== 'org_admin') {
+        return reply.code(403).send({ error: 'Only org admins can work with leads' })
+      }
 
       const featureCheck = await checkOrgHasFeature(orgId, 'crm')
       if (!featureCheck.ok) {
@@ -396,6 +408,10 @@ export const leadsRoute: FastifyPluginAsync = async (fastify) => {
       const { orgId, leadId } = request.params
       const member = await requireOrgMember(request, reply, orgId)
       if (reply.sent) return
+      // Leads are future clients' names and phone numbers — admins only.
+      if (member.role !== 'org_admin') {
+        return reply.code(403).send({ error: 'Only org admins can work with leads' })
+      }
 
       const parse = updateLeadSchema.safeParse(request.body)
       if (!parse.success) {
@@ -450,8 +466,9 @@ export const leadsRoute: FastifyPluginAsync = async (fastify) => {
       const { orgId, leadId } = request.params
       const member = await requireOrgMember(request, reply, orgId)
       if (reply.sent) return
+      // Leads are future clients' names and phone numbers — admins only.
       if (member.role !== 'org_admin') {
-        return reply.code(403).send({ error: 'Only org admins can delete leads' })
+        return reply.code(403).send({ error: 'Only org admins can work with leads' })
       }
 
       const ref = db.doc(`organizations/${orgId}/leads/${leadId}`)

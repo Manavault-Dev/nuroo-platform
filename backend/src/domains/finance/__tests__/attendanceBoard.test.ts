@@ -87,16 +87,20 @@ describe('attendance by group', () => {
       expect(b.groups[0].markedAt).toBeNull()
     })
 
-    it('gives a specialist their own groups and only their own loose children', async () => {
+    it('gives a specialist every group and every child, like an admin', async () => {
       group('t2', 'g2', 'Другая', ['c'])
       member = { uid: 't1', role: 'specialist' }
       const b = await board()
-      expect(b.groups.map((g: { key: string }) => g.key)).toEqual(['g:t1:g1'])
+      expect(b.groups.map((g: { key: string }) => g.key)).toEqual(['g:t1:g1', 'g:t2:g2', 'none'])
+      expect(b.groups[2].children.map((c: { childId: string }) => c.childId)).toEqual(['d'])
+    })
 
-      member = { uid: 't2', role: 'specialist' }
-      const other = await board()
-      expect(other.groups.map((g: { key: string }) => g.key)).toEqual(['g:t2:g2', 'none'])
-      expect(other.groups[1].children.map((c: { childId: string }) => c.childId)).toEqual(['d'])
+    it('shows a specialist of one branch only that branch', async () => {
+      child('f', { branchId: 'b2' })
+      group('t1', 'g4', 'Север', ['f'])
+      member = { uid: 't2', role: 'specialist', branchId: 'b2' }
+      const b = await board()
+      expect(b.groups.map((g: { key: string }) => g.key)).toEqual(['g:t1:g4'])
     })
 
     it("finds a group's children through its parents too", async () => {
@@ -182,8 +186,22 @@ describe('attendance by group', () => {
       expect((await save({ date: '2026-12-06', entries })).statusCode).toBe(400)
     })
 
-    it("saves nothing when one child is not the person's to mark", async () => {
+    it('lets a specialist mark any child of the centre', async () => {
       member = { uid: 't1', role: 'specialist' }
+      const res = await save({
+        date: '2026-12-05',
+        entries: [
+          { childId: 'a', status: 'present' },
+          { childId: 'd', status: 'absent' },
+        ],
+      })
+      expect(res.statusCode).toBe(200)
+    })
+
+    it("saves nothing when one child is not the person's to mark (another branch)", async () => {
+      child('a', { branchId: 'b1' })
+      child('d', { branchId: 'b2' })
+      member = { uid: 't1', role: 'specialist', branchId: 'b1' }
       const res = await save({
         date: '2026-12-05',
         entries: [

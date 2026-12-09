@@ -428,7 +428,7 @@
         "errorGeneric": "Something went wrong. Please try again.",
         "emptyTitle": "No posts yet",
         "emptyAdmin": "Tell families about news, activities and important changes. Parents get a notification.",
-        "emptySpecialist": "Share how sessions went with the families of your group. Parents get a notification.",
+        "emptySpecialist": "Share how sessions went with the families. Parents get a notification.",
         "audienceOrganization": "All families of the organization",
         "audienceGroup": "Group",
         "audienceGroupNamed": "Group: {name}",
@@ -450,6 +450,9 @@
         "composerEditTitle": "Edit post",
         "close": "Close",
         "whoTitle": "Who can see this post?",
+        "audTileAll": "All families",
+        "audTileGroup": "A group",
+        "audTileChild": "One child",
         "audOrganization": "All families of the organization",
         "audOrganizationHint": "Every connected parent. Admins only.",
         "audGroup": "Selected group",
@@ -818,8 +821,8 @@
         "loadingChildren": "Loading children...",
         "childAssigned": "child assigned",
         "childrenAssigned": "children assigned",
-        "noChildrenAssigned": "No children assigned",
-        "assignedToOrg": "Children assigned to your organization will appear here.",
+        "noChildrenAssigned": "No children in the centre yet",
+        "assignedToOrg": "Children appear here once an administrator adds them.",
         "currentStep": "Current step:",
         "step": "Step",
         "tasksCompleted": "Tasks completed:",
@@ -1461,7 +1464,10 @@
         "saveDisplayName": "Save display name",
         "cancelEditDisplayName": "Cancel display name edit",
         "editDisplayNameHint": "Hover over a name to edit its display name",
-        "failedUpdateDisplayName": "Failed to update display name"
+        "failedUpdateDisplayName": "Failed to update display name",
+        "owner": "Owner",
+        "ownerLocked": "This is the owner of the centre. They can’t be removed or made a specialist. First hand the centre over to another admin in Settings.",
+        "otherBranch": "You can only manage the people of your own branch."
       },
       "invites": {
         "title": "Create and manage invites",
@@ -3508,6 +3514,8 @@
     "common": {
       "loading": "Loading...",
       "checkingAuth": "Checking authentication...",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
       "alertDialog": {
         "ok": "OK",
         "confirmTitle": "Confirmation",
@@ -3881,7 +3889,8 @@
     "email_sent_to": "Instructions sent to",
     "check_spam": "Can't find it? Check your spam folder",
     "enter_email": "Please enter your email address",
-    "send_failed": "Failed to send email. Please try again"
+    "send_failed": "Failed to send email. Please try again",
+    "too_many": "Too many attempts. Wait 15 minutes and try again"
   },
   "error": {
     "description": "We already know about the issue and are working on a fix.",

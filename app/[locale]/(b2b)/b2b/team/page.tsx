@@ -5,6 +5,7 @@ import { Link, useRouter } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
 import { usePageAuth } from '@/lib/b2b/usePageAuth'
 import { apiClient, BRANCH_ROLE_LABELS, type Branch, type BranchRole } from '@/lib/b2b/api'
+import { ApiError } from '@/lib/b2b/api/core'
 import {
   Users,
   Mail,
@@ -33,6 +34,8 @@ interface TeamMember {
   joinedAt: Date | string
   branchId: string | null
   branchRole: BranchRole | null
+  /** owns the centre: can't be removed or demoted, only hand the centre over */
+  isOwner?: boolean
 }
 
 function EditableName({
@@ -155,6 +158,13 @@ export default function TeamPage() {
 
   const currentUid = profile?.uid
 
+  // The server says why it refused; the page says it in words.
+  const failure = (err: unknown, fallback: string) => {
+    if (err instanceof ApiError && err.code === 'owner') return t('ownerLocked')
+    if (err instanceof ApiError && err.code === 'other_branch') return t('otherBranch')
+    return err instanceof Error ? err.message : fallback
+  }
+
   const loadTeam = useCallback(async (oid: string) => {
     setLoadingTeam(true)
     try {
@@ -203,7 +213,7 @@ export default function TeamPage() {
       await apiClient.removeMember(orgId, uid)
       setTeamMembers((prev) => prev.filter((m) => m.uid !== uid))
     } catch (err) {
-      alert(err instanceof Error ? err.message : t('failedRemove'), { type: 'error' })
+      alert(failure(err, t('failedRemove')), { type: 'error' })
     } finally {
       setRemovingUid(null)
     }
@@ -213,14 +223,21 @@ export default function TeamPage() {
     if (!orgId) return
     setUpdatingUid(uid)
     try {
-      await apiClient.updateMemberRole(orgId, uid, newRole)
+      const res = await apiClient.updateMemberRole(orgId, uid, newRole)
       setTeamMembers((prev) =>
         prev.map((m) =>
-          m.uid === uid ? { ...m, role: newRole === 'org_admin' ? 'admin' : 'specialist' } : m
+          m.uid === uid
+            ? {
+                ...m,
+                role: newRole === 'org_admin' ? 'admin' : 'specialist',
+                // the branch title follows the role, so it never says the wrong thing
+                branchRole: res.branchRole !== undefined ? res.branchRole : m.branchRole,
+              }
+            : m
         )
       )
     } catch (err) {
-      alert(err instanceof Error ? err.message : t('failedUpdateRole'), { type: 'error' })
+      alert(failure(err, t('failedUpdateRole')), { type: 'error' })
     } finally {
       setUpdatingUid(null)
     }
@@ -234,12 +251,22 @@ export default function TeamPage() {
     if (!orgId) return
     setAssigningUid(uid)
     try {
-      await apiClient.assignMemberBranch(orgId, uid, { branchId, branchRole })
+      const res = await apiClient.assignMemberBranch(orgId, uid, { branchId, branchRole })
+      // In a branch the title decides the role (a finance manager is an admin there).
       setTeamMembers((prev) =>
-        prev.map((m) => (m.uid === uid ? { ...m, branchId, branchRole } : m))
+        prev.map((m) =>
+          m.uid === uid
+            ? {
+                ...m,
+                branchId: res.branchId,
+                branchRole: res.branchRole,
+                role: res.role ? (res.role === 'org_admin' ? 'admin' : 'specialist') : m.role,
+              }
+            : m
+        )
       )
     } catch (err) {
-      alert(err instanceof Error ? err.message : t('failedUpdateRole'), { type: 'error' })
+      alert(failure(err, t('failedUpdateRole')), { type: 'error' })
     } finally {
       setAssigningUid(null)
     }
@@ -254,7 +281,7 @@ export default function TeamPage() {
       })
       setTeamMembers((prev) => prev.map((m) => (m.uid === uid ? { ...m, orgDisplayName } : m)))
     } catch (err) {
-      alert(err instanceof Error ? err.message : t('failedUpdateDisplayName'), { type: 'error' })
+      alert(failure(err, t('failedUpdateDisplayName')), { type: 'error' })
       throw err
     }
   }
@@ -262,6 +289,8 @@ export default function TeamPage() {
   if (isLoading || loadingTeam) return <PageSpinner />
   if (!isAdmin) return null
 
+  // Only head office moves people between branches; a branch admin manages their own branch.
+  const iAmHeadOffice = !teamMembers.find((m) => m.uid === currentUid)?.branchId
   const admins = teamMembers.filter((m) => m.role === 'admin')
   const specialists = teamMembers.filter((m) => m.role === 'specialist')
 
@@ -361,6 +390,11 @@ export default function TeamPage() {
                                 {t('specialist')}
                               </span>
                             )}
+                            {member.isOwner && (
+                              <span className="px-2.5 py-1 text-xs font-semibold bg-gray-900 text-white rounded-full">
+                                {t('owner')}
+                              </span>
+                            )}
                             {isCurrentUser && (
                               <span className="px-2.5 py-1 text-xs font-semibold bg-gray-100 text-gray-600 rounded-full">
                                 {t('you')}
@@ -383,9 +417,9 @@ export default function TeamPage() {
                           </p>
                         </div>
                       </div>
-                      {!isCurrentUser && (
+                      {!isCurrentUser && !member.isOwner && (
                         <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap md:w-auto md:justify-end">
-                          {branches.length > 1 && (
+                          {branches.length > 1 && iAmHeadOffice && (
                             <div className="flex gap-1.5 items-center">
                               <select
                                 value={member.branchId ?? ''}
@@ -421,7 +455,8 @@ export default function TeamPage() {
                                 >
                                   {(Object.keys(BRANCH_ROLE_LABELS) as BranchRole[]).map((r) => (
                                     <option key={r} value={r}>
-                                      {BRANCH_ROLE_LABELS[r]}
+                                      {BRANCH_ROLE_LABELS[r]} ·{' '}
+                                      {r === 'teacher' ? t('specialist') : t('admin')}
                                     </option>
                                   ))}
                                 </select>

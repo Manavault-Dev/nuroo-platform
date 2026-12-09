@@ -120,6 +120,7 @@ export function Modal({
   labelledBy,
   printable = false,
   tall = false,
+  fullscreen = false,
   children,
 }: {
   /** closes the window from the backdrop and Escape. Leave it out for a window that must be answered. */
@@ -136,6 +137,12 @@ export function Modal({
    * written): it keeps one height and scrolls inside, instead of growing and moving about.
    */
   tall?: boolean
+  /**
+   * An editor one works in many times a day (a new post): on a phone it takes the whole
+   * screen, like a messenger's compose screen, so nothing floats or moves while typing; on a
+   * computer it is a tall window.
+   */
+  fullscreen?: boolean
   children: ReactNode
 }) {
   const frame = useRef<HTMLDivElement>(null)
@@ -185,8 +192,10 @@ export function Modal({
               // heights are shares of the visible area (see useFitToVisibleArea), not of `vh`
               // overflow-clip, not -hidden: iOS scrolls a hidden-overflow box to show a focused
               // field, which slid the window's heading out of sight
-              'pointer-events-auto relative flex max-h-[92%] w-full flex-col overflow-clip rounded-t-3xl bg-white shadow-2xl sm:max-h-[90%] sm:rounded-3xl',
-              tall && 'h-[92%] sm:h-[min(52rem,90%)]',
+              'pointer-events-auto relative flex w-full flex-col overflow-clip bg-white shadow-2xl sm:max-h-[90%] sm:rounded-3xl',
+              fullscreen
+                ? 'h-full sm:h-[min(52rem,90%)]'
+                : clsx('max-h-[92%] rounded-t-3xl', tall && 'h-[92%] sm:h-[min(52rem,90%)]'),
               SIZES[size]
             )}
           >
