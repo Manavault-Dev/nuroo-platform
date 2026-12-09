@@ -4,8 +4,7 @@ import { useState } from 'react'
 import { Link } from '@/i18n/navigation'
 import { Mail, ArrowLeft, CheckCircle } from 'lucide-react'
 import { useTranslations, useLocale } from 'next-intl'
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? ''
+import { requestPasswordReset } from '@/lib/b2b/passwordReset'
 
 export default function ForgotPasswordPage() {
   const t = useTranslations('forgotPassword')
@@ -26,20 +25,11 @@ export default function ForgotPasswordPage() {
     }
 
     setLoading(true)
-    try {
-      // Send via backend → Resend (branded email, no spam)
-      await fetch(`${API_URL}/auth/forgot-password`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), lang: locale }),
-      })
-      // Always show success (never reveal if email exists)
-      setSent(true)
-    } catch {
-      setError(t('send_failed'))
-    } finally {
-      setLoading(false)
-    }
+    // Sent by the backend through Resend (branded email that does not land in spam).
+    const outcome = await requestPasswordReset(email, locale)
+    setLoading(false)
+    if (outcome === 'sent') setSent(true)
+    else setError(t(outcome === 'too_many' ? 'too_many' : 'send_failed'))
   }
 
   return (

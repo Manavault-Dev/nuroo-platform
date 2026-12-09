@@ -19,6 +19,9 @@ export async function passwordResetRoutes(fastify: FastifyInstance) {
   }>(
     '/auth/forgot-password',
     {
+      // Public and it sends real emails: a few tries per address is plenty for a
+      // person, and it stops anyone from flooding an inbox or our Resend quota.
+      config: { rateLimit: { max: 5, timeWindow: '15 minutes' } },
       schema: {
         body: {
           type: 'object',
