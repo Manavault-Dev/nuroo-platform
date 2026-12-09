@@ -17,6 +17,38 @@ import { type PhotoItem } from '../PostPhotos'
 import { usePhotoUploads } from '../usePhotoUploads'
 import { Props } from './composerHelpers'
 
+/**
+ * The last audience a post went to, per organization, kept on this device: a teacher writes to
+ * the same group several times a day. Only "all families" and groups are kept — a private
+ * message to one child is never offered again by itself.
+ */
+type RememberedAudience = { type: 'organization' } | { type: 'group'; groupId: string }
+const audienceKey = (orgId: string) => `nuroo.news.lastAudience.${orgId}`
+
+function readAudience(orgId: string): RememberedAudience | null {
+  try {
+    const raw = window.localStorage.getItem(audienceKey(orgId))
+    return raw ? (JSON.parse(raw) as RememberedAudience) : null
+  } catch {
+    return null
+  }
+}
+
+function rememberAudience(orgId: string, draft: PostDraft) {
+  const value: RememberedAudience | null =
+    draft.audienceType === 'organization'
+      ? { type: 'organization' }
+      : draft.audienceType === 'group' && draft.groupId
+        ? { type: 'group', groupId: draft.groupId }
+        : null
+  if (!value) return
+  try {
+    window.localStorage.setItem(audienceKey(orgId), JSON.stringify(value))
+  } catch {
+    // private mode or full storage: the choice is simply not remembered
+  }
+}
+
 export function usePostComposer({
   mode,
   isAdmin,
@@ -49,7 +81,21 @@ export function usePostComposer({
   const [showErrors, setShowErrors] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const [childFilter, setChildFilter] = useState('')
+
+  // A new post starts addressed like the last one; with a single possible audience (a teacher
+  // with one group) it is chosen right away. Runs again when groups arrive, until chosen.
+  useEffect(() => {
+    if (mode !== 'create' || draft.audienceType !== null) return
+    const last = readAudience(orgId)
+    let pick: Pick<PostDraft, 'audienceType' | 'groupId'> | null = null
+    if (last?.type === 'organization' && isAdmin)
+      pick = { audienceType: 'organization', groupId: '' }
+    else if (last?.type === 'group' && groups.some((g) => g.id === last.groupId))
+      pick = { audienceType: 'group', groupId: last.groupId }
+    else if (!isAdmin && groups.length === 1)
+      pick = { audienceType: 'group', groupId: groups[0].id }
+    if (pick) setDraft((d) => (d.audienceType === null ? { ...d, ...pick, childId: '' } : d))
+  }, [mode, draft.audienceType, orgId, isAdmin, groups])
 
   const uploads = usePhotoUploads(mode === 'create' ? orgId : undefined)
 
@@ -99,8 +145,10 @@ export function usePostComposer({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose, submitting])
 
+  // On a computer the cursor waits in the text. Not on a phone: there one starts with the photos,
+  // and a keyboard opened by itself would cover them.
   useEffect(() => {
-    bodyRef.current?.focus()
+    if (window.matchMedia('(pointer: fine)').matches) bodyRef.current?.focus()
   }, [])
 
   const errorText = (code: DraftErrorCode) =>
@@ -136,17 +184,13 @@ export function usePostComposer({
         await onUpdate({ title: draft.title.trim() || null, body: draft.body.trim() })
       } else {
         await onCreate(buildCreateInput(draft, ctx, uploads.mediaIds))
+        rememberAudience(orgId, draft)
       }
     } catch (e) {
       setSubmitError(e instanceof Error && e.message ? e.message : t('errorGeneric'))
       setSubmitting(false)
     }
   }
-
-  const visibleChildren = useMemo(() => {
-    const q = childFilter.trim().toLowerCase()
-    return q ? childList.filter((c) => c.name.toLowerCase().includes(q)) : childList
-  }, [childList, childFilter])
 
   const selectedGroup = groups.find((g) => g.id === draft.groupId)
   const previewType = resolvePostType(draft)
@@ -196,8 +240,6 @@ export function usePostComposer({
     setSubmitting,
     submitError,
     setSubmitError,
-    childFilter,
-    setChildFilter,
     uploads,
     ctx,
     errors,
@@ -210,7 +252,6 @@ export function usePostComposer({
     audienceError,
     goPreview,
     submit,
-    visibleChildren,
     selectedGroup,
     previewType,
     previewAudience,

@@ -1,5 +1,6 @@
 'use client'
 
+import { useRef } from 'react'
 import { ArrowLeft, Eye, Loader2, Send, X } from 'lucide-react'
 import { PostCard } from './PostCard'
 import { ComposerPhotos } from './ComposerPhotos'
@@ -11,6 +12,11 @@ import { PostContentSection } from './composer/PostContentSection'
 import { usePostComposer } from './composer/usePostComposer'
 import { Props } from './composer/composerHelpers'
 
+/**
+ * Writing a post — something a teacher does several times a day, mostly on a phone. On a phone it
+ * fills the screen and stays still; the actions sit at the bottom as before: look at the post
+ * first, then publish it.
+ */
 export function PostComposer(props: Props) {
   const composer = usePostComposer(props)
   const {
@@ -34,18 +40,29 @@ export function PostComposer(props: Props) {
     previewAudience,
     dateLabel,
   } = composer
+  const body = useRef<HTMLDivElement>(null)
 
-  // Rendered on <body>, above the app chrome (header, sidebar).
+  // when something is missing, bring the first thing to fix into view
+  const showFirstProblem = () =>
+    requestAnimationFrame(() =>
+      body.current
+        ?.querySelector('[role="alert"]')
+        ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    )
+
   return (
     <Modal
       onClose={() => !submitting && onClose()}
       size="xl"
-      tall
+      fullscreen
       layer="z-[100]"
       labelledBy={`${uid}-title`}
     >
-      <div className="flex items-center justify-between px-6 pt-5 pb-3 border-b border-gray-100">
-        <h2 id={`${uid}-title`} className="text-lg font-semibold text-gray-900">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-100 py-3 pl-4 pr-2 sm:py-4 sm:pl-6 sm:pr-4">
+        <h2
+          id={`${uid}-title`}
+          className="min-w-0 truncate text-base font-semibold text-gray-900 sm:text-lg"
+        >
           {previewing
             ? t('preview')
             : mode === 'edit'
@@ -57,13 +74,17 @@ export function PostComposer(props: Props) {
           onClick={onClose}
           disabled={submitting}
           aria-label={t('close')}
-          className="p-2 -mr-2 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          title={t('close')}
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 disabled:opacity-50"
         >
-          <X className="w-5 h-5" />
+          <X className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5 space-y-6">
+      <div
+        ref={body}
+        className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5"
+      >
         {previewing ? (
           <>
             <p className="text-sm text-gray-500">{t('previewHint')}</p>
@@ -83,15 +104,13 @@ export function PostComposer(props: Props) {
               authorName={post?.authorName ?? ''}
               dateLabel={dateLabel}
             />
-            <p className="text-xs text-gray-500">{t('privacyNote')}</p>
           </>
         ) : (
           <>
-            <AudienceSection composer={composer} />
-
-            <PostTypeSection composer={composer} />
-
-            <PostContentSection composer={composer} />
+            <div className="flex flex-wrap items-start gap-3">
+              <AudienceSection composer={composer} />
+              <PostTypeSection composer={composer} />
+            </div>
 
             {mode === 'create' ? (
               <ComposerPhotos
@@ -108,9 +127,12 @@ export function PostComposer(props: Props) {
               )
             )}
 
-            <p className="text-xs text-gray-500">{t('privacyNote')}</p>
+            {/* the text after the photos: teachers write about what they have just picked */}
+            <PostContentSection composer={composer} />
           </>
         )}
+
+        <p className="text-xs text-gray-400">{t('privacyNote')}</p>
 
         {submitError && (
           <p role="alert" className="text-sm text-red-600">
@@ -119,22 +141,22 @@ export function PostComposer(props: Props) {
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-gray-100">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-t border-gray-100 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
         {previewing ? (
           <button
             type="button"
             onClick={() => setPreviewing(false)}
             disabled={submitting}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-gray-600 hover:text-gray-900 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-gray-600 hover:text-gray-900 disabled:opacity-50"
           >
-            <ArrowLeft className="w-4 h-4" /> {t('backToEdit')}
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {t('backToEdit')}
           </button>
         ) : (
           <button
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="px-4 py-2.5 text-sm font-medium text-gray-600 hover:text-gray-900 disabled:opacity-50"
+            className="rounded-xl px-3 py-2.5 text-sm font-medium text-gray-600 hover:text-gray-900 disabled:opacity-50"
           >
             {t('cancel')}
           </button>
@@ -144,24 +166,34 @@ export function PostComposer(props: Props) {
           {!previewing && (
             <button
               type="button"
-              onClick={goPreview}
+              onClick={() => {
+                goPreview()
+                showFirstProblem()
+              }}
               disabled={submitting || photoBlocked}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-50 ${
+                mode === 'create'
+                  ? 'bg-primary-600 text-white hover:bg-primary-700'
+                  : 'border border-gray-200 text-gray-700 hover:bg-gray-50'
+              }`}
             >
-              <Eye className="w-4 h-4" /> {t('preview')}
+              <Eye className="h-4 w-4" aria-hidden="true" /> {t('preview')}
             </button>
           )}
           {(previewing || mode === 'edit') && (
             <button
               type="button"
-              onClick={() => void submit()}
+              onClick={async () => {
+                await submit()
+                showFirstProblem()
+              }}
               disabled={submitting || photoBlocked}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
             >
               {submitting ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : (
-                <Send className="w-4 h-4" />
+                <Send className="h-4 w-4" aria-hidden="true" />
               )}
               {mode === 'edit'
                 ? submitting
