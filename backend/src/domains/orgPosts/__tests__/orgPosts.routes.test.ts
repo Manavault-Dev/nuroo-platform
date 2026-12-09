@@ -131,10 +131,10 @@ describe('news for parents', () => {
       expect(res.json()).toMatchObject({ audienceType: 'organization', authorRole: 'org_admin' })
     })
 
-    it('a specialist cannot post to the whole organization', async () => {
+    it('a specialist can post to the whole organization', async () => {
       const res = await publish('spec1', orgPost)
-      expect(res.statusCode).toBe(403)
-      expect(res.json().code).toBe('ORG_WIDE_ADMIN_ONLY')
+      expect(res.statusCode).toBe(201)
+      expect(res.json()).toMatchObject({ audienceType: 'organization', authorRole: 'specialist' })
     })
 
     it('a specialist can post to their own group', async () => {
@@ -143,13 +143,20 @@ describe('news for parents', () => {
       expect(res.json().authorName).toBe('Айгуль Специалист')
     })
 
-    it("a specialist cannot post to someone else's group", async () => {
+    it("a specialist can post to a colleague's group, naming its owner", async () => {
       const res = await publish('spec2', {
         ...groupPost,
         audience: { type: 'group', groupId: 'g1', groupOwnerId: 'spec1' },
       })
-      expect(res.statusCode).toBe(403)
-      expect(res.json().code).toBe('NOT_YOUR_GROUP')
+      expect(res.statusCode).toBe(201)
+    })
+
+    it('a group of another organization is not found, whoever owns it', async () => {
+      const res = await publish('spec2', {
+        ...groupPost,
+        audience: { type: 'group', groupId: 'gx', groupOwnerId: 'spec1' },
+      })
+      expect(res.statusCode).toBe(404)
     })
 
     it("a specialist's own group id from another organization is rejected", async () => {
@@ -172,12 +179,25 @@ describe('news for parents', () => {
       expect((await publish('spec1', childPost)).statusCode).toBe(201)
     })
 
-    it('a specialist cannot write about a child assigned to someone else', async () => {
+    it('a specialist can write about any child on the roster', async () => {
       const res = await publish('spec1', {
         ...childPost,
         audience: { type: 'child', childId: 'c2' },
       })
-      expect(res.statusCode).toBe(403)
+      expect(res.statusCode).toBe(201)
+    })
+
+    it('a child who left the centre, or of another centre, cannot be written about', async () => {
+      const left = await publish('spec1', {
+        ...childPost,
+        audience: { type: 'child', childId: 'c4' },
+      })
+      expect(left.statusCode).toBe(404)
+      const other = await publish('spec1', {
+        ...childPost,
+        audience: { type: 'child', childId: 'z1' },
+      })
+      expect(other.statusCode).toBe(404)
     })
 
     it('a child update must be addressed to a child, and nothing else may be', async () => {
@@ -531,7 +551,7 @@ describe('news for parents', () => {
       expect(res.statusCode).toBe(403)
     })
 
-    it('staff lists: admins see everything, specialists only their own', async () => {
+    it('staff lists: every staff member sees all the centre’s news', async () => {
       await publish('admin1', orgPost)
       await publish('spec1', groupPost)
       await publish('spec2', { ...childPost, audience: { type: 'child', childId: 'c2' } })
@@ -540,8 +560,24 @@ describe('news for parents', () => {
         (await app.inject({ method: 'GET', url: '/orgs/o1/posts', headers: as(uid) })).json().items
 
       expect(await list('admin1')).toHaveLength(3)
-      expect(await list('spec1')).toHaveLength(1)
-      expect(await list('spec2')).toHaveLength(1)
+      expect(await list('spec1')).toHaveLength(3)
+      expect(await list('spec2')).toHaveLength(3)
+      // the page needs to know who wrote each post, to offer edit/pin/delete only to them
+      const authors = (await list('spec2')).map((p: { authorId: string }) => p.authorId).sort()
+      expect(authors).toEqual(['admin1', 'spec1', 'spec2'])
+    })
+
+    it('parents are never told who on the staff wrote a post (no authorId in the family feed)', async () => {
+      await publish('admin1', orgPost)
+      const res = await app.inject({
+        method: 'GET',
+        url: '/orgs/o1/parent/feed',
+        headers: as('p1'),
+      })
+      expect(res.statusCode).toBe(200)
+      const items = res.json().items
+      expect(items.length).toBeGreaterThan(0)
+      for (const p of items) expect(p).not.toHaveProperty('authorId')
     })
   })
 

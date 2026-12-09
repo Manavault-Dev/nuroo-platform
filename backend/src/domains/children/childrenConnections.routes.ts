@@ -1,7 +1,7 @@
 import { getFirestore } from '../../infrastructure/database/firebase.js'
-import { requireOrgMember } from '../../infrastructure/auth/rbac.js'
+import { memberBranchScope, requireOrgMember } from '../../infrastructure/auth/rbac.js'
 import {
-  fetchAssignedChildren,
+  fetchOrgChildren,
   groupChildrenByParent,
   enrichChildrenWithDetails,
   buildParentConnection,
@@ -80,11 +80,10 @@ export const childrenConnectionsRoute: import('fastify').FastifyPluginAsync = as
       try {
         const { orgId } = request.params
         const member = await requireOrgMember(request, reply, orgId)
-        const { uid } = request.user!
-        const role = member.role
+        if (reply.sent) return
 
         const db = getFirestore()
-        const assignedChildrenSnap = await fetchAssignedChildren(db, orgId, role, uid)
+        const assignedChildrenSnap = await fetchOrgChildren(db, orgId, memberBranchScope(member))
         const { parentMap, orgLinkByChildId } = groupChildrenByParent(assignedChildrenSnap.docs)
 
         await enrichChildrenWithDetails(db, parentMap, orgLinkByChildId)

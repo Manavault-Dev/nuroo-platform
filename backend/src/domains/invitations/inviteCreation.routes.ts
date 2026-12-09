@@ -4,7 +4,7 @@ import { randomInt } from 'crypto'
 import { z } from 'zod'
 
 import { getFirestore } from '../../infrastructure/database/firebase.js'
-import { requireOrgMember } from '../../infrastructure/auth/rbac.js'
+import { requireOrgMember, memberBranchScope } from '../../infrastructure/auth/rbac.js'
 
 const createInviteSchema = z.object({
   role: z.enum(['specialist', 'org_admin', 'admin']).default('specialist'),
@@ -68,6 +68,7 @@ export const inviteCreationRoute: FastifyPluginAsync = async (fastify) => {
       const { uid } = request.user
 
       const member = await requireOrgMember(request, reply, orgId)
+      if (reply.sent) return
 
       if (member.role !== 'org_admin') {
         return reply.code(403).send({ error: 'Only organization admins can create invite codes' })
@@ -84,11 +85,16 @@ export const inviteCreationRoute: FastifyPluginAsync = async (fastify) => {
       expiresAt.setDate(expiresAt.getDate() + body.expiresInDays)
 
       const normalizedRole = body.role === 'admin' ? 'org_admin' : body.role
+      // A branch admin brings people into their own branch, never into head office.
+      const branchId = memberBranchScope(member)
 
       const inviteRef = db.doc(`invites/${inviteCode}`)
       await inviteRef.set({
         orgId,
         role: normalizedRole,
+        ...(branchId
+          ? { branchId, branchRole: normalizedRole === 'org_admin' ? 'branch_admin' : 'teacher' }
+          : {}),
         isActive: true,
         maxUses: body.maxUses || null,
         usedCount: 0,

@@ -818,8 +818,8 @@
         "loadingChildren": "Loading children...",
         "childAssigned": "child assigned",
         "childrenAssigned": "children assigned",
-        "noChildrenAssigned": "No children assigned",
-        "assignedToOrg": "Children assigned to your organization will appear here.",
+        "noChildrenAssigned": "No children in the centre yet",
+        "assignedToOrg": "Children appear here once an administrator adds them.",
         "currentStep": "Current step:",
         "step": "Step",
         "tasksCompleted": "Tasks completed:",
@@ -1461,7 +1461,10 @@
         "saveDisplayName": "Save display name",
         "cancelEditDisplayName": "Cancel display name edit",
         "editDisplayNameHint": "Hover over a name to edit its display name",
-        "failedUpdateDisplayName": "Failed to update display name"
+        "failedUpdateDisplayName": "Failed to update display name",
+        "owner": "Owner",
+        "ownerLocked": "This is the owner of the centre. They can’t be removed or made a specialist. First hand the centre over to another admin in Settings.",
+        "otherBranch": "You can only manage the people of your own branch."
       },
       "invites": {
         "title": "Create and manage invites",

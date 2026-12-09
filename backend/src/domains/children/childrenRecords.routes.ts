@@ -9,7 +9,7 @@ import {
 import { checkOrgCanAddChild } from '../payments/planLimits.js'
 import type { ChildDetail } from '../../shared/types/domain.js'
 import {
-  fetchAssignedChildren,
+  fetchOrgChildren,
   pickStoredProfileName,
   resolveChildNameFromData,
   resolveChildName,
@@ -189,7 +189,7 @@ export const childrenRecordsRoute: import('fastify').FastifyPluginAsync = async 
     {
       schema: {
         tags: ['Children'],
-        summary: "List an organization's assigned children",
+        summary: "List an organization's children (the whole roster, for every staff member)",
         params: orgIdParamsSchema,
       },
     },
@@ -204,7 +204,7 @@ export const childrenRecordsRoute: import('fastify').FastifyPluginAsync = async 
 
         const db = getFirestore()
         const scope = memberBranchScope(member)
-        const assignedChildrenSnap = await fetchAssignedChildren(db, orgId, role, uid, scope)
+        const assignedChildrenSnap = await fetchOrgChildren(db, orgId, scope)
         const childIds = assignedChildrenSnap.docs.map((doc) => doc.id)
 
         fastify.log.info(`[CHILDREN] Found ${childIds.length} assigned children for user ${uid}`)

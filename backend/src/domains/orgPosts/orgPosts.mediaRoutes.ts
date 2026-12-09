@@ -203,7 +203,9 @@ export const orgPostsMediaRoute: FastifyPluginAsync = async (fastify) => {
   )
 
   // ── GET /orgs/:orgId/posts/media/:mediaId — staff preview of a photo ───────
-  // Only the person who uploaded it, or an org admin. Parents use the feed route.
+  // A photo already in a post: any staff member (all of them read the whole feed, Dec 2026).
+  // One not yet published: only the person who uploaded it, or an org admin. Parents use the
+  // feed route.
   fastify.get<{
     Params: { orgId: string; mediaId: string }
     Querystring: { size?: string }
@@ -212,7 +214,7 @@ export const orgPostsMediaRoute: FastifyPluginAsync = async (fastify) => {
     {
       schema: {
         tags: ['Parent communication'],
-        summary: 'View a photo you uploaded (staff)',
+        summary: 'View a photo of a post, or one you uploaded (staff)',
         params: {
           type: 'object',
           required: ['orgId', 'mediaId'],
@@ -233,7 +235,10 @@ export const orgPostsMediaRoute: FastifyPluginAsync = async (fastify) => {
 
       const snap = await getFirestore().doc(`organizations/${orgId}/postMedia/${mediaId}`).get()
       const data = snap.data()
-      const allowed = member.role === 'org_admin' || data?.uploadedBy === request.user!.uid
+      const allowed =
+        Boolean(data?.postId) ||
+        member.role === 'org_admin' ||
+        data?.uploadedBy === request.user!.uid
       // Same answer for "missing" and "not yours": do not reveal what exists.
       if (!snap.exists || data?.deletedAt || !allowed) {
         return reply.code(404).send({ error: 'Photo not found', code: 'MEDIA_NOT_FOUND' })

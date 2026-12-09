@@ -209,13 +209,18 @@ describe('putting a child on vacation', () => {
     )
   })
 
-  it('lets a specialist do it for their own child only, and nobody else', async () => {
+  it('lets any specialist of the centre do it, not another branch, and not a parent', async () => {
     member = { uid: 't1', role: 'specialist' }
     expect(
       (await call('PUT', '/orgs/o1/children/c1/vacation', { from: '2026-12-01', to: null }))
         .statusCode
     ).toBe(200)
     member = { uid: 't9', role: 'specialist' }
+    expect(
+      (await call('PUT', '/orgs/o1/children/c1/vacation', { from: '2026-12-01', to: null }))
+        .statusCode
+    ).toBe(200)
+    member = { uid: 't9', role: 'specialist', branchId: 'b2' }
     expect(
       (await call('PUT', '/orgs/o1/children/c1/vacation', { from: '2026-12-01', to: null }))
         .statusCode

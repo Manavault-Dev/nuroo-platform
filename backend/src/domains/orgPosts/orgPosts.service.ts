@@ -143,6 +143,7 @@ export function toPostView(id: string, data: FirebaseFirestore.DocumentData): Po
 
 /** What staff see: the same, plus who it was addressed to and how many have seen it. */
 export type StaffPostView = PostView & {
+  authorId: string
   audience: PostAudience
   /** families that opened it, out of those it was sent to (at publishing time) */
   engagement: { seen: number; recipients: number | null }
@@ -153,6 +154,8 @@ export type StaffPostView = PostView & {
 export function toStaffPostView(id: string, data: FirebaseFirestore.DocumentData): StaffPostView {
   return {
     ...toPostView(id, data),
+    // staff only: lets the page offer edit/pin/archive/delete just to the author (and admins)
+    authorId: typeof data.authorId === 'string' ? data.authorId : '',
     audience: data.audience,
     engagement: {
       seen: Number(data.viewCount ?? 0),
