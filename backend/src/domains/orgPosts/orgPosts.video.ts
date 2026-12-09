@@ -22,6 +22,12 @@ export const MAX_VIDEO_BYTES = 200 * 1024 * 1024
 export const VIDEO_CHUNK_BYTES = 8 * 1024 * 1024
 /** Storage can join at most 32 objects in one step. */
 export const MAX_VIDEO_CHUNKS = Math.ceil(MAX_VIDEO_BYTES / VIDEO_CHUNK_BYTES)
+/**
+ * Cloud Run drops a response with a declared length over 32 MiB ("Response size was too
+ * large") and closes the connection, so one answer never carries more than this. A player
+ * that asked for the rest of the file (`bytes=0-`) just asks again for the next part.
+ */
+export const MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 export const MAX_PENDING_VIDEOS = 6
 export const MAX_VIDEO_SECONDS = 15 * 60
 
@@ -49,7 +55,8 @@ export interface ByteRange {
 }
 
 /**
- * The one byte range of a `Range: bytes=…` header, clamped to the file. Players ask
+ * The one byte range of a `Range: bytes=…` header, clamped to the file and to
+ * MAX_RESPONSE_BYTES (the answer says what it really covers). Players ask
  * for `bytes=0-`, `bytes=1000-5000` or `bytes=-500`. null = no (usable) range, send all;
  * 'unsatisfiable' = outside the file (answer 416).
  */
@@ -73,7 +80,7 @@ export function parseRange(
     end = match[2] === '' ? total - 1 : Math.min(Number(match[2]), total - 1)
   }
   if (start >= total || start > end) return 'unsatisfiable'
-  return { start, end }
+  return { start, end: Math.min(end, start + MAX_RESPONSE_BYTES - 1) }
 }
 
 export const videoKey = (orgId: string, mediaId: string) => `orgs/${orgId}/posts/${mediaId}/video`
