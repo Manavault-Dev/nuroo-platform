@@ -85,6 +85,10 @@ export function parseRange(
 
 export const videoKey = (orgId: string, mediaId: string) => `orgs/${orgId}/posts/${mediaId}/video`
 
+/** The untouched upload, kept next to the shrunk video (see orgPosts.videoShrink.ts). */
+export const originalVideoKey = (orgId: string, mediaId: string) =>
+  `${videoKey(orgId, mediaId)}.original`
+
 export const chunkKey = (orgId: string, uploadId: string, index: number) =>
   `orgs/${orgId}/uploads/${uploadId}/${index}`
 
@@ -189,10 +193,14 @@ export async function openVideo(
 export async function deleteVideoFile(orgId: string, mediaId: string): Promise<void> {
   try {
     const bucket = await getStorageBucket()
-    await bucket
-      .file(videoKey(orgId, mediaId))
-      .delete({ ignoreNotFound: true })
-      .catch(() => undefined)
+    await Promise.all(
+      [videoKey(orgId, mediaId), originalVideoKey(orgId, mediaId)].map((key) =>
+        bucket
+          .file(key)
+          .delete({ ignoreNotFound: true })
+          .catch(() => undefined)
+      )
+    )
   } catch {
     /* the post is already gone for readers */
   }

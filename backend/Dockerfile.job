@@ -1,0 +1,28 @@
+# Cloud Run Job: shrinks uploaded news videos (see docs/adr/0001-shrink-new-videos-on-upload.md).
+# Same build as the API plus ffmpeg; only the command differs.
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --ignore-scripts
+COPY tsconfig.json ./
+COPY src/ ./src/
+RUN npm run build
+
+FROM node:20-alpine AS production
+WORKDIR /app
+
+# ffmpeg also brings ffprobe
+RUN apk add --no-cache ffmpeg && \
+    addgroup -g 1001 -S nodejs && \
+    adduser -S nodejs -u 1001
+
+COPY package*.json ./
+RUN npm ci --only=production --ignore-scripts && \
+    npm cache clean --force
+
+COPY --from=builder /app/dist ./dist
+RUN chown -R nodejs:nodejs /app
+USER nodejs
+
+ENV NODE_ENV=production
+CMD ["node", "dist/jobs/shrinkVideos.js"]

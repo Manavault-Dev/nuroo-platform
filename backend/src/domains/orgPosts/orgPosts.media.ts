@@ -3,7 +3,7 @@ import type { Readable } from 'node:stream'
 import sharp from 'sharp'
 
 import { getStorageBucket } from '../../infrastructure/database/firebase.js'
-import { videoKey } from './orgPosts.video.js'
+import { originalVideoKey, videoKey } from './orgPosts.video.js'
 
 /**
  * Photos in news for parents.
@@ -177,6 +177,8 @@ export async function deleteMediaFiles(orgId: string, mediaIds: string[]): Promi
           ...(['full', 'medium', 'thumb'] as const).map((size) => mediaKey(orgId, id, size)),
           // a video's own file; harmless for photos (nothing to delete)
           videoKey(orgId, id),
+          // the untouched upload kept next to a shrunk video goes with it
+          originalVideoKey(orgId, id),
         ].map((key) =>
           bucket
             .file(key)
