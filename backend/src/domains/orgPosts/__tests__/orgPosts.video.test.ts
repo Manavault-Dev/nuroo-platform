@@ -12,7 +12,8 @@ import sharp from 'sharp'
 import { FakeDb } from './fakeFirestore.js'
 import {
   VIDEO_CHUNK_BYTES,
-  MAX_RESPONSE_BYTES,
+  MAX_DECLARED_LENGTH_BYTES,
+  canDeclareLength,
   looksLikeMp4OrMov,
   parseRange,
   totalChunksFor,
@@ -142,17 +143,20 @@ describe('rules', () => {
     expect(parseRange('bytes=-', 1000)).toBeNull()
   })
 
-  it('never answers with more than Cloud Run lets through in one response', () => {
+  it('never cuts a range short: a player gets exactly what it asked for', () => {
+    // iPhone's player treats a shorter answer as an error and never starts the video
     const big = 120 * 1024 * 1024
-    expect(parseRange('bytes=0-', big)).toEqual({ start: 0, end: MAX_RESPONSE_BYTES - 1 })
-    expect(parseRange('bytes=1000-', big)).toEqual({
-      start: 1000,
-      end: 1000 + MAX_RESPONSE_BYTES - 1,
-    })
-    // the tail of the file is still reached by asking for it
-    const tail = big - 1000
-    expect(parseRange(`bytes=${tail}-`, big)).toEqual({ start: tail, end: big - 1 })
-    expect(MAX_RESPONSE_BYTES).toBeLessThan(32 * 1024 * 1024)
+    expect(parseRange('bytes=0-', big)).toEqual({ start: 0, end: big - 1 })
+    expect(parseRange('bytes=1000-', big)).toEqual({ start: 1000, end: big - 1 })
+    expect(parseRange('bytes=0-27205407', 27205408)).toEqual({ start: 0, end: 27205407 })
+    expect(MAX_DECLARED_LENGTH_BYTES).toBeLessThan(32 * 1024 * 1024)
+  })
+
+  it('declares a length only where Cloud Run lets it through', () => {
+    expect(canDeclareLength(27_205_408)).toBe(true) // a 64 s phone video: must be sent whole
+    expect(canDeclareLength(MAX_DECLARED_LENGTH_BYTES)).toBe(true)
+    expect(canDeclareLength(MAX_DECLARED_LENGTH_BYTES + 1)).toBe(false)
+    expect(canDeclareLength(120 * 1024 * 1024)).toBe(false) // streamed instead
   })
 })
 
@@ -448,6 +452,17 @@ describe('videos in news for parents', () => {
       expect(res.headers['content-range']).toBe(`bytes 100-199/${data.length}`)
       expect(res.headers['content-length']).toBe('100')
       expect(res.rawPayload.equals(data.subarray(100, 200))).toBe(true)
+    })
+
+    it('answers a request for the rest of the file in full, as the iPhone player needs', async () => {
+      const { mediaId, postId, data } = await postWithVideo()
+
+      const res = await watch('p1', postId, mediaId, { range: 'bytes=0-' })
+
+      expect(res.statusCode).toBe(206)
+      expect(res.headers['content-range']).toBe(`bytes 0-${data.length - 1}/${data.length}`)
+      expect(res.headers['content-length']).toBe(String(data.length))
+      expect(res.rawPayload.equals(data)).toBe(true)
     })
 
     it('answers 416 for a range beyond the end', async () => {
