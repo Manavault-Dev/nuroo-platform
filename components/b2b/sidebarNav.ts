@@ -57,6 +57,8 @@ export interface NavInput {
   isPlatformAdmin: boolean
   /** the founder's platform-only view */
   platformMode: boolean
+  /** free early access: there is nothing to pay, so the billing page is not offered */
+  hideBilling?: boolean
 }
 
 /** The menu: which groups and items a person sees, from their role and plan. */
@@ -67,6 +69,7 @@ export function buildNavGroups({
   isBusiness,
   isPlatformAdmin,
   platformMode,
+  hideBilling = false,
 }: NavInput) {
   const withOrg = (path: string) => (currentOrgId ? `${path}?orgId=${currentOrgId}` : path)
 
@@ -169,7 +172,9 @@ export function buildNavGroups({
             labelKey: isBusiness ? t('organization') : t('profile'),
             icon: Building2,
           },
-          { href: withOrg('/b2b/billing'), labelKey: t('billing'), icon: CreditCard },
+          ...(hideBilling
+            ? []
+            : [{ href: withOrg('/b2b/billing'), labelKey: t('billing'), icon: CreditCard }]),
         ],
       }
     : null

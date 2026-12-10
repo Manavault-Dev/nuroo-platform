@@ -113,6 +113,21 @@ describe('GET /orgs/:orgId/billing/status — Early Access Mode', () => {
     expect(res.headers['cache-control']).toContain('no-cache')
   })
 
+  it('a running free trial is reported as early access, so no trial countdown is shown', async () => {
+    docs['system/appConfig'] = { earlyAccess: { enabled: true } }
+    docs['organizations/oldOrg'] = {
+      ...docs['organizations/oldOrg'],
+      billing: { status: 'trialing', trialEndsAt: ts(inDays(10)), plan: 'enterprise' },
+    }
+
+    const body = (await app.inject({ method: 'GET', url: '/orgs/oldOrg/billing/status' })).json()
+
+    expect(body.active).toBe(true)
+    expect(body.source).toBe('early_access')
+    expect(body.billingStatus).toBe('early_access')
+    expect(body.expiresAt).toBeNull()
+  })
+
   it('a pilot period shows its end date', async () => {
     const endsAt = inDays(20)
     docs['organizations/oldOrg'] = {

@@ -320,7 +320,7 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <PlanProvider rawPlanId={rawPlanId} isLoading={planIsLoading}>
+    <PlanProvider rawPlanId={rawPlanId} isLoading={planIsLoading} earlyAccess={isEarlyAccess}>
       <BrandingProvider orgId={currentOrgId}>
         <AlertProvider>
           <div className="b2b-app-bg clip-x min-h-screen bg-gray-50 flex">
