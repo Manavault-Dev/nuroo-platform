@@ -36,9 +36,6 @@ const HowItWorks = dynamic(
   () => import('@/components/landing/HowItWorks').then((m) => m.HowItWorks),
   { loading: () => <SectionSkeleton /> }
 )
-const Pricing = dynamic(() => import('@/components/landing/Pricing').then((m) => m.Pricing), {
-  loading: () => <SectionSkeleton />,
-})
 const Footer = dynamic(() => import('@/components/layout/Footer').then((m) => m.Footer))
 
 type Props = { params: Promise<{ locale: string }> }
@@ -251,7 +248,6 @@ export default async function Home(props: Props) {
         <BusinessDashboard />
         <SocialBooking />
         <HowItWorks />
-        <Pricing />
         <Footer />
       </div>
     </>

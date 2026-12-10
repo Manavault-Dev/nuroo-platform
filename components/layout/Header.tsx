@@ -13,7 +13,6 @@ const LANDING_LINKS = {
   features: '/#features',
   howItWorks: '/#solution-section',
   forProfessionals: '/#platform-section',
-  pricing: '/#pricing',
 } as const
 
 export function Header() {
@@ -95,9 +94,6 @@ export function Header() {
             </Link>
             <Link href={LANDING_LINKS.forProfessionals} className={navLinkClass}>
               {t('forProfessionals')}
-            </Link>
-            <Link href={LANDING_LINKS.pricing} className={navLinkClass}>
-              {t('pricing')}
             </Link>
             <Link
               href="/marketplace"
@@ -239,13 +235,6 @@ export function Header() {
                 onClick={() => setIsMenuOpen(false)}
               >
                 {t('forProfessionals')}
-              </Link>
-              <Link
-                href={LANDING_LINKS.pricing}
-                className="block px-3 py-2 text-gray-600 dark:text-gray-300 hover:text-primary-500 transition-colors text-sm font-medium"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                {t('pricing')}
               </Link>
               <Link
                 href="/marketplace"
