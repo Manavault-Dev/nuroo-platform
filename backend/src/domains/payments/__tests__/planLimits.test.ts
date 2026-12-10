@@ -170,11 +170,23 @@ describe('planLimits', () => {
       expect(mockGetEarlyAccess).not.toHaveBeenCalled()
     })
 
-    it('never replaces a trial that is still running', async () => {
+    it('replaces a trial that is still running, so the organization sees no trial countdown', async () => {
       orgDocData = {
         billing: { status: 'trialing', trialEndsAt: fsTimestamp(daysFromNow(12)) },
       }
       mockGetEarlyAccess.mockResolvedValue(early())
+
+      const status = await getSubscriptionStatus('org1')
+
+      expect(status.source).toBe('early_access')
+      expect(status.active).toBe(true)
+    })
+
+    it('keeps a trial that is still running when early access is off', async () => {
+      orgDocData = {
+        billing: { status: 'trialing', trialEndsAt: fsTimestamp(daysFromNow(12)) },
+      }
+      mockGetEarlyAccess.mockResolvedValue({ active: false, scope: null, endsAt: null })
 
       expect((await getSubscriptionStatus('org1')).source).toBe('free_trial')
     })

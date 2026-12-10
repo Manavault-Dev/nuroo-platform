@@ -275,13 +275,16 @@ export interface SubscriptionStatus {
  * plan?". Everything else (feature gates, child/specialist limits, the
  * billing status endpoint) goes through here.
  *
- * Order: a real subscription or running trial always wins and keeps its plan.
- * Only when there is none (never started, trial over, subscription lapsed) does
- * Early Access Mode apply — full access, no payment required.
+ * Order: a real subscription always wins and keeps its plan. Otherwise (no subscription,
+ * a running free trial, a trial that is over, a lapsed subscription) Early Access Mode
+ * applies when it is on — full access, no payment required, no trial countdown.
  */
 export async function getSubscriptionStatus(orgId: string): Promise<SubscriptionStatus> {
   const paid = await getPaidSubscriptionStatus(orgId)
-  if (paid.active) return paid
+  // A real subscription keeps its plan. A running free trial does not: while the platform
+  // is free it would only add a "trial ends in N days, choose a plan" nag to an
+  // organization that is never going to be charged.
+  if (paid.active && paid.source !== 'free_trial') return paid
 
   const early = await getEarlyAccess(orgId)
   if (!early.active) return paid
