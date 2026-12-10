@@ -24,6 +24,8 @@ import {
   totalChunksFor,
 } from './orgPosts.video.js'
 import { newMediaId } from './orgPosts.media.js'
+import { enqueueVideoShrink, startVideoShrinkJob } from './orgPosts.videoJobs.js'
+import { needsShrinking } from './orgPosts.videoTranscode.js'
 
 const errorResponseSchema = {
   type: 'object',
@@ -318,6 +320,17 @@ export const orgPostsVideoRoute: FastifyPluginAsync = async (fastify) => {
         deletedAt: null,
       })
       await db.doc(`${uploadsPath(orgId)}/${uploadId}`).update({ finishedAt: new Date() })
+
+      // Phone originals are far too heavy for parents' phones: queue it to be shrunk. Never
+      // fails the upload; until it is done the original plays as it did before.
+      if (!session.duration || needsShrinking({ bytes, duration: session.duration })) {
+        try {
+          await enqueueVideoShrink(db, orgId, uploadId)
+          await startVideoShrinkJob(request.log) // before the reply: later, the CPU may be throttled
+        } catch (err) {
+          request.log.warn({ err, uploadId }, 'could not queue the video to be shrunk')
+        }
+      }
 
       return reply.code(201).send({
         mediaId: uploadId,
