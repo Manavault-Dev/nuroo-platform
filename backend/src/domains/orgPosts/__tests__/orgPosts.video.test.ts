@@ -297,6 +297,20 @@ describe('videos in news for parents', () => {
       expect(files.size).toBe(0)
     })
 
+    it('queues a heavy phone original to be shrunk, and leaves a light video alone', async () => {
+      const light = await uploadVideo('spec1', mp4(5000), false)
+      expect(db.docs.has(`videoJobs/${ORG}__${light}`)).toBe(false)
+
+      // 8 MB in 12.5 s is about 5.1 Mbit/s: above the line
+      const heavy = await uploadVideo('spec1', mp4(8_000_000), false)
+      expect(db.docs.get(`videoJobs/${ORG}__${heavy}`)).toMatchObject({
+        orgId: ORG,
+        mediaId: heavy,
+        status: 'queued',
+        attempts: 0,
+      })
+    })
+
     it('rejects parts of the wrong size or number, and a finish with a part missing', async () => {
       const data = mp4(VIDEO_CHUNK_BYTES + 100)
       const { uploadId } = (await start('spec1', { size: data.length, mime: 'video/mp4' })).json()
@@ -509,6 +523,20 @@ describe('videos in news for parents', () => {
 
       expect(res.statusCode).toBe(200)
       expect(res.headers['content-type']).toBe('image/jpeg')
+    })
+
+    it('removes the untouched original kept next to a shrunk video when the post is deleted', async () => {
+      const { mediaId, postId } = await postWithVideo()
+      files.set(`orgs/${ORG}/posts/${mediaId}/video.original`, Buffer.from('original'))
+
+      const res = await app.inject({
+        method: 'DELETE',
+        url: `/orgs/${ORG}/posts/${postId}`,
+        headers: as('admin1'),
+      })
+
+      expect(res.statusCode).toBeLessThan(300)
+      expect(files.has(`orgs/${ORG}/posts/${mediaId}/video.original`)).toBe(false)
     })
 
     it('removes the video file when the post is deleted', async () => {
