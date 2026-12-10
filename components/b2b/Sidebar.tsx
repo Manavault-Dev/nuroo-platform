@@ -49,7 +49,7 @@ export function Sidebar({
   const isOrgAdmin = currentOrg?.role === 'admin'
 
   const { branding } = useBranding()
-  const { meetsPlan } = usePlan()
+  const { meetsPlan, earlyAccess } = usePlan()
   const { isBusiness, can } = usePlanGate()
   const { user } = useAuth()
 
@@ -88,6 +88,7 @@ export function Sidebar({
     isBusiness,
     isPlatformAdmin,
     platformMode,
+    hideBilling: earlyAccess,
   })
 
   const mobileOpen = isMobileOpen && !isClosing

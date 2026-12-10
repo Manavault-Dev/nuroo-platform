@@ -25,6 +25,8 @@ interface PlanContextValue {
   hasFeature: (feature: GatedFeature) => boolean
   /** Whether the current plan is at least `required` */
   meetsPlan: (required: PlanId) => boolean
+  /** The organization is on free early access: nothing about paying is shown to it. */
+  earlyAccess: boolean
 }
 
 // Optimistic defaults: while loading, grant full access so no lock icons flash
@@ -33,6 +35,7 @@ const PlanContext = createContext<PlanContextValue>({
   planIsLoading: true,
   hasFeature: () => true,
   meetsPlan: () => true,
+  earlyAccess: false,
 })
 
 interface PlanProviderProps {
@@ -43,9 +46,15 @@ interface PlanProviderProps {
    */
   rawPlanId: string | null | undefined
   isLoading: boolean
+  earlyAccess?: boolean
 }
 
-export function PlanProvider({ children, rawPlanId, isLoading }: PlanProviderProps) {
+export function PlanProvider({
+  children,
+  rawPlanId,
+  isLoading,
+  earlyAccess = false,
+}: PlanProviderProps) {
   const planId = isLoading ? null : normalizePlanIdFE(rawPlanId)
 
   const value: PlanContextValue = {
@@ -53,6 +62,7 @@ export function PlanProvider({ children, rawPlanId, isLoading }: PlanProviderPro
     planIsLoading: isLoading,
     hasFeature: (feature) => (isLoading ? true : planHasFeature(planId, feature)),
     meetsPlan: (required) => (isLoading ? true : planMeetsRequirement(planId, required)),
+    earlyAccess,
   }
 
   return <PlanContext.Provider value={value}>{children}</PlanContext.Provider>
