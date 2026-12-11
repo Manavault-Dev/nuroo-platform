@@ -5,6 +5,12 @@ its backend API.
 
 | Document                                          | Audience                    | Purpose                                                           |
 | ------------------------------------------------- | --------------------------- | ----------------------------------------------------------------- |
+| [Onboarding](ONBOARDING.md)                       | New engineers               | What Nuroo is, day 1 setup, what to read in week 1                |
+| [Workflow](WORKFLOW.md)                           | Engineers, reviewers        | Branches, pull requests, releases, hotfixes, review questions     |
+| [Operations](OPERATIONS.md)                       | Engineers, on-call          | Environments, deploys, scheduled jobs, alerts, known gaps         |
+| [Runbooks](runbooks/)                             | On-call                     | Rollback and hotfix, incident response, video, mobile bugs        |
+| [Postmortems](postmortems/README.md)              | Everyone                    | Blameless write-ups of incidents and their lessons                |
+| [Glossary](GLOSSARY.md)                           | Everyone                    | Product and domain words used in code and conversations           |
 | [Architecture](ARCHITECTURE.md)                   | Engineers                   | System boundaries, domain map, authorization model, ownership     |
 | [Testing](TESTING.md)                             | Engineers, reviewers        | Test layers, commands, CI gates, and coverage policy              |
 | [Billing Operations](BILLING_RUNBOOK.md)          | Engineers, on-call          | Stripe setup, billing modes, incident triage, migrations          |
