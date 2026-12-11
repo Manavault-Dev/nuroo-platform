@@ -14,7 +14,7 @@ organizations, specialists, and the separate parent mobile application.
 
 | Area     | Stack                                                     |
 | -------- | --------------------------------------------------------- |
-| Frontend | Next.js 14, React 18, TypeScript, Tailwind CSS, next-intl |
+| Frontend | Next.js 15, React 18, TypeScript, Tailwind CSS, next-intl |
 | Backend  | Fastify 5, TypeScript, Firebase Admin, Zod                |
 | Billing  | Stripe subscriptions and manual billing mode              |
 | Email    | Resend                                                    |

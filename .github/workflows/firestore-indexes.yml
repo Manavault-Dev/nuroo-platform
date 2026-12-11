@@ -41,7 +41,12 @@ jobs:
           project_id: ${{ secrets.GCP_PROJECT_ID }}
 
       - name: Create the missing indexes
-        run: python3 scripts/sync-firestore-indexes.py --apply --project "${{ secrets.GCP_PROJECT_ID }}"
+        # The project comes from the service account key, as in deploy-production.yml
+        # (there is no GCP_PROJECT_ID secret to rely on).
+        run: |
+          PROJECT="$(gcloud config get-value project -q)"
+          echo "Project: ${PROJECT:-<none>}"
+          python3 scripts/sync-firestore-indexes.py --apply --project "$PROJECT"
 
       - name: Notify Slack
         if: failure()
