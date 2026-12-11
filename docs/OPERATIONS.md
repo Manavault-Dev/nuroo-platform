@@ -17,9 +17,9 @@ used for tests or experiments.
 
 ## Backend service
 
-Cloud Run `nuroo-backend`: 1 CPU, 512 MiB, concurrency 80, 0 to 10 instances, request timeout
-300 s, startup CPU boost on. Minimum instances is 0, so the first request after idle pays a cold
-start. Container: Node 20 Alpine, non-root user, health check on `/health`.
+Cloud Run `nuroo-backend`: 1 CPU, 512 MiB, concurrency 80, 1 to 10 instances, request timeout
+300 s, startup CPU boost on. Minimum instances is 1 (set in `deploy-production.yml`, since 2026-12-11), so there is
+always one warm instance and cold starts are rare. Container: Node 20 Alpine, non-root user, health check on `/health`.
 
 Environment variables and secrets are set by the deploy workflow (`env_vars_update_strategy:
 merge`). Secrets come from Secret Manager; their names (not values) are in
@@ -72,7 +72,6 @@ These are real risks that are not fixed yet. Fix them, then remove the line.
 
 - All data is in the United States while users are in Central Asia (latency, and a legal question
   about data residency that needs a lawyer's answer).
-- `/docs` (Swagger UI) is publicly reachable in production.
 - Rate limits and several caches are per instance memory, so they weaken as instances multiply.
 - The mobile app has no over-the-air update mechanism.
 - Staging environment parity has not been verified.
