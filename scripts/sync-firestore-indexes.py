@@ -38,6 +38,10 @@ def main():
     ap.add_argument("--file", default="firestore.indexes.json")
     a = ap.parse_args()
 
+    if not a.project.strip():
+        print("No Google Cloud project given (--project is empty).")
+        return 1
+
     declared = json.load(open(a.file))["indexes"]
     listed = gcloud(["firestore", "indexes", "composite", "list", "--project", a.project, "--format=json"])
     if listed.returncode != 0:
