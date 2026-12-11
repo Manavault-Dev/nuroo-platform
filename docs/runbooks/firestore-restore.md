@@ -57,5 +57,26 @@ database, read a few known documents from it, delete it. Record the date here.
 ## Limits
 
 - Recovery window is 7 days. Older damage cannot be undone from these.
-- Cloud Storage files (photos, videos) are not part of Firestore backups: they have a 7 day
-  soft delete only ([Operations](../OPERATIONS.md)).
+- Cloud Storage files are not part of Firestore backups; see the next section.
+
+## Cloud Storage files
+
+Photos, documents and videos live in the bucket `nuroo-2.firebasestorage.app`. Since 2026-12-11 the
+bucket keeps old versions: an overwritten or deleted file stays as a hidden older version for 30
+days (2 days for videos and `.original` files, which are large). Deleted files are also kept by soft
+delete for 7 days.
+
+```bash
+# List every version of a file (the number after # is the version)
+gcloud storage ls -a gs://nuroo-2.firebasestorage.app/<PATH>
+# Make an older version current again (copies it over the live file)
+gcloud storage cp "gs://nuroo-2.firebasestorage.app/<PATH>#<VERSION>" gs://nuroo-2.firebasestorage.app/<PATH>
+```
+
+Notes:
+
+- Verified on 2026-12-11 with a test file in the test organization (overwrite, list, restore).
+- Versions apply to the whole bucket; they cannot be limited to photos. The cleanup rules live on the
+  bucket (`lifecycle`), not in the repository: change them with `gcloud storage buckets update`.
+- A file deleted for privacy reasons stays recoverable for up to 30 days. Take this into account in
+  the privacy policy and answer to deletion requests.
