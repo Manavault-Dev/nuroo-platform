@@ -1,0 +1,59 @@
+name: Video Probe
+
+# Parents could not open news videos for days and we only heard about it from them:
+# the server cut every answer at 16 MiB and the iPhone player treats a shorter
+# answer as an error. This opens a video larger than 16 MiB every hour the way a
+# parent's iPhone does (see scripts/video-probe.sh) and pings Slack when it fails.
+#
+# The probe parent, its child and the post live in the test organization
+# (Цкцуку) and are named "Video probe (не удалять)". Do not delete them.
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: video-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Open a large video as a parent
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Open the video (one retry, so a network blip is not an alarm)
+        id: probe
+        env:
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          PROBE_EMAIL: video-probe@usenuroo.com
+          PROBE_PASSWORD: ${{ secrets.VIDEO_PROBE_PASSWORD }}
+        run: |
+          ./scripts/video-probe.sh && exit 0
+          echo "First try failed, trying once more in 30 s"
+          sleep 30
+          ./scripts/video-probe.sh
+
+      - name: Notify Slack
+        if: failure()
+        uses: slackapi/slack-github-action@70cd7be8e40a46e8b0eced40b0de447bdb42f68e
+        with:
+          payload: |
+            {
+              "text": "Parents may not be able to open videos",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*🚨 Video probe failed*\n\nA parent's iPhone may not be able to open news videos.\nReason: ${{ steps.probe.outputs.reason }}\n\n<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View this check>"
+                  }
+                }
+              ]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        continue-on-error: true

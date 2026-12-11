@@ -24,10 +24,15 @@ export const VIDEO_CHUNK_BYTES = 8 * 1024 * 1024
 export const MAX_VIDEO_CHUNKS = Math.ceil(MAX_VIDEO_BYTES / VIDEO_CHUNK_BYTES)
 /**
  * Cloud Run drops a response with a declared length over 32 MiB ("Response size was too
- * large") and closes the connection, so one answer never carries more than this. A player
- * that asked for the rest of the file (`bytes=0-`) just asks again for the next part.
+ * large") and closes the connection. Above this size the length is therefore not declared
+ * and the answer is streamed. The answer is never cut short: iPhone's player asks for a
+ * range (`bytes=0-` or the whole file) and treats a shorter answer as an error, gives up
+ * and shows a spinner for ever (shown with AVPlayer against a server that cut at 16 MiB).
  */
-export const MAX_RESPONSE_BYTES = 16 * 1024 * 1024
+export const MAX_DECLARED_LENGTH_BYTES = 30 * 1024 * 1024
+
+/** Whether an answer of this many bytes may carry a Content-Length (see the constant). */
+export const canDeclareLength = (bytes: number): boolean => bytes <= MAX_DECLARED_LENGTH_BYTES
 export const MAX_PENDING_VIDEOS = 6
 export const MAX_VIDEO_SECONDS = 15 * 60
 
@@ -55,8 +60,8 @@ export interface ByteRange {
 }
 
 /**
- * The one byte range of a `Range: bytes=…` header, clamped to the file and to
- * MAX_RESPONSE_BYTES (the answer says what it really covers). Players ask
+ * The one byte range of a `Range: bytes=…` header, clamped to the file (never shortened
+ * otherwise: a player must get what it asked for). Players ask
  * for `bytes=0-`, `bytes=1000-5000` or `bytes=-500`. null = no (usable) range, send all;
  * 'unsatisfiable' = outside the file (answer 416).
  */
@@ -80,7 +85,7 @@ export function parseRange(
     end = match[2] === '' ? total - 1 : Math.min(Number(match[2]), total - 1)
   }
   if (start >= total || start > end) return 'unsatisfiable'
-  return { start, end: Math.min(end, start + MAX_RESPONSE_BYTES - 1) }
+  return { start, end }
 }
 
 export const videoKey = (orgId: string, mediaId: string) => `orgs/${orgId}/posts/${mediaId}/video`
