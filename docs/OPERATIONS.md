@@ -8,7 +8,7 @@ here were read from production on 2026-12-11; update the date when you re-verify
 | Environment | Backend                                                                    | Notes                                                                                               |
 | ----------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | Production  | Cloud Run service `nuroo-backend`, project `nuroo-2`, region `us-central1` | Real customers                                                                                      |
-| Staging     | Cloud Run service `nuroo-api-staging` (256Mi, up to 3 instances)           | Deployed from `development`. Check which Firestore it points to before running anything destructive |
+| Staging     | Cloud Run service `nuroo-api-staging` (512Mi, up to 3 instances)           | Deployed from `development`. Check which Firestore it points to before running anything destructive |
 | Local       | `npm --prefix backend run dev` on port 3101                                | Uses whatever Firebase credentials you configured                                                   |
 
 Firebase project `nuroo-2` holds production data. **Test only in the test organization**
