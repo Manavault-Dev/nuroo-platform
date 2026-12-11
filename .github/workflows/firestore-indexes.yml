@@ -1,0 +1,65 @@
+name: Firestore Indexes
+
+# firestore.indexes.json was never deployed, so 14 of its 35 indexes were missing in
+# production and the queries that need them (for example the unread notifications tab)
+# failed with HTTP 500. This creates whatever is declared in the file but missing in
+# production. It never deletes or changes an index. It runs when the file changes, once a
+# day (so a drift is closed within a day) and by hand.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - firestore.indexes.json
+      - scripts/sync-firestore-indexes.py
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: firestore-indexes
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Create missing indexes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ secrets.GCP_PROJECT_ID }}
+
+      - name: Create the missing indexes
+        run: python3 scripts/sync-firestore-indexes.py --apply --project "${{ secrets.GCP_PROJECT_ID }}"
+
+      - name: Notify Slack
+        if: failure()
+        uses: slackapi/slack-github-action@70cd7be8e40a46e8b0eced40b0de447bdb42f68e
+        with:
+          payload: |
+            {
+              "text": "Firestore indexes could not be synced",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*🚨 Firestore index sync failed*\n\nQueries that need a missing index answer HTTP 500 in production.\n\n<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View this run>"
+                  }
+                }
+              ]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        continue-on-error: true
