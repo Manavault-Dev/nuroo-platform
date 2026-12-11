@@ -61,18 +61,15 @@ Cron endpoints authenticate with `CRON_SECRET`, not a user token.
 
 ## Data stores
 
-| Store         | Setting                                                                 |
-| ------------- | ----------------------------------------------------------------------- |
-| Firestore     | Native mode, location `nam5`                                            |
-| Cloud Storage | Bucket `nuroo-2.firebasestorage.app`, `us-central1`, soft delete 7 days |
+| Store         | Setting                                                                                                                                                                                                                                                                                                  |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Firestore     | Native mode, location `nam5`. Point-in-time recovery on (7 days), daily backup kept 7 days, delete protection on (all since 2026-12-11). Restore: [firestore-restore](runbooks/firestore-restore.md)                                                                                                     |
+| Cloud Storage | Bucket `nuroo-2.firebasestorage.app`, `us-central1`. Object versioning on since 2026-12-11: old versions of overwritten or deleted files are kept 30 days (2 days for videos and `.original` files); soft delete 7 days. Restore: [firestore-restore](runbooks/firestore-restore.md#cloud-storage-files) |
 
 ## Known gaps (2026-12-11)
 
 These are real risks that are not fixed yet. Fix them, then remove the line.
 
-- **No Firestore backups**: point-in-time recovery is off, no backup schedule exists, delete
-  protection is off. A bad script or deletion cannot be undone.
-- Cloud Storage has no object versioning; deleted files are recoverable for 7 days only.
 - All data is in the United States while users are in Central Asia (latency, and a legal question
   about data residency that needs a lawyer's answer).
 - `/docs` (Swagger UI) is publicly reachable in production.
