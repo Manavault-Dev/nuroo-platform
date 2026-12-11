@@ -13,7 +13,7 @@ import {
   saveMedia,
   type MediaSize,
 } from './orgPosts.media.js'
-import { MAX_RESPONSE_BYTES, openVideo, parseRange } from './orgPosts.video.js'
+import { canDeclareLength, openVideo, parseRange } from './orgPosts.video.js'
 
 /** Pending uploads one person may hold at a time (not yet attached to a post). */
 const MAX_PENDING_UPLOADS = 40
@@ -89,14 +89,12 @@ export async function sendVideo(
     .header('Accept-Ranges', 'bytes')
     .header('ETag', etag)
     .header('Cache-Control', MEDIA_CACHE)
+  const length = range ? range.end - range.start + 1 : info.bytes
   if (range) {
-    reply
-      .code(206)
-      .header('Content-Range', `bytes ${range.start}-${range.end}/${info.bytes}`)
-      .header('Content-Length', range.end - range.start + 1)
-  } else if (info.bytes <= MAX_RESPONSE_BYTES) {
-    reply.header('Content-Length', info.bytes)
-  } // else: a big file asked for without a range goes out chunked, not with a declared length
+    reply.code(206).header('Content-Range', `bytes ${range.start}-${range.end}/${info.bytes}`)
+  }
+  // Over the limit the length is left out: the answer goes out chunked (see the constant).
+  if (canDeclareLength(length)) reply.header('Content-Length', length)
   return reply.send(stream)
 }
 

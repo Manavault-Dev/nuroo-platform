@@ -155,7 +155,7 @@ jobs:
             --cpu=1
             --min-instances=0
             --max-instances=10
-            --timeout=60s
+            --timeout=300s
             --concurrency=80
           env_vars: |
             NODE_ENV=production
