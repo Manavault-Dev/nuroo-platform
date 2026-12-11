@@ -46,6 +46,8 @@ export function initClientSentry() {
           if (event.request) delete event.request.data
           const msg = event.exception?.values?.[0]?.value ?? ''
           if (msg.includes('Extension context') || msg.includes('ResizeObserver')) return null
+          // A phone that lost its connection while Firebase refreshed the login: not our fault.
+          if (msg.includes('auth/network-request-failed')) return null
           return event
         },
       })
