@@ -154,16 +154,12 @@ async function buildServer() {
   })
 
   // ── Swagger / OpenAPI docs (/docs) ───────────────────────────────────────────
-  // Docs are always available. In production consider restricting via IP/auth if needed.
-  await fastify.register(fastifySwagger, swaggerConfig)
-  await fastify.register(fastifySwaggerUi, {
-    ...swaggerUiConfig,
-    // In production: disable tryItOut so devs don't accidentally hit prod from docs
-    uiConfig: {
-      ...swaggerUiConfig.uiConfig,
-      tryItOutEnabled: !isProduction,
-    },
-  })
+  // Only outside production: the interactive docs list every route, which helps attackers
+  // and customers' competitors more than it helps us. Locally: http://localhost:3101/docs
+  if (!isProduction) {
+    await fastify.register(fastifySwagger, swaggerConfig)
+    await fastify.register(fastifySwaggerUi, swaggerUiConfig)
+  }
 
   fastify.addHook('preHandler', async (request, reply) => {
     const { url, method } = request
@@ -171,7 +167,7 @@ async function buildServer() {
     if (url === '/health' || method === 'OPTIONS') return
     if (url.startsWith('/bootstrap/')) return
     if (url.startsWith('/public/')) return
-    if (url.startsWith('/docs')) return // Swagger UI — public access
+    if (!isProduction && url.startsWith('/docs')) return // Swagger UI (not served in production)
 
     // Strip optional /v1 prefix for whitelist matching — routes are versioned but
     // public-route checks are path-only (no auth needed regardless of version prefix).
