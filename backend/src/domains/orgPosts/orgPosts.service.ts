@@ -123,10 +123,18 @@ export function toDate(value: unknown): Date {
   return new Date(0)
 }
 
+/**
+ * The app picks a card's colour and icon by the type, and installed versions crash the whole feed
+ * on one they do not know. A bad record must never reach them: show it as an announcement.
+ */
+export function knownPostType(value: unknown): PostType {
+  return POST_TYPES.includes(value as PostType) ? (value as PostType) : 'announcement'
+}
+
 export function toPostView(id: string, data: FirebaseFirestore.DocumentData): PostView {
   return {
     id,
-    type: data.type,
+    type: knownPostType(data.type),
     audienceType: data.audience?.type,
     title: data.title ?? null,
     body: data.body,
