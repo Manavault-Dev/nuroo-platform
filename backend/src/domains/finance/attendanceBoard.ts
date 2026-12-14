@@ -254,7 +254,7 @@ export async function visibleChildren(
 }
 
 export type SaveDayResult =
-  | { ok: true; saved: number }
+  | { ok: true; saved: number; newlyAbsent: Array<{ childId: string; name: string }> }
   | { ok: false; code: 'NOT_ALLOWED'; childIds: string[] }
 
 /**
@@ -275,10 +275,18 @@ export async function saveAttendanceDay(
   const refused = [...last.keys()].filter((id) => !allowed.has(id))
   if (refused.length > 0) return { ok: false, code: 'NOT_ALLOWED', childIds: refused }
 
+  const record = (childId: string) => db.doc(`${ATTENDANCE(orgId)}/${date}_${childId}`)
+  // A group is saved whole each time: only a mark that changes to "absent" is news.
+  const absent = [...last].filter(([, status]) => status === 'absent').map(([childId]) => childId)
+  const before = await Promise.all(absent.map((childId) => record(childId).get()))
+  const newlyAbsent = absent
+    .filter((_, i) => before[i].data()?.status !== 'absent')
+    .map((childId) => ({ childId, name: allowed.get(childId)!.name }))
+
   const batch = db.batch()
   for (const [childId, status] of last) {
     batch.set(
-      db.doc(`${ATTENDANCE(orgId)}/${date}_${childId}`),
+      record(childId),
       {
         childId,
         childName: allowed.get(childId)!.name,
@@ -292,5 +300,5 @@ export async function saveAttendanceDay(
     )
   }
   await batch.commit()
-  return { ok: true, saved: last.size }
+  return { ok: true, saved: last.size, newlyAbsent }
 }
