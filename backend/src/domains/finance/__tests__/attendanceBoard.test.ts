@@ -24,6 +24,10 @@ vi.mock('../../../infrastructure/database/firebase.js', async () => {
   return { getFirestore: () => fakeFirestore }
 })
 vi.mock('../../../infrastructure/audit/audit.js', () => ({ writeAudit: vi.fn() }))
+const dispatch = vi.fn()
+vi.mock('../../../modules/notifications/notification.service.js', () => ({
+  dispatch: (payload: unknown) => dispatch(payload),
+}))
 
 async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: false })
@@ -222,6 +226,51 @@ describe('attendance by group', () => {
         (await save({ date: '2026-12-05', entries: [{ childId: 'a', status: 'vacation' }] }))
           .statusCode
       ).toBe(400)
+    })
+  })
+
+  describe('telling the parent about an absence', () => {
+    const settle = () => new Promise((resolve) => setImmediate(resolve))
+    const mark = async (status: string, date = '2026-12-05', childId = 'a') => {
+      await save({ date, entries: [{ childId, status }] })
+      await settle()
+    }
+    beforeEach(() => {
+      dispatch.mockReset()
+      child('a', { parentUserId: 'mum' })
+    })
+
+    it('tells the parent when the child is marked absent today', async () => {
+      await mark('absent')
+
+      expect(dispatch).toHaveBeenCalledTimes(1)
+      expect(dispatch.mock.calls[0][0]).toMatchObject({
+        userId: 'mum',
+        type: 'child_absent',
+        body: 'A: сегодня отмечено отсутствие',
+        dedupKey: 'child_absent:2026-12-05:a',
+      })
+    })
+
+    it('says it once, however often the group is saved', async () => {
+      await mark('absent')
+      await mark('absent')
+
+      expect(dispatch).toHaveBeenCalledTimes(1)
+    })
+
+    it('says nothing about a child who is here, late, or about an earlier day', async () => {
+      await mark('present')
+      await mark('late')
+      await mark('absent', '2026-12-04')
+
+      expect(dispatch).not.toHaveBeenCalled()
+    })
+
+    it('has nobody to tell when no parent is connected', async () => {
+      await mark('absent', '2026-12-05', 'b')
+
+      expect(dispatch).not.toHaveBeenCalled()
     })
   })
 

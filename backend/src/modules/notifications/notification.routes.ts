@@ -5,12 +5,11 @@ import {
   markAsRead,
   markAllAsRead,
   getUnreadCount,
-  registerDeviceToken,
-  deactivateDeviceToken,
   getUserPreferences,
   updateUserPreferences,
   dispatch,
 } from './notification.service.js'
+import { registerDeviceToken, deactivateDeviceToken } from './deviceTokens.js'
 import type { NotificationPreferences, NotificationType } from './notification.types.js'
 import { TYPE_TO_CATEGORY } from './notification.types.js'
 

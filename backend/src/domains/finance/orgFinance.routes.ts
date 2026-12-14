@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { requireOrgMember, memberBranchScope } from '../../infrastructure/auth/rbac.js'
 import { checkOrgHasFeature } from '../payments/planLimits.js'
+import { notifyAbsence } from './absenceNotify.js'
 
 const ORG_CHILDREN = (orgId: string) => `organizations/${orgId}/children`
 const ORG_ATTENDANCE = (orgId: string) => `organizations/${orgId}/attendance`
@@ -299,6 +300,8 @@ export const financeRoute: FastifyPluginAsync = async (fastify) => {
         const docId = `${body.date}_${body.childId}`
         const ref = db.doc(`${ORG_ATTENDANCE(orgId)}/${docId}`)
 
+        const wasAbsent = (await ref.get()).data()?.status === 'absent'
+
         await ref.set(
           {
             childId: body.childId,
@@ -311,6 +314,11 @@ export const financeRoute: FastifyPluginAsync = async (fastify) => {
           },
           { merge: true }
         )
+
+        if (body.status === 'absent' && !wasAbsent) {
+          const name = await resolveChildName(db, body.childId, orgChildSnap.data()?.parentUserId)
+          void notifyAbsence(db, orgId, body.date, [{ childId: body.childId, name }])
+        }
 
         return { ok: true, message: 'Attendance recorded' }
       } catch (error: any) {

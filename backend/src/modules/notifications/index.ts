@@ -10,9 +10,8 @@ export {
   markAllAsRead,
   getUnreadCount,
   listNotifications,
-  registerDeviceToken,
-  deactivateDeviceToken,
 } from './notification.service.js'
+export { registerDeviceToken, deactivateDeviceToken } from './deviceTokens.js'
 export type {
   CreateNotificationPayload,
   NotificationType,

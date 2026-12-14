@@ -5,6 +5,7 @@ import { memberBranchScope, requireOrgMember } from '../../infrastructure/auth/r
 import { readBody } from '../expenses/expenseHttp.js'
 import { checkOrgHasFeature } from '../payments/planLimits.js'
 import { isDay, todayInOrgTime } from '../payments/invoiceReport.js'
+import { notifyAbsence } from './absenceNotify.js'
 import { loadAttendanceBoard, saveAttendanceDay, type DayStatus } from './attendanceBoard.js'
 
 const errorSchema = {
@@ -130,6 +131,7 @@ export const attendanceBoardRoutes: FastifyPluginAsync = async (fastify) => {
           childIds: result.childIds,
         })
       }
+      void notifyAbsence(getFirestore(), orgId, body.date, result.newlyAbsent)
       return { ok: true, saved: result.saved }
     }
   )
