@@ -47,6 +47,10 @@ export class FakeDb {
       delete: (ref) => ref.delete(),
     })
 
+  /** Many documents at once, in the order asked, like Firestore's getAll. */
+  getAll = async <T>(...refs: Array<{ get: () => Promise<T> }>): Promise<T[]> =>
+    Promise.all(refs.map((ref) => ref.get()))
+
   seed(path: string, data: Data): void {
     this.docs.set(path, structuredCloneKeepDates(data))
   }
