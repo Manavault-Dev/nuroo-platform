@@ -12,6 +12,7 @@ export type NotificationType =
   | 'child_assigned' // specialist ← admin assigned child (existing)
   | 'specialist_joined' // admin ← specialist accepted invite
   | 'new_child_added' // admin ← child added to org
+  | 'child_absent' // parent ← child marked absent today
   | 'subscription_update' // admin ← billing / trial status
   | 'invoice_due' // parent ← invoice is now due / payment link ready
   | 'invoice_overdue' // parent ← invoice is overdue
@@ -124,6 +125,7 @@ export const TYPE_TO_CATEGORY: Record<NotificationType, NotificationCategory> = 
   child_assigned: 'organizationUpdates',
   specialist_joined: 'organizationUpdates',
   new_child_added: 'organizationUpdates',
+  child_absent: 'organizationUpdates',
   subscription_update: 'billingUpdates',
   invoice_due: 'billingUpdates',
   invoice_overdue: 'billingUpdates',

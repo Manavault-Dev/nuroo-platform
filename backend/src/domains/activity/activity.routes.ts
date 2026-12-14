@@ -21,6 +21,7 @@ import {
   type ActivityVisibility,
   type ActivityFeedItemType,
 } from './activity.service.js'
+import { listAttendanceFeedItems, type AttendanceFeedItem } from './attendanceFeed.js'
 
 // ── Validation schemas ────────────────────────────────────────────────────────
 
@@ -102,7 +103,8 @@ const feedItemResponseSchema = {
   additionalProperties: true,
   properties: {
     id: { type: 'string' },
-    type: { type: 'string', enum: [...FEED_ITEM_TYPES] },
+    // `attendance` is read-only: it comes from the journal, nobody posts it
+    type: { type: 'string', enum: [...FEED_ITEM_TYPES, 'attendance'] },
     body: { type: 'string' },
     visibility: { type: 'string', enum: [...VISIBILITY_VALUES] },
     authorId: { type: 'string' },
@@ -176,7 +178,13 @@ export const activityRoute: FastifyPluginAsync = async (fastify) => {
   // ── GET /orgs/:orgId/children/:childId/feed ─────────────────────────────────
   fastify.get<{
     Params: { orgId: string; childId: string }
-    Querystring: { type?: string; visibility?: string; limit?: string; cursor?: string }
+    Querystring: {
+      type?: string
+      visibility?: string
+      limit?: string
+      cursor?: string
+      include?: 'attendance'
+    }
   }>(
     '/orgs/:orgId/children/:childId/feed',
     {
@@ -193,6 +201,11 @@ export const activityRoute: FastifyPluginAsync = async (fastify) => {
             visibility: { type: 'string', enum: [...VISIBILITY_VALUES] },
             limit: { type: 'string', description: 'Page size, defaults to 50' },
             cursor: { type: 'string', description: 'Pagination cursor from a previous response' },
+            include: {
+              type: 'string',
+              enum: ['attendance'],
+              description: 'Parents only: add the attendance marks of the last 30 days',
+            },
           },
         },
         response: {
@@ -259,7 +272,7 @@ export const activityRoute: FastifyPluginAsync = async (fastify) => {
               ? 'specialist'
               : 'parent'
 
-        const { type, visibility, limit: limitStr, cursor } = request.query
+        const { type, visibility, limit: limitStr, cursor, include } = request.query
         const limit = limitStr ? parseInt(limitStr, 10) : 50
 
         if (isNaN(limit) || limit < 1) {
@@ -277,7 +290,7 @@ export const activityRoute: FastifyPluginAsync = async (fastify) => {
         // conversations collection and merge them into the feed response.
         // This ensures parents' mobile-app messages are always visible on the platform,
         // regardless of whether the bridge in messages.routes.ts succeeded.
-        let mergedItems = result.items
+        let mergedItems: Array<(typeof result.items)[number] | AttendanceFeedItem> = result.items
 
         if (effectiveRole !== 'parent' && !type) {
           // Only merge when no specific type filter is active (keep filtered views clean)
@@ -317,6 +330,18 @@ export const activityRoute: FastifyPluginAsync = async (fastify) => {
               { err: convErr },
               '[FEED] Failed to merge conversation messages — returning feed-only items'
             )
+          }
+        }
+
+        // Attendance is opt-in: app versions that don't know these items never ask for them.
+        if (effectiveRole === 'parent' && include === 'attendance' && !type && !cursor) {
+          try {
+            const marks = await listAttendanceFeedItems(db, orgId, resolvedChildId)
+            mergedItems = [...mergedItems, ...marks].sort(
+              (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+            )
+          } catch (attErr) {
+            fastify.log.warn({ err: attErr }, '[FEED] Failed to read attendance — skipping it')
           }
         }
 

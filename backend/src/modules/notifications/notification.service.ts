@@ -9,6 +9,7 @@ import {
   type NotificationPreferences,
   type NotificationType,
 } from './notification.types.js'
+import { getUserPushTokens, removeDeviceToken } from './deviceTokens.js'
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send'
 const EXPO_RECEIPT_URL = 'https://exp.host/--/api/v2/push/getReceipts'
@@ -72,64 +73,6 @@ async function isDuplicate(userId: string, dedupKey: string): Promise<boolean> {
     return !snap.empty
   } catch {
     return false
-  }
-}
-
-// ── Push token management ─────────────────────────────────────────────────────
-
-/**
- * Returns ALL push tokens for a user.
- * We store tokens as a map { [token]: { registeredAt, platform } }
- * plus a legacy top-level `pushToken` field for backward compat.
- */
-async function getUserPushTokens(userId: string): Promise<string[]> {
-  try {
-    const db = getFirestore()
-    const snap = await db.doc(`users/${userId}`).get()
-    if (!snap.exists) return []
-    const data = snap.data() ?? {}
-
-    const tokens = new Set<string>()
-
-    // New format: pushTokens map
-    const tokensMap = data.pushTokens as Record<string, unknown> | undefined
-    if (tokensMap && typeof tokensMap === 'object') {
-      for (const token of Object.keys(tokensMap)) {
-        if (token.startsWith('ExponentPushToken')) {
-          tokens.add(token)
-        }
-      }
-    }
-
-    // Legacy format: single pushToken field
-    const legacy = data.pushToken as string | undefined
-    if (legacy && legacy.startsWith('ExponentPushToken')) {
-      tokens.add(legacy)
-    }
-
-    return Array.from(tokens)
-  } catch {
-    return []
-  }
-}
-
-/** Remove a specific stale token from Firestore (called when Expo says DeviceNotRegistered). */
-async function removeStaleToken(userId: string, token: string): Promise<void> {
-  try {
-    const db = getFirestore()
-    const encodedToken = token.replace(/[[\]]/g, '_')
-    await db.doc(`users/${userId}`).set(
-      {
-        [`pushTokens.${encodedToken}`]: admin.firestore.FieldValue.delete(),
-        ...(token === (await db.doc(`users/${userId}`).get()).data()?.pushToken
-          ? { pushToken: admin.firestore.FieldValue.delete() }
-          : {}),
-      },
-      { merge: true }
-    )
-    console.log('[Notifications] Removed stale token for user %s', userId)
-  } catch (err) {
-    console.error('[Notifications] Failed to remove stale token:', err)
   }
 }
 
@@ -241,7 +184,8 @@ export async function pollExpoReceipts(
 
         // FIX B4 + B6: DeviceNotRegistered → clean stale token
         if (errType === 'DeviceNotRegistered' && token && userId) {
-          await removeStaleToken(userId, token)
+          await removeDeviceToken(userId, token)
+          console.log('[Notifications] Removed stale token for user %s', userId)
         }
       }
     }
@@ -350,7 +294,7 @@ export async function dispatch(payload: CreateNotificationPayload): Promise<void
               ticket.message
             )
             if (ticket.details?.error === 'DeviceNotRegistered' && tokens[i]) {
-              removeStaleToken(payload.userId, tokens[i]).catch(console.error)
+              removeDeviceToken(payload.userId, tokens[i]).catch(console.error)
             }
           }
         })
@@ -442,58 +386,6 @@ export async function listNotifications(
     readAt: doc.data().readAt?.toDate?.() ?? null,
     deliveredAt: doc.data().deliveredAt?.toDate?.() ?? null,
   }))
-}
-
-// ── Device token management ───────────────────────────────────────────────────
-
-/**
- * Register (or update) a push token for a user.
- * FIX B6: stores token in a map keyed by token value to support multiple devices.
- */
-export async function registerDeviceToken(userId: string, token: string): Promise<void> {
-  const db = getFirestore()
-  const encodedToken = token.replace(/[[\]]/g, '_')
-  await db.doc(`users/${userId}`).set(
-    {
-      // New: token map for multi-device support
-      pushTokens: {
-        [encodedToken]: {
-          token,
-          registeredAt: admin.firestore.FieldValue.serverTimestamp(),
-        },
-      },
-      // Legacy compat: keep single token field
-      pushToken: token,
-      pushTokenUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    },
-    { merge: true }
-  )
-}
-
-export async function deactivateDeviceToken(userId: string, token?: string): Promise<void> {
-  const db = getFirestore()
-  if (token) {
-    // Remove specific token
-    const encodedToken = token.replace(/[[\]]/g, '_')
-    await db.doc(`users/${userId}`).set(
-      {
-        [`pushTokens.${encodedToken}`]: admin.firestore.FieldValue.delete(),
-        pushToken: admin.firestore.FieldValue.delete(),
-        pushTokenUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      },
-      { merge: true }
-    )
-  } else {
-    // Remove all tokens
-    await db.doc(`users/${userId}`).set(
-      {
-        pushTokens: admin.firestore.FieldValue.delete(),
-        pushToken: admin.firestore.FieldValue.delete(),
-        pushTokenUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      },
-      { merge: true }
-    )
-  }
 }
 
 // ── Backward-compat wrappers ──────────────────────────────────────────────────
