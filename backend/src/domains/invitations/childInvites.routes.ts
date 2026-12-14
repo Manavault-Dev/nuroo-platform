@@ -7,6 +7,12 @@ import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { connectParentToOrg, isParentConnected } from '../children/children.service.js'
 import { isStaffArchived } from '../children/childArchive.js'
 import { requireOrgMember } from '../../infrastructure/auth/rbac.js'
+import {
+  UNFINISHED_INVITE_STATUSES,
+  currentInvite,
+  inviteDetails,
+  newestInvite,
+} from './childInvites.current.js'
 
 /**
  * Personalized per-child invite links/QR — org staff pre-registers a child,
@@ -137,9 +143,6 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
       if (!parsed.success) {
         return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? 'Invalid request' })
       }
-      const { groupLabel, expectedParentName, relationship, contactPhone, contactEmail } =
-        parsed.data
-
       try {
         const db = getFirestore()
 
@@ -154,13 +157,14 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
           return reply.code(409).send({ error: 'This child is already connected to a parent' })
         }
 
-        // Regenerate: invalidate any existing pending invite for this child first.
+        // Regenerate: invalidate any unfinished invite for this child first.
         const existingSnap = await db
           .collection('childInvites')
           .where('orgId', '==', orgId)
           .where('childId', '==', childId)
-          .where('status', '==', 'pending')
+          .where('status', 'in', UNFINISHED_INVITE_STATUSES)
           .get()
+        const previous = newestInvite(existingSnap.docs.map((doc) => doc.data()))
         for (const doc of existingSnap.docs) {
           await doc.ref.update({ status: 'revoked' })
         }
@@ -173,11 +177,7 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
           orgId,
           childId,
           childName: (childData.name as string) || '',
-          groupLabel: groupLabel || null,
-          expectedParentName: expectedParentName || null,
-          relationship: relationship || null,
-          contactPhone: contactPhone || null,
-          contactEmail: contactEmail || null,
+          ...inviteDetails(parsed.data, previous),
           status: 'pending',
           createdAt: now,
           createdBy: request.user.uid,
@@ -223,10 +223,8 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
 
       try {
         const db = getFirestore()
-        // Equality-only filters (no orderBy) so this doesn't need a composite
-        // index — at most one invite is ever pending/claimed per child at a
-        // time (regenerate revokes the previous one), so picking the first
-        // active match is unambiguous in practice.
+        // Equality-only filters (no orderBy) so this doesn't need a composite index;
+        // currentInvite picks among the matches.
         const snap = await db
           .collection('childInvites')
           .where('orgId', '==', orgId)
@@ -234,11 +232,11 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
           .where('status', 'in', ['pending', 'claimed', 'pending_review'])
           .get()
 
-        if (snap.empty) {
+        const data = currentInvite(snap.docs.map((doc) => doc.data()))
+        if (!data) {
           return { ok: true, invite: null }
         }
 
-        const data = snap.docs[0].data()
         return {
           ok: true,
           invite: {

@@ -18,6 +18,7 @@ import { SummaryTab } from '@/components/b2b/child/SummaryTab'
 import { HomeProgressCard } from '@/components/b2b/child/HomeProgressCard'
 import { AssignmentsTab } from '@/components/b2b/child/AssignmentsTab'
 import { GuardiansTab } from '@/components/b2b/child/GuardiansTab'
+import { ParentAccessCard } from '@/components/b2b/child/ParentAccessCard'
 import { IntakeTab } from '@/components/b2b/child/IntakeTab'
 import { FinanceTab } from '@/components/b2b/child/FinanceTab'
 import { AttendanceHistoryTab } from '@/components/b2b/child/AttendanceHistoryTab'
@@ -284,9 +285,16 @@ export default function ChildDetailPage() {
                     {t('parentConnected')}
                   </span>
                 ) : (
-                  <span className="flex items-center gap-1 text-xs font-medium text-gray-500 bg-gray-100 border border-gray-200 px-2.5 py-1 rounded-full">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('family')}
+                    className="flex items-center gap-1 text-xs font-medium text-gray-600 bg-gray-100 border border-gray-200 px-2.5 py-1 rounded-full transition-colors hover:bg-gray-200"
+                  >
                     {t('noGuardianLinked')}
-                  </span>
+                    <span className="font-semibold text-primary-700">
+                      · {tp(isAdmin ? 'access.invite' : 'access.open')}
+                    </span>
+                  </button>
                 )}
               </div>
             </div>
@@ -381,6 +389,18 @@ export default function ChildDetailPage() {
               childId={childId}
               t={t}
               formatShortDate={formatShortDate}
+            />
+          </div>
+        )}
+
+        {activeTab === 'family' && !archive && !childDetail.parentInfo && (
+          <div className="mb-6">
+            <ParentAccessCard
+              orgId={orgId}
+              childId={childId}
+              childName={childDetail.name}
+              isAdmin={isAdmin}
+              onChanged={async () => setChildDetail(await apiClient.getChildDetail(orgId, childId))}
             />
           </div>
         )}

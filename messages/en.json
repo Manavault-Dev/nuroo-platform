@@ -3484,6 +3484,34 @@
         "family": {
           "feedTitle": "Feed with parents",
           "feedHint": "Specialist notes, homework and parent replies. A note marked for the parent shows in their app."
+        },
+        "access": {
+          "title": "Parent access",
+          "invite": "Invite",
+          "open": "Invitation",
+          "none": "There is no link for the parent right now",
+          "noneHint": "Create a personal link for this child and send it to the parent. No new child is created.",
+          "askAdmin": "Only an administrator can create an invitation.",
+          "ready": "The link is ready, the parent has not connected yet",
+          "created": "Created {date}",
+          "linkLabel": "Invitation link",
+          "create": "Create invitation",
+          "copy": "Copy",
+          "copied": "Copied",
+          "copyManually": "Copy the link by hand",
+          "whatsapp": "WhatsApp",
+          "showQr": "Show QR",
+          "hideQr": "Hide QR",
+          "newLink": "New link",
+          "newLinkConfirm": "Issue a new link? The old one will stop working.",
+          "review": "Confirmation needed",
+          "reviewHint": "The account that opened the link has a different phone number from the one entered. Make sure this is the parent of this child.",
+          "reviewWait": "An administrator can confirm the connection.",
+          "approve": "Confirm",
+          "approveConfirm": "Give this account access to the child?",
+          "reject": "Reject",
+          "alreadyConnected": "The parent has already connected.",
+          "shareMessage": "Link for the parent of {childName} to connect in Nuroo: {link}"
         }
       }
     },

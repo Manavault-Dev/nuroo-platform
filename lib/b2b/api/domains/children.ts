@@ -195,6 +195,8 @@ export function withChildrenApi<TBase extends ApiCoreCtor>(Base: TBase) {
     }
 
     async reviewChildInviteClaim(orgId: string, childId: string, approve: boolean) {
+      cache.invalidate(`children:${orgId}`)
+      cache.invalidate(`child:${orgId}:${childId}`)
       return this.request<{ ok: boolean; status: 'pending' | 'claimed' }>(
         `/orgs/${orgId}/children/${childId}/invite/review`,
         {
@@ -215,6 +217,8 @@ export function withChildrenApi<TBase extends ApiCoreCtor>(Base: TBase) {
         contactEmail?: string
       }
     ) {
+      // also covers the refusal "a parent is already connected": the profile is then stale
+      cache.invalidate(`child:${orgId}:${childId}`)
       return this.request<{ ok: boolean; token: string; link: string }>(
         `/orgs/${orgId}/children/${childId}/invite`,
         {

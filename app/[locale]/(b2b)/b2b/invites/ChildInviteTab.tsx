@@ -2,7 +2,7 @@
 
 import { Plus, Copy, Check, Loader2, RefreshCw, FileSpreadsheet } from 'lucide-react'
 import type { InvitesCtx } from './useInvitesPage'
-import { ChildInviteQr } from './invitesHelpers'
+import { ChildInviteQr } from '@/components/b2b/ChildInviteQr'
 
 export function ChildInviteTab({ ctx }: { ctx: InvitesCtx }) {
   const {
