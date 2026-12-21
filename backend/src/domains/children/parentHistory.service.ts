@@ -70,7 +70,7 @@ export interface PastCentre {
 }
 
 const nameOf = (data: Record<string, unknown>) =>
-  String(data.childName || data.name || '').trim() || '—'
+  String(data.name || data.childName || '').trim() || '—'
 
 /** The centres the parent's children left, the most recent first. */
 export async function listParentHistory(db: Firestore, parentUid: string): Promise<PastCentre[]> {
