@@ -26,6 +26,17 @@ import {
 import { useAlert } from '@/components/ui/AlertDialog'
 import { AddChildModal } from '@/components/b2b/AddChildModal'
 import { PaymentFilterChips } from '@/components/b2b/children/PaymentFilterChips'
+import { ChildrenFilterBar } from '@/components/b2b/children/ChildrenFilterBar'
+import {
+  EMPTY_FILTER,
+  filterChildren,
+  groupChoices,
+  isFiltered,
+  loadFilter,
+  saveFilter,
+  withoutJoinDate,
+  type ChildFilter,
+} from '@/lib/b2b/childrenFilter'
 import { PaymentPill } from '@/components/b2b/children/PaymentPill'
 import { useChildPayments } from '@/components/b2b/children/useChildPayments'
 import { ChildrenImportModal } from '@/components/b2b/ChildrenImportModal'
@@ -96,7 +107,9 @@ export default function ChildrenPage() {
   // The dashboard's "Add child" lands here with the form already open.
   useOpenFromQuery('add', () => setShowAddModal(true))
   const [showImportModal, setShowImportModal] = useState(false)
-  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<ChildFilter>(EMPTY_FILTER)
+  const query = filter.query
+  const setQuery = (q: string) => changeFilter({ ...filter, query: q })
   // the roster, or the children who left (administrators only)
   const [view, setView] = useState<'roster' | 'archive'>('roster')
   const [archiving, setArchiving] = useState<ChildSummary | null>(null)
@@ -104,6 +117,16 @@ export default function ChildrenPage() {
   const [nameDraft, setNameDraft] = useState('')
   const [savingNameId, setSavingNameId] = useState<string | null>(null)
   const { alert } = useAlert()
+
+  // What was left on when the person went into a child's page comes back with them.
+  useEffect(() => {
+    if (orgId) setFilter(loadFilter(orgId))
+  }, [orgId])
+
+  const changeFilter = (next: ChildFilter) => {
+    setFilter(next)
+    if (orgId) saveFilter(orgId, next)
+  }
 
   useEffect(() => {
     if (!isLoading && !profile) {
@@ -179,10 +202,17 @@ export default function ChildrenPage() {
     )
   }
 
-  const byName = query.trim()
-    ? children.filter((c) => c.name.toLowerCase().includes(query.toLowerCase()))
-    : children
-  const filtered = pay.apply(byName)
+  const { groups: groupList, none: withoutGroup } = groupChoices(children)
+  // A group that is gone (deleted since the filter was saved) must not leave the list empty.
+  const groupGone =
+    filter.group !== 'all' &&
+    filter.group !== 'none' &&
+    !groupList.some((g) => g.id === filter.group)
+  const activeFilter: ChildFilter = groupGone ? { ...filter, group: 'all' } : filter
+  const filtered = pay.apply(filterChildren(children, activeFilter))
+  const narrowed = isFiltered(activeFilter) || pay.filter !== 'all'
+  const joinedOn = (day?: string | null) =>
+    day ? new Date(`${day}T00:00:00`).toLocaleDateString(locale) : null
   const counts = pay.counts
 
   const activeCount = children.filter((c) => (daysSince(c.lastActiveDate) ?? 99) <= 7).length
@@ -297,18 +327,17 @@ export default function ChildrenPage() {
             </div>
           )}
 
-          {/* Search */}
+          {/* Group and joining day: the quick ways to find a child in a long list */}
           {children.length > 0 && (
-            <div className="relative mb-4">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t('searchPlaceholder')}
-                className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-2xl text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 placeholder:text-gray-400"
-              />
-            </div>
+            <ChildrenFilterBar
+              filter={activeFilter}
+              onChange={changeFilter}
+              groups={groupList}
+              withoutGroup={withoutGroup}
+              shown={filtered.length}
+              total={children.length}
+              noDate={withoutJoinDate(children)}
+            />
           )}
 
           {/* Who has paid: filter the list by this month's payment */}
@@ -339,6 +368,9 @@ export default function ChildrenPage() {
               )}
               <span className="text-xs font-medium text-gray-400 uppercase tracking-wide w-16 text-right">
                 {t('columnTasks')}
+              </span>
+              <span className="text-xs font-medium text-gray-400 uppercase tracking-wide w-24 text-right">
+                {t('columnJoined')}
               </span>
               <span className="text-xs font-medium text-gray-400 uppercase tracking-wide w-24 text-right">
                 {t('columnLastActive')}
@@ -373,8 +405,13 @@ export default function ChildrenPage() {
           ) : filtered.length === 0 ? (
             <div className="bg-white border border-gray-100 rounded-3xl p-12 text-center shadow-sm">
               <p className="text-sm text-gray-500">
-                {query.trim() ? t('noStudentsMatch', { query }) : t('noStudentsInGroup')}
+                {query.trim() && !narrowed
+                  ? t('noStudentsMatch', { query })
+                  : narrowed
+                    ? t('noMatchFilters')
+                    : t('noStudentsInGroup')}
               </p>
+              {narrowed && <p className="mt-1 text-xs text-gray-400">{t('noMatchFiltersHint')}</p>}
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -440,7 +477,36 @@ export default function ChildrenPage() {
                           )}
                         </div>
                       )}
-                      <div className="sm:hidden mt-1 flex flex-wrap gap-1.5">
+                      {(child.groups?.length ?? 0) > 0 && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {child.groups!.slice(0, 3).map((g) => (
+                            <span
+                              key={g.id}
+                              className="inline-flex max-w-[10rem] items-center gap-1 truncate rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600"
+                            >
+                              {g.color && (
+                                <span
+                                  aria-hidden="true"
+                                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                                  style={{ backgroundColor: g.color }}
+                                />
+                              )}
+                              <span className="truncate">{g.name}</span>
+                            </span>
+                          ))}
+                          {child.groups!.length > 3 && (
+                            <span className="text-[11px] text-gray-400">
+                              +{child.groups!.length - 3}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      <div className="sm:hidden mt-1 flex flex-wrap items-center gap-1.5">
+                        {joinedOn(child.enrolledAt) && (
+                          <span className="text-xs text-gray-400">
+                            {joinedOn(child.enrolledAt)}
+                          </span>
+                        )}
                         <StatusPill status={status} label={statusLabels[status]} />
                         {pay.enabled && (
                           <PaymentPill
@@ -487,6 +553,13 @@ export default function ChildrenPage() {
                     <div className="hidden sm:flex items-center justify-end gap-1 w-16 shrink-0">
                       <CheckCircle2 className="w-3.5 h-3.5 text-gray-300" />
                       <span className="text-xs text-gray-500">{child.completedTasksCount}</span>
+                    </div>
+
+                    {/* Joined */}
+                    <div className="hidden sm:block w-24 text-right shrink-0">
+                      <span className="text-xs text-gray-500">
+                        {joinedOn(child.enrolledAt) ?? t('dash')}
+                      </span>
                     </div>
 
                     {/* Last active */}
