@@ -200,6 +200,16 @@ export function buildNavGroups({
             icon: Wallet,
           },
           {
+            href: '/b2b/admin/people',
+            labelKey: 'Люди и организации',
+            icon: UsersRound,
+          },
+          {
+            href: '/b2b/admin/sources',
+            labelKey: 'Скачивания и источники',
+            icon: Network,
+          },
+          {
             href: '/b2b/admin/pulse',
             labelKey: 'Пульс',
             icon: Activity,

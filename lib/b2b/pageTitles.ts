@@ -56,6 +56,8 @@ const TITLES: Array<[path: string, title: Spec]> = [
 
   ['/b2b/admin/metrics', text('Метрики')],
   ['/b2b/admin/revenue', text('Доходы')],
+  ['/b2b/admin/people', text('Люди и организации')],
+  ['/b2b/admin/sources', text('Скачивания и источники')],
   ['/b2b/admin/pulse', text('Пульс')],
   ['/b2b/admin/accounts', text('Аккаунты')],
   ['/b2b/admin/system', text('App Control')],
