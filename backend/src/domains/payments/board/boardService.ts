@@ -499,7 +499,17 @@ export async function addExtraCharge(
 // ── taking a payment for a child ────────────────────────────────────────────
 
 export type AcceptResult =
-  | { ok: true; applied: Array<{ invoiceId: string; amount: number }> }
+  | {
+      ok: true
+      applied: Array<{ invoiceId: string; amount: number }>
+      /** how much of the money was applied (less than asked if someone else paid in the meantime) */
+      received: number
+      /** what the child still owes up to that month after this payment */
+      debtLeft: number
+      /** who to tell: the parent linked to the child, when there is one */
+      parentId: string
+      childName: string
+    }
   | { ok: false; code: 'NOTHING_OWED' | 'EXCEEDS_DEBT'; debt: number }
 
 /**
@@ -552,7 +562,16 @@ export async function acceptChildPayment(
     applied.push({ invoiceId: invoice.id, amount: part })
     left = round2(left - part)
   }
-  return { ok: true, applied }
+  const paid = round2(applied.reduce((sum, a) => sum + a.amount, 0))
+  const first = owing[0]
+  return {
+    ok: true,
+    applied,
+    received: paid,
+    debtLeft: round2(debt - paid),
+    parentId: owing.find((i) => i.parentId)?.parentId ?? '',
+    childName: (first.childName ?? '').trim(),
+  }
 }
 
 // ── changing one month ──────────────────────────────────────────────────────

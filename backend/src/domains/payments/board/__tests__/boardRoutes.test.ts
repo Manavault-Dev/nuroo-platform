@@ -26,6 +26,14 @@ vi.mock('../../../../infrastructure/auth/rbac.js', () => ({
   memberBranchScope: (m: Member) => m.branchId ?? null,
 }))
 
+const pushes = vi.hoisted(() => ({ calls: [] as Array<Record<string, unknown>>, fail: false }))
+vi.mock('../../../../modules/notifications/notification.service.js', () => ({
+  dispatch: vi.fn(async (payload: Record<string, unknown>) => {
+    if (pushes.fail) throw new Error('push provider down')
+    pushes.calls.push(payload)
+  }),
+}))
+
 vi.mock('../../../../infrastructure/database/firebase.js', async () => {
   const { fakeFirestore } = await import('../../../expenses/__tests__/fakeFirestore.js')
   return { getFirestore: () => fakeFirestore }
@@ -80,6 +88,8 @@ describe('the simple books', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-05T06:00:00Z'))
     resetStore()
+    pushes.calls.length = 0
+    pushes.fail = false
     member = { uid: 'admin1', role: 'org_admin', branchId: null }
     app = await buildApp()
   })
@@ -300,6 +310,104 @@ describe('the simple books', () => {
 
       const b = await board()
       expect(row(b, 'c1')).toMatchObject({ debt: { total: 15000 }, state: 'overdue' })
+    })
+
+    describe('telling the parent', () => {
+      beforeEach(() => {
+        store.set('organizations/o1/children/c1', {
+          assigned: true,
+          name: 'C1',
+          branchId: null,
+          ...plan(10000, 10, '2026-12'),
+        })
+      })
+      const withParent = async () => {
+        await board()
+        for (const id of ['fee_c1_2026-12']) {
+          store.set(`organizations/o1/invoices/${id}`, {
+            ...store.get(`organizations/o1/invoices/${id}`)!,
+            parentId: 'p1',
+          })
+        }
+      }
+
+      it('sends "payment accepted" with the amount and what is left', async () => {
+        await withParent()
+
+        const res = await pay({ amount: 4000 })
+
+        expect(res.statusCode).toBe(201)
+        expect(pushes.calls).toHaveLength(1)
+        expect(pushes.calls[0]).toMatchObject({
+          userId: 'p1',
+          type: 'payment_received',
+          title: 'Оплата принята',
+        })
+        const body = (pushes.calls[0].body as string).replace(/\s/g, ' ')
+        expect(body).toContain('получено 4 000 KGS')
+        expect(body).toContain('Остаток к оплате: 6 000 KGS')
+      })
+
+      it('says there is no debt left when it was paid in full', async () => {
+        await withParent()
+
+        await pay({ amount: 10000 })
+
+        expect(pushes.calls[0].body).toMatch(/Задолженности нет/)
+      })
+
+      it('sends one message for a payment that covers several months, with the total', async () => {
+        store.set('organizations/o1/children/c1', {
+          assigned: true,
+          name: 'C1',
+          branchId: null,
+          ...plan(10000, 10, '2026-11'),
+        })
+        await board()
+        for (const id of ['fee_c1_2026-11', 'fee_c1_2026-12']) {
+          store.set(`organizations/o1/invoices/${id}`, {
+            ...store.get(`organizations/o1/invoices/${id}`)!,
+            parentId: 'p1',
+          })
+        }
+
+        await pay({ amount: 15000 })
+
+        expect(pushes.calls).toHaveLength(1)
+        expect((pushes.calls[0].body as string).replace(/\s/g, ' ')).toContain(
+          'получено 15 000 KGS'
+        )
+      })
+
+      it('has nobody to tell when the child has no parent in the app, and the payment still goes through', async () => {
+        await board()
+
+        const res = await pay({ amount: 4000 })
+
+        expect(res.statusCode).toBe(201)
+        expect(pushes.calls).toHaveLength(0)
+      })
+
+      it('a refused payment is not announced', async () => {
+        await withParent()
+
+        const res = await pay({ amount: 999999 })
+
+        expect(res.statusCode).toBe(400)
+        expect(pushes.calls).toHaveLength(0)
+      })
+
+      it('a push that fails does not fail the payment', async () => {
+        await withParent()
+        pushes.fail = true
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+        const res = await pay({ amount: 4000 })
+
+        expect(res.statusCode).toBe(201)
+        expect(ledger()).toHaveLength(1)
+        log.mockRestore()
+      })
     })
 
     it('is dated, and says how it was paid and by whom', async () => {
