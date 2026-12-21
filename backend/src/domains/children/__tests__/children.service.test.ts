@@ -45,8 +45,12 @@ describe('pickStoredProfileName', () => {
     expect(pickStoredProfileName(undefined)).toBeNull()
   })
 
-  it('picks childName field first', () => {
-    expect(pickStoredProfileName({ childName: 'Аня', name: 'Другой' })).toBe('Аня')
+  it('prefers the name the centre edited over the one a parent registered', () => {
+    expect(pickStoredProfileName({ childName: 'Аня', name: 'Анна' })).toBe('Анна')
+  })
+
+  it('falls back to the name a parent registered when the centre has set none', () => {
+    expect(pickStoredProfileName({ childName: 'Аня' })).toBe('Аня')
   })
 
   it('picks name field', () => {

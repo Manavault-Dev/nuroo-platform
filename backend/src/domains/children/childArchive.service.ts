@@ -286,7 +286,7 @@ export async function listArchivedChildren(
     if (!state) continue
     out.push({
       childId: d.id,
-      name: String(data.childName || data.name || '') || 'Без имени',
+      name: String(data.name || data.childName || '') || 'Без имени',
       branchId: (data.branchId as string | null | undefined) ?? null,
       ...state,
       archivedByName: await nameOf(state.archivedBy),

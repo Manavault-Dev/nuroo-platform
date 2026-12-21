@@ -56,9 +56,12 @@ export function pickStoredProfileName(
   data: admin.firestore.DocumentData | null | undefined
 ): string | null {
   if (!data) return null
+  // `name` is what the centre edits (rename writes it); `childName` is the name a parent
+  // registered when linking the child through the app. The centre's name must win, or a
+  // rename shows until the next reload and then the parent's old name comes back.
   const n =
-    data.childName ||
     data.name ||
+    data.childName ||
     data.displayName ||
     data.fullName ||
     data.registeredName ||
@@ -665,6 +668,9 @@ export async function updateChildProfile(
     // so an edit here is immediately visible there.
     data.fullName = (data.fullName as string) || computedFullName
     data.name = data.fullName
+    // Children linked by a parent also carry `childName`; readers that look there first
+    // (the archive, a parent's history) must see the new name too.
+    data.childName = data.fullName
   }
 
   const updateData = { ...data, updatedAt: now }
