@@ -7,6 +7,7 @@ import { MANUAL_PAYMENT_METHODS } from '../invoicePayments.js'
 import { getInvoice } from '../invoice.service.js'
 import { isDay, todayInOrgTime } from '../invoiceReport.js'
 import { writeAudit } from '../../../infrastructure/audit/audit.js'
+import { notifyPaymentReceived } from '../paymentReceived.js'
 import { remindDebtors } from './debtReminders.js'
 import { adjustMonthSchema, amountField, MONTH_RE, setPlanSchema } from './feePlan.js'
 import {
@@ -173,6 +174,17 @@ export const paymentBoardRoutes: FastifyPluginAsync = async (fastify) => {
               : 'The amount is more than the child owes',
           code: result.code,
           debt: result.debt,
+        })
+      }
+      if (result.received > 0) {
+        await notifyPaymentReceived({
+          orgId,
+          parentId: result.parentId,
+          childId,
+          childName: result.childName,
+          amount: result.received,
+          stillOwed: result.debtLeft,
+          key: `${childId}_${result.applied[result.applied.length - 1].invoiceId}_${Date.now()}`,
         })
       }
       return reply.code(201).send({ ok: true, applied: result.applied })

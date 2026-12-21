@@ -122,8 +122,8 @@ describe('sending reminders', () => {
     expect(sent.calls[0]).toMatchObject({ type: 'invoice_overdue' })
   })
 
-  it('does not remind about an invoice with no way to pay it', async () => {
-    invoice('nolink', { paymentUrl: null })
+  it('does not remind about an invoice that should have had a link and has none', async () => {
+    invoice('nolink', { paymentUrl: null, billingProfileId: 'bp1' })
 
     const result = await sendInvoiceRemindersForOrg(db, 'o1', { now: AT('2026-12-10') })
 
@@ -195,6 +195,133 @@ describe('sending reminders', () => {
 
     expect(n).toBe(1)
     expect(result).toMatchObject({ sent: 1, errors: 1 })
+  })
+})
+
+describe('charges the center collects by hand', () => {
+  const fee = (id: string, over: Record<string, unknown> = {}) =>
+    invoice(id, {
+      paymentUrl: undefined,
+      childName: 'Айлин',
+      description: 'Оплата за декабрь 2026',
+      createdBy: 'system',
+      ...over,
+    })
+  const childDoc = (id: string) => store.get(`organizations/o1/children/child-${id}`)
+
+  it('tells the parent where to pay, by name, with no payment link to tap', async () => {
+    fee('a')
+
+    const result = await sendInvoiceRemindersForOrg(db, 'o1', { now: AT('2026-12-10') })
+
+    expect(result).toMatchObject({ sent: 1, skippedNoLink: 0, errors: 0 })
+    expect(sent.calls[0]).toMatchObject({
+      userId: 'parent-a',
+      type: 'invoice_due',
+      category: 'billingUpdates',
+      title: 'Сегодня срок оплаты',
+    })
+    const body = sent.calls[0].body as string
+    expect(body).toMatch(/Айлин/)
+    expect(body).toMatch(/в центре/)
+    expect(body).not.toMatch(/Нажмите/)
+    expect(field('a', 'lastReminderStage')).toBe('due_today')
+  })
+
+  it('asks for what is still owed, not the whole charge', async () => {
+    fee('part', { amount: 5000, paidAmount: 2000 })
+
+    await sendInvoiceRemindersForOrg(db, 'o1', { now: AT('2026-12-10') })
+
+    expect((sent.calls[0].body as string).replace(/\s/g, ' ')).toContain('3 000 KGS')
+  })
+
+  it('does not send the same reminder twice, nor when it is paid in full', async () => {
+    fee('a')
+    fee('paid', { amount: 5000, paidAmount: 5000 })
+
+    await sendInvoiceRemindersForOrg(db, 'o1', { now: AT('2026-12-10') })
+    await sendInvoiceRemindersForOrg(db, 'o1', { now: AT('2026-12-10') })
+
+    expect(sent.calls).toHaveLength(1)
+  })
+
+  it('stays silent about old debts the day this goes live', async () => {
+    fee('old', { dueDate: '2026-11-01', status: 'overdue' })
+
+    const result = await sendInvoiceRemindersForOrg(db, 'o1', { now: AT('2026-12-10') })
+
+    expect(result.sent).toBe(0)
+    expect(sent.calls).toHaveLength(0)
+  })
+
+  it('cannot reach a child with no parent in the app: it says so instead of sending to nobody', async () => {
+    fee('a', { parentId: '' })
+
+    const result = await sendInvoiceRemindersForOrg(db, 'o1', { now: AT('2026-12-10') })
+
+    expect(result).toMatchObject({ sent: 0, skippedNoParent: 1 })
+    expect(sent.calls).toHaveLength(0)
+  })
+
+  it('leaves a family alone that was just reminded with the "remind debtors" button', async () => {
+    fee('a')
+    store.set('organizations/o1/children/child-a', { debtRemindedOn: '2026-12-09' })
+
+    const result = await sendInvoiceRemindersForOrg(db, 'o1', { now: AT('2026-12-10') })
+
+    expect(result).toMatchObject({ sent: 0, skippedRecently: 1 })
+  })
+
+  it('reminds again once enough days have passed since the button', async () => {
+    fee('a')
+    store.set('organizations/o1/children/child-a', { debtRemindedOn: '2026-12-05' })
+
+    await sendInvoiceRemindersForOrg(db, 'o1', { now: AT('2026-12-10') })
+
+    expect(sent.calls).toHaveLength(1)
+  })
+
+  it('marks the child as reminded, so the button does not repeat it the same day', async () => {
+    fee('a')
+
+    await sendInvoiceRemindersForOrg(db, 'o1', { now: AT('2026-12-10') })
+
+    expect(childDoc('a')?.debtRemindedOn).toBe('2026-12-10')
+  })
+
+  it('does not mark the child when sending failed, so it is tried again', async () => {
+    fee('a')
+    sent.fail = true
+
+    const result = await sendInvoiceRemindersForOrg(db, 'o1', { now: AT('2026-12-10') })
+
+    expect(result.errors).toBe(1)
+    expect(childDoc('a')?.debtRemindedOn).toBeUndefined()
+    expect(field('a', 'lastReminderStage')).toBeUndefined()
+  })
+
+  it('a dry run counts it and writes nothing', async () => {
+    fee('a')
+
+    const result = await sendInvoiceRemindersForOrg(db, 'o1', {
+      now: AT('2026-12-10'),
+      dryRun: true,
+    })
+
+    expect(result.sent).toBe(1)
+    expect(sent.calls).toHaveLength(0)
+    expect(field('a', 'lastReminderStage')).toBeUndefined()
+    expect(childDoc('a')).toBeUndefined()
+  })
+
+  it('an organization that turned reminders off sends none of these either', async () => {
+    store.set('organizations/o1', { name: 'ABC', billingReminders: { enabled: false } })
+    fee('a')
+
+    await sendInvoiceRemindersForOrg(db, 'o1', { now: AT('2026-12-10') })
+
+    expect(sent.calls).toHaveLength(0)
   })
 })
 

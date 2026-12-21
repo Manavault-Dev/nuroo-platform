@@ -16,6 +16,7 @@ export type NotificationType =
   | 'subscription_update' // admin ← billing / trial status
   | 'invoice_due' // parent ← invoice is now due / payment link ready
   | 'invoice_overdue' // parent ← invoice is overdue
+  | 'payment_received' // parent ← the center recorded a payment for their child
   // ── Booking & Cohort ──────────────────────────────────────────────────────
   | 'booking_confirmed' // parent ← booking confirmed (push + email)
   | 'booking_cancelled' // parent ← booking cancelled by specialist/admin
@@ -129,6 +130,7 @@ export const TYPE_TO_CATEGORY: Record<NotificationType, NotificationCategory> = 
   subscription_update: 'billingUpdates',
   invoice_due: 'billingUpdates',
   invoice_overdue: 'billingUpdates',
+  payment_received: 'billingUpdates',
   // Booking & Cohort
   booking_confirmed: 'reminders',
   booking_cancelled: 'reminders',

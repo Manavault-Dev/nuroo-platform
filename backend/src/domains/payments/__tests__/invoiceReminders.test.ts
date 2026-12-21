@@ -89,6 +89,56 @@ describe('the reminder schedule', () => {
     expect(stageOn('2026-12-10', { dueDate: '' })).toBeNull()
   })
 
+  describe('a charge the center collects by hand (no payment link)', () => {
+    const hand = (today: string, over: Record<string, unknown> = {}) =>
+      stageOn(today, {
+        paymentUrl: undefined,
+        sourceType: 'monthly_tuition',
+        amount: 5000,
+        paidAmount: 0,
+        ...over,
+      })
+
+    it('is reminded four times, each only on its own day', () => {
+      expect(hand('2026-12-07')).toBeNull() // 3 days before: too early to bother
+      expect(hand('2026-12-09')).toBe('before_1')
+      expect(hand('2026-12-10')).toBe('due_today')
+      expect(hand('2026-12-11')).toBeNull() // 1 day late: the parent just heard "today"
+      expect(hand('2026-12-13')).toBe('overdue_3')
+      expect(hand('2026-12-17')).toBe('overdue_7')
+      expect(hand('2026-12-24')).toBeNull() // 14 days: a person takes over
+    })
+
+    it('is not told about an old date the day this starts: a late job sends nothing', () => {
+      expect(hand('2026-12-14')).toBeNull()
+      expect(hand('2026-12-20')).toBeNull()
+      expect(hand('2027-02-01')).toBeNull()
+    })
+
+    it('never repeats a stage', () => {
+      expect(hand('2026-12-10', { lastReminderStage: 'due_today' })).toBeNull()
+    })
+
+    it('stops when it is paid in full, but not when only a part is paid', () => {
+      expect(hand('2026-12-10', { paidAmount: 5000 })).toBeNull()
+      expect(hand('2026-12-10', { paidAmount: 2000 })).toBe('due_today')
+    })
+
+    it('needs a kind of charge a person collects: not a course, not one meant for online payment', () => {
+      expect(hand('2026-12-10', { sourceType: 'course' })).toBeNull()
+      expect(hand('2026-12-10', { sourceType: 'event_ticket' })).toBeNull()
+      expect(hand('2026-12-10', { billingProfileId: 'bp1' })).toBeNull()
+      expect(hand('2026-12-10', { providerPaymentId: 'fin1' })).toBeNull()
+      expect(hand('2026-12-10', { sourceType: 'manual' })).toBe('due_today')
+    })
+
+    it('does not change the schedule of invoices with a link', () => {
+      expect(stageOn('2026-12-07')).toBe('before_3')
+      expect(stageOn('2026-12-11')).toBe('overdue_1')
+      expect(stageOn('2026-12-24')).toBe('overdue_14')
+    })
+  })
+
   it('works across a month and a year end', () => {
     expect(stageOn('2026-12-29', { dueDate: '2026-12-31' })).toBe('before_3')
     expect(stageOn('2027-01-01', { dueDate: '2026-12-31' })).toBe('overdue_1')
@@ -99,6 +149,38 @@ describe('the reminder schedule', () => {
     expect(stageIndex('before_3')).toBe(0)
     expect(stageIndex('overdue_14')).toBe(6)
     expect(stageIndex('nonsense')).toBe(-1)
+  })
+})
+
+describe('the words for a charge paid at the center', () => {
+  const inv = { amount: 3000, currency: 'KGS' as const, dueDate: '2026-12-10', description: '' }
+  const say = (id: (typeof REMINDER_STAGES)[number]['id'], over = {}) =>
+    reminderMessage(REMINDER_STAGES.find((s) => s.id === id)!, { ...inv, ...over }, false)
+
+  it('never says "tap to pay": there is nothing to tap', () => {
+    for (const s of ['before_1', 'due_today', 'overdue_3', 'overdue_7'] as const) {
+      expect(say(s).body).not.toMatch(/Нажмите/)
+    }
+  })
+
+  it('says where to pay, and how much is still owed', () => {
+    expect(say('due_today').body).toMatch(/в центре/)
+    expect(say('due_today').body.replace(/\s/g, ' ')).toContain('3 000 KGS')
+  })
+
+  it('names the child, so a parent with two can tell', () => {
+    expect(say('before_1', { childName: 'Нурсултан' }).body).toMatch(/^Нурсултан\. /)
+  })
+
+  it('late ones invite a parent who already paid to tell the administrator', () => {
+    expect(say('overdue_3').body).toMatch(/сообщите администратору/)
+    expect(say('overdue_7').priority).toBe('high')
+    expect(say('before_1').priority).toBe('normal')
+  })
+
+  it('uses the types the app already opens', () => {
+    expect(say('due_today').type).toBe('invoice_due')
+    expect(say('overdue_3').type).toBe('invoice_overdue')
   })
 })
 
