@@ -3,8 +3,11 @@ import { dispatch } from '../../modules/notifications/notification.service.js'
 import { docToInvoice } from './invoice.service.js'
 import { recordInvoiceEvent } from './invoiceEvents.js'
 import { listOpenIncidents } from './paymentIncidents.js'
-import { nextReminder, reminderMessage } from './invoiceReminders.js'
+import { isHandPaid, nextReminder, reminderMessage } from './invoiceReminders.js'
+import { remainingOf } from './invoicePayments.js'
 import { todayInOrgTime } from './invoiceReport.js'
+import { daysBetween } from '../expenses/recurrence.js'
+import { REMIND_EVERY_DAYS } from './board/debtReminders.js'
 
 export interface ReminderRunResult {
   orgId: string
@@ -14,8 +17,12 @@ export interface ReminderRunResult {
   sent: number
   /** the organization turned reminders off */
   disabled: boolean
-  /** invoices without a payment link: nothing to remind about */
+  /** invoices without a payment link that nobody collects by hand either: nothing to remind about */
   skippedNoLink: number
+  /** charges collected by hand whose child has no parent with the app: the center has to tell them */
+  skippedNoParent: number
+  /** charges collected by hand whose family was reminded in the last few days (by the button, or here) */
+  skippedRecently: number
   /** invoices whose payment link is known not to work: not worth sending parents to */
   skippedDeadLink: number
   errors: number
@@ -46,6 +53,8 @@ export async function sendInvoiceRemindersForOrg(
     sent: 0,
     disabled: false,
     skippedNoLink: 0,
+    skippedNoParent: 0,
+    skippedRecently: 0,
     skippedDeadLink: 0,
     errors: 0,
   }
@@ -72,7 +81,13 @@ export async function sendInvoiceRemindersForOrg(
   for (const doc of [...pending.docs, ...overdue.docs]) {
     const data = doc.data()
     result.scanned++
-    if (!data.paymentUrl) {
+    const invoice = docToInvoice(doc)
+    // A booking is paid when it is made and released after a day: reminders would only nag.
+    if (invoice.sourceType === 'booking') continue
+
+    const lastReminderStage = (data.lastReminderStage as string | undefined) ?? null
+    const handPaid = isHandPaid(invoice)
+    if (!data.paymentUrl && !handPaid) {
       result.skippedNoLink++
       continue
     }
@@ -82,14 +97,26 @@ export async function sendInvoiceRemindersForOrg(
       continue
     }
 
-    const invoice = docToInvoice(doc)
-    // A booking is paid when it is made and released after a day: reminders would only nag.
-    if (invoice.sourceType === 'booking') continue
-    const stage = nextReminder(
-      { ...invoice, lastReminderStage: (data.lastReminderStage as string | undefined) ?? null },
-      today
-    )
+    const stage = nextReminder({ ...invoice, lastReminderStage }, today)
     if (!stage) continue
+
+    // A charge paid by hand has no link to follow, so the message must reach a real person who
+    // has not just been reminded (the "remind debtors" button writes the same day on the child).
+    let childRef: ReturnType<Firestore['doc']> | null = null
+    if (handPaid) {
+      if (!invoice.parentId) {
+        result.skippedNoParent++
+        continue
+      }
+      childRef = invoice.childId
+        ? db.doc(`organizations/${orgId}/children/${invoice.childId}`)
+        : null
+      const on = childRef ? (await childRef.get()).data()?.debtRemindedOn : null
+      if (typeof on === 'string' && daysBetween(on, today) < REMIND_EVERY_DAYS) {
+        result.skippedRecently++
+        continue
+      }
+    }
 
     if (dryRun) {
       result.sent++
@@ -97,7 +124,10 @@ export async function sendInvoiceRemindersForOrg(
     }
 
     try {
-      const message = reminderMessage(stage, invoice)
+      // What the parent still owes, not the whole charge: a part may already be paid.
+      const message = handPaid
+        ? reminderMessage(stage, { ...invoice, amount: remainingOf(invoice) }, false)
+        : reminderMessage(stage, invoice)
       await dispatch({
         userId: invoice.parentId,
         orgId,
@@ -112,6 +142,7 @@ export async function sendInvoiceRemindersForOrg(
         dedupKey: `invoice_reminder_${invoice.invoiceId}_${stage.id}`,
       })
       await doc.ref.update({ lastReminderStage: stage.id, lastReminderAt: now })
+      if (handPaid && childRef) await childRef.set({ debtRemindedOn: today }, { merge: true })
       await recordInvoiceEvent(db, orgId, invoice.invoiceId, {
         type: 'reminder_sent',
         cause: 'reminder_schedule',

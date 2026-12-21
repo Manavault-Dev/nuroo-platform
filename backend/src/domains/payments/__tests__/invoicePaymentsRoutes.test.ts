@@ -24,6 +24,14 @@ vi.mock('../../../infrastructure/auth/rbac.js', () => ({
   memberBranchScope: (m: Member) => m.branchId ?? null,
 }))
 
+const pushes = vi.hoisted(() => ({ calls: [] as Array<Record<string, unknown>>, fail: false }))
+vi.mock('../../../modules/notifications/notification.service.js', () => ({
+  dispatch: vi.fn(async (payload: Record<string, unknown>) => {
+    if (pushes.fail) throw new Error('push provider down')
+    pushes.calls.push(payload)
+  }),
+}))
+
 vi.mock('../../../infrastructure/database/firebase.js', async () => {
   const { fakeFirestore } = await import('../../expenses/__tests__/fakeFirestore.js')
   return { getFirestore: () => fakeFirestore }
@@ -74,6 +82,8 @@ describe('payments by hand', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-05T06:00:00Z'))
     resetStore()
+    pushes.calls.length = 0
+    pushes.fail = false
     member = { uid: 'admin1', role: 'org_admin', branchId: null }
     invoice()
     app = await buildApp()
@@ -90,6 +100,61 @@ describe('payments by hand', () => {
     paymentId: string,
     body: Record<string, unknown> = { reason: 'ошиблись ребёнком' }
   ) => app.inject({ method: 'POST', url: `/orgs/o1/payments/${paymentId}/void`, payload: body })
+
+  describe('telling the parent', () => {
+    it('sends "payment accepted" with what is left on that invoice', async () => {
+      invoice('i1', { childName: 'Айлин' })
+
+      await pay({ amount: 4000, method: 'cash' })
+
+      expect(pushes.calls).toHaveLength(1)
+      expect(pushes.calls[0]).toMatchObject({ userId: 'p1', type: 'payment_received' })
+      const body = (pushes.calls[0].body as string).replace(/\s/g, ' ')
+      expect(body).toContain('Айлин: получено 4 000 KGS')
+      expect(body).toContain('Остаток к оплате: 6 000 KGS')
+    })
+
+    it('says nothing is owed when the rest is paid', async () => {
+      await pay({ amount: 10000, method: 'cash' })
+
+      expect(pushes.calls[0].body).toMatch(/Задолженности нет/)
+    })
+
+    it('each payment is its own message', async () => {
+      await pay({ amount: 4000, method: 'cash' })
+      await pay({ amount: 6000, method: 'cash' })
+
+      expect(pushes.calls).toHaveLength(2)
+      expect(pushes.calls[0].dedupKey).not.toBe(pushes.calls[1].dedupKey)
+    })
+
+    it('has nobody to tell when the invoice has no parent in the app', async () => {
+      invoice('i1', { parentId: '' })
+
+      const res = await pay({ amount: 4000, method: 'cash' })
+
+      expect(res.statusCode).toBe(201)
+      expect(pushes.calls).toHaveLength(0)
+    })
+
+    it('a refused payment is not announced', async () => {
+      const res = await pay({ amount: 999999, method: 'cash' })
+
+      expect(res.statusCode).toBeGreaterThanOrEqual(400)
+      expect(pushes.calls).toHaveLength(0)
+    })
+
+    it('a push that fails does not fail the payment', async () => {
+      pushes.fail = true
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      const res = await pay({ amount: 4000, method: 'cash' })
+
+      expect(res.statusCode).toBe(201)
+      expect(payments()).toHaveLength(1)
+      log.mockRestore()
+    })
+  })
 
   describe('recording', () => {
     it('takes a part, leaves the invoice open, and keeps who took it and how', async () => {

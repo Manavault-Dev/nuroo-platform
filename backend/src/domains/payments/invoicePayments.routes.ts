@@ -4,7 +4,13 @@ import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { memberBranchScope, requireOrgAdmin } from '../../infrastructure/auth/rbac.js'
 import { readBody } from '../expenses/expenseHttp.js'
 import { getInvoice } from './invoice.service.js'
-import { MANUAL_PAYMENT_METHODS, paymentStateOf, type LedgerPayment } from './invoicePayments.js'
+import {
+  MANUAL_PAYMENT_METHODS,
+  paymentStateOf,
+  remainingOf,
+  type LedgerPayment,
+} from './invoicePayments.js'
+import { notifyPaymentReceived } from './paymentReceived.js'
 import {
   listInvoicePayments,
   recordManualPayment,
@@ -130,6 +136,16 @@ export const invoicePaymentsRoutes: FastifyPluginAsync = async (fastify) => {
           remaining: result.remaining,
         })
       }
+      await notifyPaymentReceived({
+        orgId,
+        parentId: result.invoice.parentId,
+        childId: result.invoice.childId,
+        childName: result.invoice.childName,
+        amount: result.payment.amount,
+        currency: result.invoice.currency,
+        stillOwed: remainingOf(result.invoice),
+        key: result.payment.id,
+      })
       return reply.code(201).send({
         ok: true,
         payment: result.payment,
