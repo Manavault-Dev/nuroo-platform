@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl'
 import type { BoardCounts, BoardFilter } from '@/lib/b2b/paymentBoard'
+import { choiceChip, chipCount } from '@/components/b2b/children/ChildrenFilterBar'
 
 const FILTERS = [
   ['all', 'filterAll'],
@@ -32,13 +33,10 @@ export function PaymentFilterChips({
           type="button"
           aria-pressed={value === filter}
           onClick={() => onChange(filter)}
-          className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
-            value === filter
-              ? 'bg-gray-900 text-white'
-              : 'bg-white text-gray-600 ring-1 ring-gray-200 hover:bg-gray-50'
-          }`}
+          className={choiceChip(value === filter)}
         >
-          {t(key)} <span className="tabular-nums opacity-70">{counts[filter]}</span>
+          {t(key)}
+          <span className={chipCount(value === filter)}>{counts[filter]}</span>
         </button>
       ))}
       {monthLabel && (

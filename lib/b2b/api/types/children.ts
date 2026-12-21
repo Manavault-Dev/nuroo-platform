@@ -39,6 +39,13 @@ export interface JoinRequestItem {
   createdAt: string | null
 }
 
+export interface ChildGroupRef {
+  /** `ownerId:groupId`: unique across the centre */
+  id: string
+  name: string
+  color: string | null
+}
+
 export interface ChildSummary {
   id: string
   name: string
@@ -48,6 +55,10 @@ export interface ChildSummary {
   speechStepNumber?: number
   lastActiveDate?: string
   completedTasksCount: number
+  /** the groups the child is in (none: the list the centre has not sorted yet) */
+  groups?: ChildGroupRef[]
+  /** `YYYY-MM-DD`: the admission date from the profile, else the day the child was added */
+  enrolledAt?: string | null
 }
 
 export interface ParentInfo {

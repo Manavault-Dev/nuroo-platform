@@ -21,6 +21,7 @@ import {
 import { archiveChild } from './childArchive.service.js'
 import { archiveStateOf, parentToRestore } from './childArchive.js'
 import { todayInOrgTime } from '../payments/invoiceReport.js'
+import { enrolledOn, loadChildGroups } from './childListExtras.js'
 
 const orgIdParamsSchema = {
   type: 'object',
@@ -213,6 +214,10 @@ export const childrenRecordsRoute: import('fastify').FastifyPluginAsync = async 
           return []
         }
 
+        const groupsOf = await loadChildGroups(db, orgId, (err) =>
+          fastify.log.warn({ err }, 'children list: groups not loaded')
+        )
+
         const children = await Promise.all(
           childIds.map(async (childId) => {
             const linkDoc = assignedChildrenSnap.docs.find((d) => d.id === childId)
@@ -249,6 +254,8 @@ export const childrenRecordsRoute: import('fastify').FastifyPluginAsync = async 
                 childData?.updatedAt?.toDate() ||
                 userData?.updatedAt?.toDate?.(),
               completedTasksCount,
+              groups: groupsOf.get(childId) ?? [],
+              enrolledAt: enrolledOn(childData?.startDate, linkData?.createdAt),
             }
           })
         )
