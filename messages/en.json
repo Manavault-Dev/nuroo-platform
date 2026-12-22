@@ -2314,7 +2314,8 @@
           "cancelled": "Cancelled",
           "suspended": "Suspended",
           "daysLeft": "{days}d left"
-        }
+        },
+        "priceOnRequest": "We will agree a price that fits your centre. Write to us:"
       },
       "branches": {
         "title": "Locations",

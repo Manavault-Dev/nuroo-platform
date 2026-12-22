@@ -3,7 +3,7 @@
 import { Loader2, Building2, Star, CreditCard, AlertTriangle, ExternalLink } from 'lucide-react'
 import { CurrentPlanCard } from './CurrentPlanCard'
 import { ManualBillingSection } from './ManualBillingSection'
-import { StripeBillingSection } from './StripeBillingSection'
+import { PlanCards } from './PlanCards'
 import { useBillingPage } from './useBillingPage'
 
 export default function BillingPage() {
@@ -153,7 +153,7 @@ export default function BillingPage() {
 
         <ManualBillingSection ctx={ctx} />
 
-        <StripeBillingSection ctx={ctx} />
+        <PlanCards ctx={ctx} />
       </div>
     </div>
   )
