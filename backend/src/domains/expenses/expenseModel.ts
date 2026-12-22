@@ -22,7 +22,16 @@ export interface PresetCategory {
   name: string
   color: string
   kind: CategoryKind
+  /**
+   * The list's version that added it (1 when it is not said). An organization that was set up
+   * before it gets it added once, and only once: one that archived or removed a category
+   * of an older version does not get that one back.
+   */
+  since?: number
 }
+
+/** Raise it when a preset is added: organizations set up earlier are topped up to it. */
+export const CATEGORY_LIST_VERSION = 2
 
 /** The categories every organization starts with, in the order they are listed. */
 export const PRESET_CATEGORIES: readonly PresetCategory[] = [
@@ -33,6 +42,7 @@ export const PRESET_CATEGORIES: readonly PresetCategory[] = [
   { key: 'phone', name: 'Телефон', color: '#06B6D4', kind: 'operating' },
   { key: 'taxes', name: 'Налоги', color: '#DC2626', kind: 'operating' },
   { key: 'cleaning', name: 'Хозяйственные и моющие средства', color: '#14B8A6', kind: 'operating' },
+  { key: 'waste', name: 'Вывоз мусора', color: '#78716C', kind: 'operating', since: 2 },
   { key: 'food', name: 'Продукты', color: '#16A34A', kind: 'operating' },
   { key: 'stationery', name: 'Канцтовары', color: '#CA8A04', kind: 'operating' },
   { key: 'water', name: 'Вода', color: '#38BDF8', kind: 'operating' },

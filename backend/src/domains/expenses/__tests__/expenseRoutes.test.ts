@@ -76,9 +76,9 @@ describe('expenses', () => {
     (await call('POST', '/orgs/o1/expenses', expense(over))).json().expense
 
   describe('categories', () => {
-    it('start with the seventeen standard ones, opened the first time they are asked for', async () => {
+    it('start with the eighteen standard ones, opened the first time they are asked for', async () => {
       const list = await categories()
-      expect(list).toHaveLength(17)
+      expect(list).toHaveLength(18)
       expect(list[0].name).toBe('ФОТ (фонд оплаты труда)')
       expect(list.find((c) => c.id === 'capex')?.kind).toBe('capital')
     })
@@ -90,7 +90,7 @@ describe('expenses', () => {
 
       const list = await categories()
 
-      expect(list).toHaveLength(17)
+      expect(list).toHaveLength(18)
       expect(list.find((c) => c.id === 'rent')?.name).toBe('Аренда помещения')
       expect(list.find((c) => c.id === 'gas')?.archived).toBe(true)
     })
@@ -110,7 +110,7 @@ describe('expenses', () => {
         system: false,
         archived: false,
       })
-      expect(await categories()).toHaveLength(18)
+      expect(await categories()).toHaveLength(19)
     })
 
     it('refuse a second category with the same name, but allow it once the first is archived', async () => {
