@@ -171,6 +171,30 @@ export default function LoginPage() {
             </div>
           )}
 
+          <div className="max-w-md mx-auto">
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={isAnyLoading}
+              className="w-full flex items-center justify-center gap-3 py-3 px-4 border border-primary-500 rounded-lg bg-primary-50 hover:bg-primary-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-70 disabled:cursor-not-allowed transition-colors shadow-sm"
+            >
+              {googleLoading ? (
+                <span className="w-5 h-5 border-2 border-gray-300 border-t-primary-500 rounded-full animate-spin" />
+              ) : (
+                <GoogleLogo />
+              )}
+              <span className="text-base font-semibold text-primary-900">{t('googleSignIn')}</span>
+            </button>
+          </div>
+
+          <div className="max-w-md mx-auto flex items-center gap-3 my-6">
+            <div className="flex-1 border-t border-gray-200" />
+            <span className="text-xs text-gray-400 font-medium uppercase tracking-wide">
+              {t('orContinueWith')}
+            </span>
+            <div className="flex-1 border-t border-gray-200" />
+          </div>
+
           {/* Email / password form */}
           <form className="max-w-md mx-auto space-y-6" onSubmit={handleSubmit}>
             <div>
@@ -225,30 +249,6 @@ export default function LoginPage() {
               </button>
             </div>
           </form>
-
-          <div className="max-w-md mx-auto flex items-center gap-3 my-6">
-            <div className="flex-1 border-t border-gray-200" />
-            <span className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-              {t('orContinueWith')}
-            </span>
-            <div className="flex-1 border-t border-gray-200" />
-          </div>
-
-          <div className="max-w-md mx-auto">
-            <button
-              type="button"
-              onClick={handleGoogleSignIn}
-              disabled={isAnyLoading}
-              className="w-full flex items-center justify-center gap-3 py-3 px-4 border border-gray-300 rounded-lg bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
-            >
-              {googleLoading ? (
-                <span className="w-5 h-5 border-2 border-gray-300 border-t-primary-500 rounded-full animate-spin" />
-              ) : (
-                <GoogleLogo />
-              )}
-              <span className="text-sm font-medium text-gray-700">{t('googleSignIn')}</span>
-            </button>
-          </div>
 
           <div className="mt-6 text-center">
             <p className="text-sm text-gray-600">

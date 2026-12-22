@@ -241,6 +241,74 @@ function RegisterForm() {
             </div>
           )}
 
+          <button
+            type="button"
+            onClick={handleGoogleSignIn}
+            disabled={!canSubmit}
+            className="w-full flex items-center justify-center gap-3 py-3 px-4 border border-primary-500 rounded-lg bg-primary-50 hover:bg-primary-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-70 disabled:cursor-not-allowed transition-colors shadow-sm"
+          >
+            {googleLoading ? (
+              <span className="w-5 h-5 border-2 border-gray-300 border-t-primary-500 rounded-full animate-spin" />
+            ) : (
+              <GoogleLogo />
+            )}
+            <span className="text-base font-semibold text-primary-900">{t('googleSignUp')}</span>
+          </button>
+          {/* Legal consent — required, not pre-checked */}
+          <div className="mt-4">
+            <label className="flex items-start gap-3 cursor-pointer group">
+              <input
+                type="checkbox"
+                id="legalAccepted"
+                checked={legalAccepted}
+                onChange={(e) => setLegalAccepted(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary-500 focus:ring-primary-500 shrink-0 cursor-pointer"
+                aria-required="true"
+                aria-label="Принять Публичную оферту и Политику конфиденциальности"
+              />
+              <span className="text-sm text-gray-700 leading-relaxed">
+                Я прочитал(а) и принимаю{' '}
+                <a
+                  href="/legal/terms"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary-600 hover:text-primary-700 underline font-medium"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  Публичную оферту
+                </a>
+                ,{' '}
+                <a
+                  href="/legal/privacy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary-600 hover:text-primary-700 underline font-medium"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  Политику конфиденциальности
+                </a>{' '}
+                и{' '}
+                <a
+                  href="/legal/parental-consent"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary-600 hover:text-primary-700 underline font-medium"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  Согласие законного представителя
+                </a>
+              </span>
+            </label>
+          </div>
+
+          <div className="flex items-center gap-3 my-6">
+            <div className="flex-1 border-t border-gray-200" />
+            <span className="text-xs text-gray-400 font-medium uppercase tracking-wide">
+              {t('orContinueWith')}
+            </span>
+            <div className="flex-1 border-t border-gray-200" />
+          </div>
+
           {/* Email / password form */}
           <form className="space-y-5" onSubmit={handleSubmit}>
             <div>
@@ -333,56 +401,6 @@ function RegisterForm() {
               </div>
             )}
 
-            {/* Legal consent — required, not pre-checked */}
-            <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">
-                Юридические условия
-              </p>
-              <label className="flex items-start gap-3 cursor-pointer group">
-                <input
-                  type="checkbox"
-                  id="legalAccepted"
-                  checked={legalAccepted}
-                  onChange={(e) => setLegalAccepted(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary-500 focus:ring-primary-500 shrink-0 cursor-pointer"
-                  aria-required="true"
-                  aria-label="Принять Публичную оферту и Политику конфиденциальности"
-                />
-                <span className="text-sm text-gray-700 leading-relaxed">
-                  Я прочитал(а) и принимаю{' '}
-                  <a
-                    href="/legal/terms"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary-600 hover:text-primary-700 underline font-medium"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    Публичную оферту
-                  </a>
-                  ,{' '}
-                  <a
-                    href="/legal/privacy"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary-600 hover:text-primary-700 underline font-medium"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    Политику конфиденциальности
-                  </a>{' '}
-                  и{' '}
-                  <a
-                    href="/legal/parental-consent"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary-600 hover:text-primary-700 underline font-medium"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    Согласие законного представителя
-                  </a>
-                </span>
-              </label>
-            </div>
-
             <button
               type="submit"
               disabled={isAnyLoading || !legalAccepted}
@@ -390,32 +408,7 @@ function RegisterForm() {
             >
               {loading ? t('creating') : t('createAccount')}
             </button>
-            {!legalAccepted && (
-              <p className="-mt-2 text-center text-xs text-gray-500">{t('acceptToContinue')}</p>
-            )}
           </form>
-
-          <div className="flex items-center gap-3 my-6">
-            <div className="flex-1 border-t border-gray-200" />
-            <span className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-              {t('orContinueWith')}
-            </span>
-            <div className="flex-1 border-t border-gray-200" />
-          </div>
-
-          <button
-            type="button"
-            onClick={handleGoogleSignIn}
-            disabled={!canSubmit}
-            className="w-full flex items-center justify-center gap-3 py-3 px-4 border border-gray-300 rounded-lg bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
-          >
-            {googleLoading ? (
-              <span className="w-5 h-5 border-2 border-gray-300 border-t-primary-500 rounded-full animate-spin" />
-            ) : (
-              <GoogleLogo />
-            )}
-            <span className="text-sm font-medium text-gray-700">{t('googleSignUp')}</span>
-          </button>
 
           <div className="mt-6 text-center">
             <p className="text-sm text-gray-600">
