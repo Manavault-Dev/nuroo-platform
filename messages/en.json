@@ -1458,7 +1458,43 @@
         "deleteOrgDescription": "The organization will be permanently deleted. This is only possible if it has no children, bookings, or other team members.",
         "deleteOrgConfirm": "Delete permanently",
         "deleteOrgCancel": "Cancel",
-        "deleteOrgError": "Failed to delete the organization."
+        "deleteOrgError": "Failed to delete the organization.",
+        "checklist": {
+          "hidden": {
+            "title": "Parents can't see you yet",
+            "hint": "Your organization is not in the catalog. Fill in the profile and switch it on, and parents will be able to find you and book."
+          },
+          "live": {
+            "title": "You're in the catalog, profile complete",
+            "hint": "Parents find you on the marketplace and see full information."
+          },
+          "liveThin": {
+            "title": "You're in the catalog, but the profile is incomplete",
+            "hint": "The fuller the profile, the more often parents choose the centre. Almost there."
+          },
+          "progress": "{done} of {total} filled in",
+          "item": {
+            "categories": "Services",
+            "city": "City",
+            "address": "Address",
+            "contact": "Phone or WhatsApp",
+            "logo": "Logo",
+            "description": "Description"
+          },
+          "add": {
+            "categories": "Choose services",
+            "city": "Add the city",
+            "address": "Add the address",
+            "contact": "Add phone or WhatsApp",
+            "logo": "Add a logo",
+            "description": "Write a description"
+          },
+          "show": "Show on the marketplace",
+          "hide": "Hide from the catalog",
+          "saveShow": "Save and show",
+          "saveHide": "Save and hide",
+          "undo": "Cancel"
+        }
       },
       "team": {
         "title": "Members",

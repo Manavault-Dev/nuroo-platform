@@ -4,6 +4,7 @@ import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { OrgPageTabs } from '@/components/b2b/OrgPageTabs'
 import { Save, Loader2 } from 'lucide-react'
 import { OrgHeaderCard } from './OrgHeaderCard'
+import { MarketplaceChecklistCard } from './MarketplaceChecklistCard'
 import { BasicInfoSection } from './BasicInfoSection'
 import { MarketplaceProfileSection } from './MarketplaceProfileSection'
 import { GallerySection } from './GallerySection'
@@ -52,9 +53,11 @@ export default function OrganizationPage() {
       </div>
 
       <div className="max-w-4xl space-y-6">
+        <MarketplaceChecklistCard ctx={ctx} />
+
         <OrgHeaderCard ctx={ctx} />
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form id="org-form" onSubmit={handleSubmit} className="space-y-6">
           {success && (
             <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl text-sm">
               {t('changesSaved')}

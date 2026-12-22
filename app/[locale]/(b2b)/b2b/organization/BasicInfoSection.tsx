@@ -59,6 +59,7 @@ export function BasicInfoSection({ ctx }: { ctx: OrganizationCtx }) {
               <label className="block text-sm font-medium text-gray-700 mb-1.5">{t('city')}</label>
               <input
                 type="text"
+                id="org-field-city"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 maxLength={80}
@@ -74,7 +75,11 @@ export function BasicInfoSection({ ctx }: { ctx: OrganizationCtx }) {
               {t('categories')}
             </label>
             <p className="text-xs text-gray-500 mb-3">{t('categoriesHint')}</p>
-            <div className="flex flex-wrap gap-2">
+            <div
+              id="org-field-categories"
+              tabIndex={-1}
+              className="flex flex-wrap gap-2 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+            >
               {ORG_CATEGORIES.map((cat) => {
                 const active = categories.includes(cat.key)
                 const label = locale === 'ru' ? cat.ru : locale === 'ky' ? cat.ky : cat.en
