@@ -244,6 +244,176 @@
       "step3": "Channels",
       "step4": "Results",
       "createCta": "Create card"
+    },
+    "centre": {
+      "features": {
+        "eyebrow": "Features",
+        "title": "Everything your centre needs,",
+        "accent": "in one cabinet",
+        "subtitle": "No notebooks, spreadsheets or dozens of chats.",
+        "scheduleTitle": "Schedule and online booking",
+        "scheduleText": "Parents choose a free time, you see every booking and request in one list.",
+        "paymentsTitle": "Payments and debts",
+        "paymentsText": "Who has paid this month and who owes. Expenses and totals are there too.",
+        "attendanceTitle": "Attendance",
+        "attendanceText": "Mark a whole group in a minute. Every child keeps a history.",
+        "newsTitle": "News to parents",
+        "newsText": "Photos, videos and announcements arrive in the parents’ app.",
+        "groupsTitle": "Groups and programmes",
+        "groupsText": "Children by group, and sign-up for programmes.",
+        "childrenTitle": "A card for every child",
+        "childrenText": "Questionnaire, attendance, payments and lesson journal in one place.",
+        "catalogTitle": "Your centre in the Nuroo catalogue",
+        "catalogText": "Fill in your profile and parents can find you and book."
+      },
+      "steps": {
+        "eyebrow": "How to start",
+        "title": "Three steps",
+        "accent": "to an orderly centre",
+        "title1": "Register your centre",
+        "text1": "Create an account and fill in the centre’s profile.",
+        "title2": "Add children and staff",
+        "text2": "Upload your list of children from Excel or add them by hand. Invite specialists and parents with a link.",
+        "title3": "Work from one place",
+        "text3": "Mark attendance, record payments and publish news."
+      },
+      "parents": {
+        "title": "Parents stay up to date in the Nuroo app",
+        "subtitle": "Fewer calls and WhatsApp questions.",
+        "news": "News from your centre",
+        "attendance": "Their child’s attendance",
+        "homework": "Homework",
+        "booking": "Bookings for lessons"
+      },
+      "faq": {
+        "title": "Common",
+        "accent": "questions",
+        "q1": "How much does it cost?",
+        "a1": "The first 30 days are free and no card is needed. After that we agree a price that fits your centre: write to us on WhatsApp.",
+        "q2": "Is Nuroo right for a small centre or a private specialist?",
+        "a2": "Yes. You can start alone and add staff as you grow.",
+        "q3": "Do we need to install anything?",
+        "a3": "No, the cabinet opens in a browser on a computer or a phone. Parents install the Nuroo app.",
+        "q4": "Will staff see the centre’s money?",
+        "a4": "Only an administrator sees payments and finance. A specialist works with children and the schedule.",
+        "q5": "How do we connect?",
+        "a5": "Register yourself, or write to us on WhatsApp and we will help you set everything up.",
+        "q6": "Our list of children is in Excel. Do we type it all again?",
+        "a6": "No. An administrator uploads an .xlsx, .xls or .csv file, checks the rows and saves. Invitation links for parents are ready at once."
+      },
+      "about": {
+        "eyebrow": "Who we are",
+        "title": "Nuroo is built for",
+        "accent": "centres and families",
+        "text": "So that a centre has less routine work and parents know how the lessons are going. Write to us on WhatsApp: we will answer your questions and help set up the cabinet for your centre.",
+        "company": "Nuroo LLC",
+        "address": "High Technology Park, Bishkek, Kyrgyz Republic",
+        "privacy": "Privacy policy",
+        "terms": "Public offer"
+      }
+    },
+    "forParents": {
+      "meta": {
+        "title": "Nuroo for parents: lessons, specialists and centres for your child",
+        "description": "Tell us about your child and find programmes, specialists and centres nearby. Online booking and an AI assistant in the Nuroo app."
+      },
+      "hero": {
+        "badge": "For mums and dads",
+        "titleStart": "A guide to your",
+        "titleAccent": "child’s development",
+        "subtitle": "Tell us about your child and find suitable lessons, specialists and centres nearby. Book online, no phone calls.",
+        "catalog": "Or look through the catalogue",
+        "areasTitle": "What to work on",
+        "speech": "Speech",
+        "motor": "Motor skills",
+        "social": "Social",
+        "behaviour": "Behaviour",
+        "recommended": "Suits your child",
+        "program": "School readiness",
+        "programMeta": "Ages 5–7 · Tue and Thu",
+        "bookingTitle": "Booking",
+        "bookingText": "Thursday, 17:00 · speech therapist",
+        "example": "An example, the data is invented"
+      },
+      "assistant": {
+        "eyebrow": "Assistant",
+        "title": "Meet",
+        "accent": "Nuri",
+        "subtitle": "An AI assistant answers questions about your child’s development and practice at home.",
+        "question": "How can I support speech at home?",
+        "answer": "Name what you do together, read before bed and give your child time to answer. If something worries you, talk to a speech therapist.",
+        "example": "An example conversation. The assistant can be wrong and does not replace a specialist."
+      },
+      "steps": {
+        "eyebrow": "How it works",
+        "title": "Four steps",
+        "accent": "from worry to lessons",
+        "title1": "Tell us about your child",
+        "text1": "Their age and what you want to work on.",
+        "title2": "See what suits",
+        "text2": "Programmes by age and area, centres nearby.",
+        "title3": "Book",
+        "text3": "Choose a free time right in the app.",
+        "title4": "Practise",
+        "text4": "If your centre uses Nuroo, tasks and news arrive in the app."
+      },
+      "areas": {
+        "eyebrow": "What we help with",
+        "title": "Areas",
+        "accent": "we find lessons in",
+        "speechTitle": "Speech and language",
+        "speechText": "First words, phrases, understanding.",
+        "socialTitle": "Social skills",
+        "socialText": "Playing with children and contact.",
+        "motorTitle": "Motor skills",
+        "motorText": "Fine and gross motor skills.",
+        "cognitiveTitle": "Cognitive development",
+        "cognitiveText": "Attention, memory, thinking.",
+        "sensoryTitle": "Sensory processing",
+        "sensoryText": "Sounds, touch, movement.",
+        "behaviourTitle": "Behaviour",
+        "behaviourText": "Tantrums, anxiety, daily routine."
+      },
+      "app": {
+        "eyebrow": "Features",
+        "title": "Everything for a parent",
+        "accent": "in one app",
+        "nearbyTitle": "Centres and programmes nearby",
+        "nearbyText": "Search by area, age and distance.",
+        "bookingTitle": "Online booking",
+        "bookingText": "See free times at once, keep your bookings in the app.",
+        "assistantTitle": "Nuri, the assistant",
+        "assistantText": "Questions about development and ideas for home.",
+        "homeworkTitle": "Homework*",
+        "homeworkText": "What to do between lessons.",
+        "newsTitle": "Centre news*",
+        "newsText": "Announcements, photos and videos.",
+        "attendanceTitle": "Attendance*",
+        "attendanceText": "Whether your child was at the lesson.",
+        "note": "* If your centre uses Nuroo."
+      },
+      "care": {
+        "title": "A guide, not a diagnosis",
+        "text": "Nuroo does not replace a doctor or a specialist. It helps you see where to start and whom to ask. The decision is always yours."
+      },
+      "cta": {
+        "title": "Start with the app",
+        "subtitle": "Tell us about your child and see what is near you."
+      },
+      "faq": {
+        "title": "Common",
+        "accent": "questions",
+        "q1": "Does Nuroo give a diagnosis?",
+        "a1": "No. It is a guide. Only a doctor or a specialist can give a diagnosis after meeting your child.",
+        "q2": "My centre does not use Nuroo. Is the app still useful?",
+        "a2": "Yes: you can search for centres and programmes and book. Tasks, news and attendance appear when your centre uses Nuroo.",
+        "q3": "How do I connect to my centre?",
+        "a3": "Ask your centre for an invitation and open the link on your phone.",
+        "q4": "Which phones does the app work on?",
+        "a4": "iPhone and Android: get it from the App Store or Google Play.",
+        "q5": "I am a specialist or run a centre. Is this for me?",
+        "a5": "You have your own page and cabinet: choose “For specialists” at the top."
+      }
     }
   },
   "b2b": {
