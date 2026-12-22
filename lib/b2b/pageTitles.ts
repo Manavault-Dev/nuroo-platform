@@ -44,10 +44,12 @@ const TITLES: Array<[path: string, title: Spec]> = [
 
   ['/b2b/courses', sidebar('courses')],
   ['/b2b/video-courses', text('Видеокурсы')],
-  ['/b2b/bookings', sidebar('bookings')],
+  // an administrator's page also holds the inquiries board, and the menu says so
+  ['/b2b/bookings', ({ isOrgAdmin }) => sidebar(isOrgAdmin ? 'bookingsAndLeads' : 'bookings')],
   ['/b2b/events', sidebar('events')],
   ['/b2b/branches', sidebar('branches')],
-  ['/b2b/leads', text('Заявки')],
+  // the old inquiries page now redirects to the bookings page
+  ['/b2b/leads', ({ isOrgAdmin }) => sidebar(isOrgAdmin ? 'bookingsAndLeads' : 'bookings')],
   ['/b2b/billing', sidebar('billing')],
   ['/b2b/invoices', sidebar('billing')],
   ['/b2b/integrations', sidebar('integrations')],
