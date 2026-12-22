@@ -3659,6 +3659,28 @@
         "family": {
           "feedTitle": "Feed with parents",
           "feedHint": "Specialist notes, homework and parent replies. A note marked for the parent shows in their app."
+        },
+        "invite": {
+          "title": "No parent connected yet",
+          "hint": "Get a link and send it to the parent. They open it on their phone and see the child in the Nuroo app.",
+          "get": "Get an invitation",
+          "readyTitle": "Invitation for the parent",
+          "readyHint": "Send the link to the parent: they open it on their phone and connect.",
+          "sendWhatsapp": "Send via WhatsApp",
+          "copy": "Copy link",
+          "copied": "Copied",
+          "copyManually": "Copy the link manually",
+          "shareMessage": "Hello! Join Nuroo to see {name}'s lessons and news: {url}",
+          "newLink": "Make a new link",
+          "newLinkHint": "The old link will stop working.",
+          "newConfirm": "Make a new link? The one you already sent will stop working.",
+          "reviewTitle": "The parent opened the link and needs approval",
+          "reviewHintAdmin": "The phone number did not match the one given. If this is the right parent, approve; otherwise reject.",
+          "reviewHintSpecialist": "The phone number did not match the one given. An administrator of the center can approve the connection.",
+          "approve": "Approve",
+          "reject": "Reject",
+          "failed": "Something went wrong. Please try again.",
+          "qrHint": "Or show the QR code: the parent only needs to point their camera at it."
         }
       }
     },

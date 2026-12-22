@@ -405,6 +405,10 @@ export default function ChildDetailPage() {
               childDetail={childDetail}
               t={t}
               formatShortDate={formatShortDate}
+              isAdmin={isAdmin}
+              onParentConnected={() =>
+                void apiClient.getChildDetail(orgId, childId).then(setChildDetail)
+              }
             />
           </div>
         )}

@@ -86,7 +86,7 @@ export const Analytics = {
       ...(params.count !== undefined ? { count: params.count } : {}),
     }),
   organizationParentInviteCreated: (params: {
-    source: 'add_child_modal' | 'invites_page' | 'file_import'
+    source: 'add_child_modal' | 'invites_page' | 'file_import' | 'child_profile'
     count?: number
   }) =>
     track('organization_parent_invite_created', {
