@@ -603,7 +603,11 @@
             "tooLong": "The text is longer than {max} characters. Shorten it and try again."
           },
           "listening": "Speak — I'm listening…"
-        }
+        },
+        "statsTotal": "<b>{total}</b> {total, plural, one {post} other {posts}}",
+        "statsMonth": "<b>{count}</b> this month",
+        "statsMonthNone": "No posts yet this month",
+        "statsArchive": "In the archive: <b>{count}</b>"
       },
       "dashboard": {
         "viewAll": "View all →",

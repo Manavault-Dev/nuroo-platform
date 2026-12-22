@@ -83,7 +83,8 @@ describe('API client, split by area', () => {
     // plus the 2 of writing help for posts (dictate, make professional),
     // plus 1 for why booking is on or off (booking setup),
     // plus 1 for marking months paid before the system (past payments),
-    expect(names.size).toBe(290)
+    // plus 1 for the post counts over the news feed
+    expect(names.size).toBe(291)
   })
 
   it('a client made with its own address keeps that address', () => {

@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { orgPostsRoute } from './orgPosts.routes.js'
 import { orgPostsArchiveRoute } from './orgPosts.archiveRoutes.js'
+import { orgPostsStatsRoute } from './orgPosts.statsRoutes.js'
 import { parentFeedRoute } from './parentFeed.routes.js'
 import { orgPostsMediaRoute } from './orgPosts.mediaRoutes.js'
 import { orgPostsVideoRoute } from './orgPosts.videoRoutes.js'
@@ -14,6 +15,7 @@ import { orgPostsWritingRoute } from './orgPosts.writingRoutes.js'
 export const orgPostsDomain: FastifyPluginAsync = async (fastify) => {
   await fastify.register(orgPostsRoute)
   await fastify.register(orgPostsArchiveRoute)
+  await fastify.register(orgPostsStatsRoute)
   await fastify.register(orgPostsMediaRoute)
   await fastify.register(orgPostsVideoRoute)
   await fastify.register(parentFeedRoute)

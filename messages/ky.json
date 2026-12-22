@@ -603,7 +603,11 @@
             "tooLong": "Текст {max} белгиден узун. Аны кыскартып, кайра аракет кылыңыз."
           },
           "listening": "Сүйлөңүз — угуп жатам…"
-        }
+        },
+        "statsTotal": "<b>{total}</b> жарыялоо",
+        "statsMonth": "бул айда <b>{count}</b>",
+        "statsMonthNone": "Бул айда азырынча жарыялоо жок",
+        "statsArchive": "Архивде: <b>{count}</b>"
       },
       "dashboard": {
         "viewAll": "Баарын көрүү →",

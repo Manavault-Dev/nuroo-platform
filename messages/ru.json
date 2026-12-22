@@ -603,7 +603,11 @@
             "tooLong": "Текст длиннее {max} знаков. Сократите его — и оформим."
           },
           "listening": "Говорите — я слушаю…"
-        }
+        },
+        "statsTotal": "<b>{total}</b> {total, plural, one {публикация} few {публикации} many {публикаций} other {публикации}}",
+        "statsMonth": "<b>{count}</b> в этом месяце",
+        "statsMonthNone": "В этом месяце пока нет публикаций",
+        "statsArchive": "В архиве: <b>{count}</b>"
       },
       "dashboard": {
         "viewAll": "Смотреть всех →",
