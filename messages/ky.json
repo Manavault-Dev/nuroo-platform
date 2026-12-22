@@ -2,7 +2,7 @@
   "landing": {
     "nav": {
       "features": "Мүмкүнчүлүктөр",
-      "howItWorks": "Иштелиши",
+      "howItWorks": "Кантип баштоо",
       "forProfessionals": "Адистер",
       "pricing": "Баалоо",
       "help": "Жардам",
@@ -12,7 +12,11 @@
       "downloadApp": "Жүктөө",
       "forProfessionalsLabel": "Адистер",
       "marketplace": "Адис издөө",
-      "createAccount": "Аккаунт түзүү"
+      "createAccount": "Аккаунт түзүү",
+      "forParents": "Ата-энелерге",
+      "connect": "Туташуу",
+      "forCentres": "Адистерге",
+      "faq": "Суроолор"
     },
     "pricing": {
       "badge": "Жөнөкөй баалоо",
@@ -160,9 +164,9 @@
       "mascotSpeech": "Ар кадамда жардамчыңыз"
     },
     "footer": {
-      "tagline": "Атайын муктаждыктары бар балдар үчүн ИИ колдоосу",
+      "tagline": "Балдар борборлору жана ата-энелер үчүн",
       "features": "Мүмкүнчүлүктөр",
-      "howItWorks": "Иштелиши",
+      "howItWorks": "Кантип баштоо",
       "forProfessionals": "Адистер",
       "pricing": "Баалоо",
       "help": "Жардам",

@@ -2,7 +2,7 @@
   "landing": {
     "nav": {
       "features": "Features",
-      "howItWorks": "How it works",
+      "howItWorks": "How to start",
       "forProfessionals": "Professionals",
       "pricing": "Pricing",
       "help": "Help",
@@ -12,7 +12,11 @@
       "downloadApp": "Download",
       "forProfessionalsLabel": "Professionals",
       "marketplace": "Find a Specialist",
-      "createAccount": "Create account"
+      "createAccount": "Create account",
+      "forParents": "For parents",
+      "connect": "Connect",
+      "forCentres": "For specialists",
+      "faq": "FAQ"
     },
     "pricing": {
       "badge": "Simple pricing",
@@ -160,9 +164,9 @@
       "mascotSpeech": "Your companion at every step"
     },
     "footer": {
-      "tagline": "AI support for children with special needs",
+      "tagline": "For children’s centres and parents",
       "features": "Features",
-      "howItWorks": "How it works",
+      "howItWorks": "How to start",
       "forProfessionals": "Professionals",
       "pricing": "Pricing",
       "help": "Help",

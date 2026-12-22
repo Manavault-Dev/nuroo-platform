@@ -24,9 +24,8 @@ export function Footer() {
   ]
 
   const navLinks = [
-    { href: '#platform-section', labelKey: 'features' as const },
-    { href: '#solution-section', labelKey: 'howItWorks' as const },
-    { href: '#platform-section', labelKey: 'forProfessionals' as const },
+    { href: '#features', labelKey: 'features' as const },
+    { href: '#start', labelKey: 'howItWorks' as const },
     { href: '/help', labelKey: 'help' as const },
     { href: '/privacy', labelKey: 'privacy' as const },
     {
@@ -38,7 +37,7 @@ export function Footer() {
   ]
 
   return (
-    <footer className="bg-primary-600 text-white relative min-w-0 overflow-x-hidden">
+    <footer className="bg-[#14241f] text-white relative min-w-0 overflow-x-hidden">
       {showScrollTop && (
         <button
           onClick={scrollToTop}

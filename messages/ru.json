@@ -2,7 +2,7 @@
   "landing": {
     "nav": {
       "features": "Возможности",
-      "howItWorks": "Как работает",
+      "howItWorks": "Как начать",
       "forProfessionals": "Специалистам",
       "pricing": "Тарифы",
       "help": "Помощь",
@@ -12,7 +12,11 @@
       "downloadApp": "Скачать",
       "forProfessionalsLabel": "Специалистам",
       "createAccount": "Создать аккаунт",
-      "marketplace": "Найти специалиста"
+      "marketplace": "Найти специалиста",
+      "forParents": "Для родителей",
+      "connect": "Подключение",
+      "forCentres": "Для специалистов",
+      "faq": "Вопросы"
     },
     "pricing": {
       "badge": "Простые тарифы",
@@ -160,9 +164,9 @@
       "mascotSpeech": "Ваш помощник на каждом этапе"
     },
     "footer": {
-      "tagline": "ИИ-поддержка для детей с особыми потребностями",
+      "tagline": "Для детских центров и родителей",
       "features": "Возможности",
-      "howItWorks": "Как работает",
+      "howItWorks": "Как начать",
       "forProfessionals": "Специалистам",
       "pricing": "Тарифы",
       "help": "Помощь",
