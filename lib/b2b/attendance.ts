@@ -1,23 +1,38 @@
 /**
- * The small rules of the attendance screen. Everyone counts as present until someone says
- * otherwise, so a teacher only touches the few children who are not there. Pure: no screen,
- * no network.
+ * The small rules of the attendance screen. A child nobody has marked is "not marked": that is
+ * not the same as present, it counts nowhere. A teacher taps "everyone is here" once and then
+ * the few who are not. Pure: no screen, no network.
  */
 import type { AttendanceChild, AttendanceGroup, DayStatus, ShownDayStatus } from './api'
 
-/** What a child counts as on screen: nothing saved yet means present. */
-export type Mark = DayStatus | 'vacation'
+/** What a child shows as on screen: nothing saved yet means "not marked". */
+export type Mark = DayStatus | 'vacation' | 'none'
 
-export const effective = (status: ShownDayStatus): Mark => status ?? 'present'
+export const effective = (status: ShownDayStatus): Mark => status ?? 'none'
+
+/** What a tap can lead to: a status, or "not marked" again. */
+export type TapMark = DayStatus | 'none'
 
 /**
- * One tap on a child. Present becomes absent (the common case: one tap), absent becomes late,
- * late goes back to present; a child on vacation who turned up is simply present.
+ * One tap on a child. Not marked becomes present, present becomes absent (after "everyone is
+ * here" this is the one tap that matters), absent becomes late, late goes back to not marked;
+ * a child on vacation who turned up is simply present.
  */
-export function nextMark(mark: Mark): DayStatus {
+export function nextMark(mark: Mark): TapMark {
+  if (mark === 'none') return 'present'
   if (mark === 'present') return 'absent'
   if (mark === 'absent') return 'late'
+  if (mark === 'late') return 'none'
   return 'present'
+}
+
+/** "Everyone is here": every child still not marked becomes present; the rest stay as they are. */
+export function markAllPresent(children: AttendanceChild[], marks: Marks): Marks {
+  const next: Marks = { ...marks }
+  for (const c of children) {
+    if ((marks[c.childId] ?? effective(c.status)) === 'none') next[c.childId] = 'present'
+  }
+  return next
 }
 
 export type Marks = Record<string, Mark>
@@ -26,7 +41,7 @@ export const marksOf = (children: AttendanceChild[]): Marks =>
   Object.fromEntries(children.map((c) => [c.childId, effective(c.status)]))
 
 export function countMarks(children: AttendanceChild[], marks: Marks) {
-  const counts = { present: 0, absent: 0, late: 0, vacation: 0 }
+  const counts = { present: 0, absent: 0, late: 0, vacation: 0, none: 0 }
   for (const c of children) counts[marks[c.childId] ?? effective(c.status)] += 1
   return counts
 }
@@ -37,34 +52,40 @@ export function isChanged(children: AttendanceChild[], marks: Marks): boolean {
 }
 
 /**
- * What to save for a group: every child with the status shown, except children who are on
- * vacation and still are — their days are not marked at all.
+ * What to save for a group: every child with the status shown. Left out: children on vacation
+ * who still are (their days are not marked at all) and children who were not marked and still are
+ * (there is nothing to write). A mark taken back is sent as `none`, so the server drops it.
  */
 export function entriesToSave(
   children: AttendanceChild[],
   marks: Marks
-): Array<{ childId: string; status: DayStatus }> {
-  const entries: Array<{ childId: string; status: DayStatus }> = []
+): Array<{ childId: string; status: TapMark }> {
+  const entries: Array<{ childId: string; status: TapMark }> = []
   for (const c of children) {
     const mark = marks[c.childId] ?? effective(c.status)
-    if (mark !== 'vacation') entries.push({ childId: c.childId, status: mark })
+    if (mark === 'vacation') continue
+    if (mark === 'none' && effective(c.status) === 'none') continue
+    entries.push({ childId: c.childId, status: mark })
   }
   return entries
 }
 
 /**
- * Where a group stands today: no children to mark, not marked yet, marked, or marked and
- * changed since (taps not saved).
+ * Where a group stands today: no children to mark, not marked yet, marked, marked and changed
+ * since (taps not saved), or saved with some children still not marked.
  */
-export type GroupState = 'empty' | 'todo' | 'changed' | 'done'
+export type GroupState = 'empty' | 'todo' | 'changed' | 'partial' | 'done'
 
 export function groupState(group: AttendanceGroup, marks: Marks): GroupState {
   if (group.children.length === 0) return 'empty'
   if (isChanged(group.children, marks)) return 'changed'
-  return group.markedAt ? 'done' : 'todo'
+  if (!group.markedAt) return 'todo'
+  const unmarked = group.children.some((c) => (marks[c.childId] ?? effective(c.status)) === 'none')
+  return unmarked ? 'partial' : 'done'
 }
 
-const waiting = (state: GroupState) => state === 'todo' || state === 'changed'
+const waiting = (state: GroupState) =>
+  state === 'todo' || state === 'changed' || state === 'partial'
 
 /**
  * The group to show when the day opens: the first one still waiting to be marked, else the

@@ -6,7 +6,7 @@ import { readBody } from '../expenses/expenseHttp.js'
 import { checkOrgHasFeature } from '../payments/planLimits.js'
 import { isDay, todayInOrgTime } from '../payments/invoiceReport.js'
 import { notifyAbsence } from './absenceNotify.js'
-import { loadAttendanceBoard, saveAttendanceDay, type DayStatus } from './attendanceBoard.js'
+import { loadAttendanceBoard, saveAttendanceDay, type SaveStatus } from './attendanceBoard.js'
 
 const errorSchema = {
   type: 'object',
@@ -32,7 +32,7 @@ const saveSchema = z
         z
           .object({
             childId: z.string().min(1).max(128),
-            status: z.enum(['present', 'absent', 'late']),
+            status: z.enum(['present', 'absent', 'late', 'none']),
           })
           .strict()
       )
@@ -48,7 +48,7 @@ export const attendanceBoardRoutes: FastifyPluginAsync = async (fastify) => {
     {
       schema: {
         tags: ['Attendance'],
-        summary: 'The groups of a day with each child present, absent, late or away',
+        summary: 'The groups of a day with each child present, absent, late, away or not marked',
         params: orgParams,
         response: { 400: errorSchema, 401: errorSchema, 403: errorSchema },
       },
@@ -90,7 +90,7 @@ export const attendanceBoardRoutes: FastifyPluginAsync = async (fastify) => {
       config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
       schema: {
         tags: ['Attendance'],
-        summary: 'Save the attendance of many children for one day',
+        summary: 'Save the attendance of many children for one day (status none takes a mark back)',
         params: orgParams,
         response: { 400: errorSchema, 401: errorSchema, 403: errorSchema },
       },
@@ -122,7 +122,7 @@ export const attendanceBoardRoutes: FastifyPluginAsync = async (fastify) => {
         member,
         memberBranchScope(member),
         body.date,
-        body.entries as Array<{ childId: string; status: DayStatus }>
+        body.entries as Array<{ childId: string; status: SaveStatus }>
       )
       if (result.ok === false) {
         return reply.code(403).send({

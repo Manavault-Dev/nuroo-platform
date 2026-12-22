@@ -184,6 +184,34 @@ describe('attendance by group', () => {
       })
     })
 
+    it('takes a mark back with "none": the child is not marked again, not present either', async () => {
+      store.set('organizations/o1/attendance/2026-12-05_a', {
+        childId: 'a',
+        date: '2026-12-05',
+        status: 'present',
+      })
+      const res = await save({
+        date: '2026-12-05',
+        entries: [
+          { childId: 'a', status: 'none' },
+          { childId: 'b', status: 'absent' },
+        ],
+      })
+      expect(res.json()).toEqual({ ok: true, saved: 1 })
+      expect(store.get('organizations/o1/attendance/2026-12-05_a')).toBeUndefined()
+      const g = (await board()).groups[0]
+      expect(g.children.map((c: { status: string | null }) => c.status)).toEqual([null, 'absent'])
+    })
+
+    it('writes nothing for a child who was never marked and is still not', async () => {
+      const res = await save({
+        date: '2026-12-05',
+        entries: [{ childId: 'c', status: 'none' }],
+      })
+      expect(res.json()).toEqual({ ok: true, saved: 0 })
+      expect(store.get('organizations/o1/attendance/2026-12-05_c')).toBeUndefined()
+    })
+
     it('can fix an earlier day but not a day that has not come', async () => {
       const entries = [{ childId: 'a', status: 'absent' }]
       expect((await save({ date: '2026-12-01', entries })).statusCode).toBe(200)

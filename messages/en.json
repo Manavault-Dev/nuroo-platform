@@ -358,6 +358,7 @@
       "brandSettings": "Brand Settings",
       "courses": "Courses",
       "bookings": "Bookings",
+      "bookingsAndLeads": "Bookings & requests",
       "closeMenu": "Close menu",
       "switchCenter": "Switch center",
       "poweredBy": "Powered by",
@@ -602,7 +603,11 @@
             "tooLong": "The text is longer than {max} characters. Shorten it and try again."
           },
           "listening": "Speak — I'm listening…"
-        }
+        },
+        "statsTotal": "<b>{total}</b> {total, plural, one {post} other {posts}}",
+        "statsMonth": "<b>{count}</b> this month",
+        "statsMonthNone": "No posts yet this month",
+        "statsArchive": "In the archive: <b>{count}</b>"
       },
       "dashboard": {
         "viewAll": "View all →",
@@ -701,6 +706,7 @@
         "subtitleSchedule": "schedule",
         "subtitleSuffix": "so clients can book through the marketplace",
         "tabBookings": "Bookings",
+        "tabLeads": "Requests",
         "tabServices": "Services",
         "tabSchedule": "Schedule",
         "filterAll": "All",
@@ -814,7 +820,90 @@
         "openAll": "Open all",
         "noSlots": "No slots",
         "paymentPending": "Awaiting payment",
-        "paymentPaid": "Paid"
+        "paymentPaid": "Paid",
+        "reasonPaymentExpired": "Payment was not received within 24 hours"
+      },
+      "bookingSetup": {
+        "offTitle": "Booking is off for now",
+        "offHint": "Parents cannot book yet. Do these in order, starting with the first.",
+        "profileTitle": "Complete your profile",
+        "profileHint": "Parents pick who to go to by the description, photo and contacts.",
+        "field": {
+          "description": "description",
+          "city": "city",
+          "address": "address",
+          "contact": "phone or WhatsApp",
+          "logo": "logo",
+          "categories": "areas of work",
+          "profile": "profile not created",
+          "fullName": "name",
+          "specialization": "specialization",
+          "bio": "about",
+          "avatar": "photo"
+        },
+        "item": {
+          "noActiveSpecialist": {
+            "title": "Add a specialist to the team",
+            "detail": "A booking is made with a specific person.",
+            "action": "Open team",
+            "short": "Team"
+          },
+          "noService": {
+            "title": "Add a service",
+            "detail": "Its name, how long it lasts and the price.",
+            "action": "Add a service",
+            "short": "Services"
+          },
+          "serviceOwnersRemoved": {
+            "title": "Add services for people who work now",
+            "detail": "The old services ({count}) belong to people no longer on the team, so they are hidden.",
+            "action": "Add services",
+            "short": "Services"
+          },
+          "noSchedule": {
+            "title": "Set working hours",
+            "detail": "The days and times a specialist sees clients.",
+            "action": "Set hours",
+            "short": "Schedule"
+          },
+          "scheduleOwnersRemoved": {
+            "title": "Set working hours for people who work now",
+            "detail": "The old schedule ({count}) stayed with people removed from the team.",
+            "action": "Set hours",
+            "short": "Schedule"
+          },
+          "noOpenSlot": {
+            "title": "Open some free time",
+            "detail": "Everything in the next 30 days is booked or closed.",
+            "action": "Set hours",
+            "short": "Schedule"
+          },
+          "notPublic": {
+            "title": "Show the centre in the catalogue",
+            "detail": "For now parents cannot find the centre.",
+            "action": "Turn on",
+            "short": "Catalogue listing"
+          },
+          "orgProfile": {
+            "title": "Complete the centre profile",
+            "detail": "Missing: {fields}.",
+            "action": "Fill in",
+            "short": "Centre profile"
+          },
+          "specialistProfiles": {
+            "title": "Ask specialists to complete their profile",
+            "detail": "Not done: {count}. Without a profile parents cannot see the specialist.",
+            "action": "Open team",
+            "short": "Specialist profiles"
+          },
+          "myProfile": {
+            "title": "Complete your profile",
+            "detail": "Missing: {fields}. Without it parents cannot see you.",
+            "action": "Fill in",
+            "short": "My profile"
+          }
+        },
+        "later": "Next: {list}."
       },
       "children": {
         "title": "Your children",
@@ -1458,7 +1547,43 @@
         "deleteOrgDescription": "The organization will be permanently deleted. This is only possible if it has no children, bookings, or other team members.",
         "deleteOrgConfirm": "Delete permanently",
         "deleteOrgCancel": "Cancel",
-        "deleteOrgError": "Failed to delete the organization."
+        "deleteOrgError": "Failed to delete the organization.",
+        "checklist": {
+          "hidden": {
+            "title": "Parents can't see you yet",
+            "hint": "Your organization is not in the catalog. Fill in the profile and switch it on, and parents will be able to find you and book."
+          },
+          "live": {
+            "title": "You're in the catalog, profile complete",
+            "hint": "Parents find you on the marketplace and see full information."
+          },
+          "liveThin": {
+            "title": "You're in the catalog, but the profile is incomplete",
+            "hint": "The fuller the profile, the more often parents choose the centre. Almost there."
+          },
+          "progress": "{done} of {total} filled in",
+          "item": {
+            "categories": "Services",
+            "city": "City",
+            "address": "Address",
+            "contact": "Phone or WhatsApp",
+            "logo": "Logo",
+            "description": "Description"
+          },
+          "add": {
+            "categories": "Choose services",
+            "city": "Add the city",
+            "address": "Add the address",
+            "contact": "Add phone or WhatsApp",
+            "logo": "Add a logo",
+            "description": "Write a description"
+          },
+          "show": "Show on the marketplace",
+          "hide": "Hide from the catalog",
+          "saveShow": "Save and show",
+          "saveHide": "Save and hide",
+          "undo": "Cancel"
+        }
       },
       "team": {
         "title": "Members",
@@ -1478,6 +1603,7 @@
         "makeSpecialist": "Make Specialist",
         "removeFromOrg": "Remove from organization",
         "removeConfirm": "Remove this member from the organization?",
+        "removeConfirmWithServices": "This member owns booking services ({count}). After removal they stop being bookable. Remove from the organization?",
         "failedRemove": "Failed to remove member",
         "failedUpdateRole": "Failed to update role",
         "unnamedMember": "Name not set",
@@ -2547,7 +2673,11 @@
             "amountInvalid": "Enter an amount above zero with at most two decimals",
             "failed": "Could not save",
             "bulkTitle": "Amount for everyone without a plan",
-            "bulkSubtitle": "Children without a plan: {count}"
+            "bulkSubtitle": "Children without a plan: {count}",
+            "from": "Charge from",
+            "fromHintAdmission": "By default the month the child was admitted ({month}). Debt is counted from it.",
+            "fromHintNoAdmission": "The admission date is not set, so by default it is this month. Set the admission date in the Summary to charge from it.",
+            "fromPastWarning": "The months from the one chosen up to now will appear as debt at once. Mark what was already paid afterwards with “Mark paid months”."
           },
           "adjustModal": {
             "title": "Amount for {month}",
@@ -2577,7 +2707,8 @@
             "failed": "Could not load.",
             "retry": "Retry",
             "paidOf": "Paid {paid} of {amount}",
-            "add": "Add a charge"
+            "add": "Add a charge",
+            "markPast": "Enter past payments"
           },
           "chargeModal": {
             "title": "Extra charge",
@@ -3245,20 +3376,22 @@
             "sick": "Ill",
             "freeze": "Frozen"
           },
-          "until": "{reason} until {date}"
+          "until": "{reason} until {date}",
+          "none": "Not marked"
         },
         "count": {
           "present": "Present: {count}",
           "absent": "Absent: {count}",
           "late": "Late: {count}",
-          "vacation": "Away: {count}"
+          "vacation": "Away: {count}",
+          "none": "Not marked: {count}"
         },
         "prevDay": "Previous day",
         "nextDay": "Next day",
         "today": "Today",
         "noGroup": "No group",
         "groupDone": "Marked",
-        "hint": "Everyone counts as present. Tap the children who are not here, then save the group.",
+        "hint": "Tap “Everyone is here”, then the children who are not, and save the group. A child nobody marked is not counted at all.",
         "tapTo": "Tap: {next}",
         "emptyTitle": "No children yet",
         "emptyHint": "Create a group in Groups or add children — they will show up here.",
@@ -3298,8 +3431,11 @@
         "state": {
           "todo": "Not marked",
           "changed": "Not saved",
-          "empty": "No children"
-        }
+          "empty": "No children",
+          "partial": "Not everyone marked"
+        },
+        "allPresent": "Everyone is here ({count})",
+        "unmarkedNote": "Not marked: {count}. They will not count in attendance."
       },
       "childProfile": {
         "tabs": {
@@ -3383,6 +3519,24 @@
             "failed": "Failed",
             "expired": "Expired",
             "canceled": "Canceled"
+          },
+          "past": {
+            "button": "Enter past payments",
+            "open": "Enter past payments",
+            "title": "Enter past payments",
+            "hint": "Tick the months the child already paid. The parent is not notified.",
+            "usual": "Amount per month (KGS)",
+            "pickAll": "Select all",
+            "clearAll": "Clear all",
+            "paid": "Paid",
+            "earlier": "Show another year back",
+            "empty": "There are no past months yet.",
+            "method": "Paid by",
+            "save": "Record as paid: {count} · {amount}",
+            "saveEmpty": "Tick the months",
+            "cancel": "Cancel",
+            "amountInvalid": "Enter an amount above zero with at most two decimals",
+            "failed": "Could not save. Please try again."
           }
         },
         "attendance": {
@@ -3505,6 +3659,28 @@
         "family": {
           "feedTitle": "Feed with parents",
           "feedHint": "Specialist notes, homework and parent replies. A note marked for the parent shows in their app."
+        },
+        "invite": {
+          "title": "No parent connected yet",
+          "hint": "Get a link and send it to the parent. They open it on their phone and see the child in the Nuroo app.",
+          "get": "Get an invitation",
+          "readyTitle": "Invitation for the parent",
+          "readyHint": "Send the link to the parent: they open it on their phone and connect.",
+          "sendWhatsapp": "Send via WhatsApp",
+          "copy": "Copy link",
+          "copied": "Copied",
+          "copyManually": "Copy the link manually",
+          "shareMessage": "Hello! Join Nuroo to see {name}'s lessons and news: {url}",
+          "newLink": "Make a new link",
+          "newLinkHint": "The old link will stop working.",
+          "newConfirm": "Make a new link? The one you already sent will stop working.",
+          "reviewTitle": "The parent opened the link and needs approval",
+          "reviewHintAdmin": "The phone number did not match the one given. If this is the right parent, approve; otherwise reject.",
+          "reviewHintSpecialist": "The phone number did not match the one given. An administrator of the center can approve the connection.",
+          "approve": "Approve",
+          "reject": "Reject",
+          "failed": "Something went wrong. Please try again.",
+          "qrHint": "Or show the QR code: the parent only needs to point their camera at it."
         }
       }
     },

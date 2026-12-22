@@ -96,6 +96,23 @@ export interface OrgPostPage {
   nextCursor: string | null
 }
 
+/** The numbers over the feed: what the centre has published (`GET /orgs/:orgId/posts/stats`). */
+export interface OrgPostStats {
+  feed: { total: number; thisMonth: number; byType: Record<OrgPostType, number> }
+  archive: { total: number }
+}
+
+/** The first moment of the viewer's own current month, as the server wants it. */
+export function monthStartIso(now: Date = new Date()): string {
+  return new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
+}
+
+/** The number to show on a filter chip: how many posts of that kind the feed holds. */
+export function chipCount(stats: OrgPostStats | null, filter: PostTypeFilter): number | null {
+  if (!stats) return null
+  return filter === 'all' ? stats.feed.total : stats.feed.byType[filter]
+}
+
 export interface CreateOrgPostInput {
   type: OrgPostType
   title?: string

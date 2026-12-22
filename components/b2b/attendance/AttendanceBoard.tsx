@@ -12,6 +12,7 @@ import {
   effective,
   entriesToSave,
   firstGroupToShow,
+  markAllPresent,
   marksOf,
   nextGroupToMark,
   nextMark,
@@ -25,8 +26,8 @@ import { useAttendanceBoard } from './useAttendanceBoard'
 import { VacationModal } from './VacationModal'
 
 /**
- * The attendance of a day. Everyone starts as present: a teacher taps the few who are not there
- * and presses one button. On a computer the groups are listed on the left and the picked group's
+ * The attendance of a day. A child nobody has marked is "not marked", which counts nowhere: a
+ * teacher presses "everyone is here", taps the few who are not and presses save. On a computer the groups are listed on the left and the picked group's
  * children are on the right; on a phone the groups fold into one list, one open at a time.
  * Saving a group moves on to the next one still waiting.
  */
@@ -86,6 +87,8 @@ export function AttendanceBoard({ orgId }: { orgId: string }) {
       ...m,
       [child.childId]: nextMark(m[child.childId] ?? effective(child.status)),
     }))
+
+  const allPresent = (group: AttendanceGroup) => setMarks((m) => markAllPresent(group.children, m))
 
   const save = async (group: AttendanceGroup) => {
     const entries = entriesToSave(group.children, marks)
@@ -188,6 +191,7 @@ export function AttendanceBoard({ orgId }: { orgId: string }) {
               savingKey={savingKey}
               justSavedKey={justSavedKey}
               onTap={tap}
+              onAllPresent={allPresent}
               onSave={(group) => void save(group)}
               onVacation={setVacationFor}
             />
@@ -210,6 +214,7 @@ export function AttendanceBoard({ orgId }: { orgId: string }) {
                 saving={savingKey === shown.key}
                 justSaved={justSavedKey === shown.key}
                 onTap={tap}
+                onAllPresent={() => allPresent(shown)}
                 onSave={() => void save(shown)}
                 onVacation={setVacationFor}
               />

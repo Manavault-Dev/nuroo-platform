@@ -17,7 +17,10 @@ import {
   type AudienceChild,
   type AudienceGroup,
   type CreateOrgPostInput,
+  chipCount,
+  monthStartIso,
   type OrgPost,
+  type OrgPostStats,
   type PostTypeFilter,
 } from '@/lib/b2b/orgPosts'
 import { PAGE_SIZE, VIEW_KEY, type Section, View } from './newsHelpers'
@@ -98,6 +101,20 @@ export function useNewsPage() {
       setLoading(false)
     }
   }, [orgId, archived])
+
+  // The numbers over the feed come from the server: the page holds only the first posts.
+  const [stats, setStats] = useState<OrgPostStats | null>(null)
+  const loadStats = useCallback(async () => {
+    if (!orgId) return
+    try {
+      setStats(await apiClient.getOrgPostStats(orgId, monthStartIso()))
+    } catch {
+      /* the numbers are a nicety: the feed works without them */
+    }
+  }, [orgId])
+  useEffect(() => {
+    void loadStats()
+  }, [loadStats])
 
   const chooseSection = (next: Section) => {
     if (next === section) return
@@ -213,6 +230,7 @@ export function useNewsPage() {
         return [...prev.slice(0, at), created, ...prev.slice(at)]
       })
     }
+    void loadStats()
     show(t('toastPublished'), 'success')
     Analytics.orgPostPublished({ postType: created.type, audienceType: created.audienceType })
   }
@@ -236,6 +254,7 @@ export function useNewsPage() {
       await apiClient.deleteOrgPost(orgId, post.id)
       setPosts((prev) => prev.filter((p) => p.id !== post.id))
       setOpenId((current) => (current === post.id ? null : current))
+      void loadStats()
       show(t('toastDeleted'), 'success')
       Analytics.orgPostDeleted()
     } catch (e) {
@@ -258,6 +277,7 @@ export function useNewsPage() {
         'success'
       )
       await loadFirstPage()
+      void loadStats()
     } catch (e) {
       failed(e)
     }
@@ -270,6 +290,7 @@ export function useNewsPage() {
       const updated = await apiClient.setOrgPostArchived(orgId, post.id, toArchive)
       setPosts((prev) => prev.filter((p) => p.id !== post.id))
       setOpenId((current) => (current === post.id ? null : current))
+      void loadStats()
       show(
         toArchive
           ? t('toastArchived')
@@ -371,12 +392,14 @@ export function useNewsPage() {
     />
   )
 
-  const chips: Array<{ key: PostTypeFilter; label: string }> = [
-    { key: 'all', label: t('filterAll') },
-    { key: 'announcement', label: t('typeAnnouncement') },
-    { key: 'activity_update', label: t('typeActivity') },
-    { key: 'child_update', label: t('typeChild') },
-  ]
+  const chips: Array<{ key: PostTypeFilter; label: string; count: number | null }> = (
+    [
+      { key: 'all', label: t('filterAll') },
+      { key: 'announcement', label: t('typeAnnouncement') },
+      { key: 'activity_update', label: t('typeActivity') },
+      { key: 'child_update', label: t('typeChild') },
+    ] as const
+  ).map((chip) => ({ ...chip, count: archived ? null : chipCount(stats, chip.key) }))
 
   return {
     t,
@@ -435,6 +458,7 @@ export function useNewsPage() {
     handleDelete,
     renderCard,
     chips,
+    stats,
   }
 }
 

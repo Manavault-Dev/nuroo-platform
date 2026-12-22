@@ -2,7 +2,12 @@
  * Where expenses live, and the few reads and writes the routes share.
  */
 import type { Firestore } from 'firebase-admin/firestore'
-import { docToCategory, PRESET_CATEGORIES, type CategoryDoc } from './expenseModel.js'
+import {
+  CATEGORY_LIST_VERSION,
+  docToCategory,
+  PRESET_CATEGORIES,
+  type CategoryDoc,
+} from './expenseModel.js'
 
 export const EXPENSES = (orgId: string) => `organizations/${orgId}/expenses`
 export const RECURRING = (orgId: string) => `organizations/${orgId}/recurringExpenses`
@@ -13,16 +18,37 @@ const SEED_MARKER = (orgId: string) => `organizations/${orgId}/expenseSettings/c
  * Give the organization its starting categories the first time it asks for them. A marker
  * says it was done, so an organization that archives them all is not given them again.
  * The categories' ids are fixed, so two first requests at once cannot make two of each.
+ *
+ * When the list later grows (a new preset with a higher `since`), an organization set up
+ * before gets just the new ones, once, and the marker moves to the new version.
  */
 export async function ensureCategories(db: Firestore, orgId: string): Promise<void> {
   const marker = db.doc(SEED_MARKER(orgId))
-  if ((await marker.get()).exists) return
+  const seen = await marker.get()
+  if (seen.exists && Number(seen.data()?.version ?? 1) >= CATEGORY_LIST_VERSION) return
 
   await db.runTransaction(async (tx) => {
-    if ((await tx.get(marker)).exists) return
+    const current = await tx.get(marker)
+    const doneVersion = current.exists ? Number(current.data()?.version ?? 1) : 0
+    if (doneVersion >= CATEGORY_LIST_VERSION) return
+    // Read before writing: a transaction may not read after its first write.
+    const wanted = PRESET_CATEGORIES.map((preset, index) => ({ preset, index })).filter(
+      ({ preset }) => (preset.since ?? 1) > doneVersion
+    )
+    const refs = wanted.map(({ preset }) => db.doc(`${CATEGORIES(orgId)}/${preset.key}`))
+    const existing = await Promise.all(refs.map((ref) => tx.get(ref)))
+    // someone may already have made "Вывоз мусора" by hand: do not add a second one
+    const names = new Set(
+      (await tx.get(db.collection(CATEGORIES(orgId)))).docs.map((d) =>
+        String(d.data().name ?? '')
+          .trim()
+          .toLowerCase()
+      )
+    )
     const now = new Date()
-    PRESET_CATEGORIES.forEach((preset, index) => {
-      tx.set(db.doc(`${CATEGORIES(orgId)}/${preset.key}`), {
+    wanted.forEach(({ preset, index }, i) => {
+      if (existing[i].exists || names.has(preset.name.trim().toLowerCase())) return
+      tx.set(refs[i], {
         name: preset.name,
         color: preset.color,
         kind: preset.kind,
@@ -35,7 +61,13 @@ export async function ensureCategories(db: Firestore, orgId: string): Promise<vo
         updatedAt: now,
       })
     })
-    tx.set(marker, { seededAt: now, version: 1 })
+    tx.set(
+      marker,
+      current.exists
+        ? { version: CATEGORY_LIST_VERSION, updatedAt: now }
+        : { seededAt: now, version: CATEGORY_LIST_VERSION },
+      { merge: true }
+    )
   })
 }
 

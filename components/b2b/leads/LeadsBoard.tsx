@@ -18,7 +18,8 @@ import { LeadCard } from '@/components/b2b/leads/LeadCard'
 import { LeadModal } from '@/components/b2b/leads/LeadModal'
 import { NewLeadModal } from '@/components/b2b/leads/NewLeadModal'
 
-export function LeadsBoard() {
+/** `embedded`: shown inside another page (a tab), which already has the page padding. */
+export function LeadsBoard({ embedded = false }: { embedded?: boolean }) {
   const t = useTranslations('b2b.pages.leads') as LeadsT
   const { orgId, isAdmin, isLoading } = usePageAuth()
   const { alert } = useAlert()
@@ -147,7 +148,7 @@ export function LeadsBoard() {
   if (isLoading || loading) return <PageSpinner />
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
+    <div className={embedded ? '' : 'p-4 sm:p-6 lg:p-8'}>
       {isAdmin && (
         <div className="mb-6 flex justify-end">
           <button

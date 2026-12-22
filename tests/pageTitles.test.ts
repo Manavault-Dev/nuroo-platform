@@ -17,11 +17,18 @@ describe('the title in the top bar', () => {
   it('names the sections the menu has, as the menu does', () => {
     expect(resolvePageTitle('/b2b/children', admin)).toEqual({ source: 'header', key: 'children' })
     expect(resolvePageTitle('/b2b/news', admin)).toEqual({ source: 'header', key: 'news' })
-    expect(resolvePageTitle('/b2b/bookings', admin)).toEqual({ source: 'sidebar', key: 'bookings' })
+    expect(resolvePageTitle('/b2b/bookings', admin)).toEqual({
+      source: 'sidebar',
+      key: 'bookingsAndLeads',
+    })
+    expect(resolvePageTitle('/b2b/bookings', staff)).toEqual({ source: 'sidebar', key: 'bookings' })
     expect(resolvePageTitle('/b2b/branches', admin)).toEqual({ source: 'sidebar', key: 'branches' })
     expect(resolvePageTitle('/b2b/events', admin)).toEqual({ source: 'sidebar', key: 'events' })
     expect(resolvePageTitle('/b2b/courses', admin)).toEqual({ source: 'sidebar', key: 'courses' })
-    expect(resolvePageTitle('/b2b/leads', admin)).toEqual({ source: 'text', text: 'Заявки' })
+    expect(resolvePageTitle('/b2b/leads', admin)).toEqual({
+      source: 'sidebar',
+      key: 'bookingsAndLeads',
+    })
   })
 
   it('keeps the section for pages inside it', () => {

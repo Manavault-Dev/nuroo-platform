@@ -111,6 +111,7 @@ export function MarketplaceProfileSection({ ctx }: { ctx: OrganizationCtx }) {
               {t('description')}
             </label>
             <textarea
+              id="org-field-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               maxLength={1000}
@@ -129,6 +130,7 @@ export function MarketplaceProfileSection({ ctx }: { ctx: OrganizationCtx }) {
               {t('address')}
             </label>
             <input
+              id="org-field-address"
               type="text"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
@@ -148,6 +150,7 @@ export function MarketplaceProfileSection({ ctx }: { ctx: OrganizationCtx }) {
               </label>
               <div className="flex items-center border border-gray-300 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-primary-500 focus-within:border-primary-500">
                 <input
+                  id="org-field-contact"
                   type="tel"
                   value={contactPhone}
                   onChange={(e) => setContactPhone(e.target.value)}
@@ -203,6 +206,7 @@ export function MarketplaceProfileSection({ ctx }: { ctx: OrganizationCtx }) {
               </label>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <input
+                  id="org-field-logo"
                   type="url"
                   value={logoUrl}
                   onChange={(e) => setLogoUrl(e.target.value)}

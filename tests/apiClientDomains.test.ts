@@ -80,8 +80,11 @@ describe('API client, split by area', () => {
     }
     // 238 methods before the split, plus the 20 of expenses, 2 of deleting invoices and 6 of the month board, 13 of the child's profile;
     // groups keep children now: the 2 family methods became 3 (candidates, add, take out);
-    // plus the 2 of writing help for posts (dictate, make professional)
-    expect(names.size).toBe(288)
+    // plus the 2 of writing help for posts (dictate, make professional),
+    // plus 1 for why booking is on or off (booking setup),
+    // plus 1 for marking months paid before the system (past payments),
+    // plus 1 for the post counts over the news feed
+    expect(names.size).toBe(291)
   })
 
   it('a client made with its own address keeps that address', () => {

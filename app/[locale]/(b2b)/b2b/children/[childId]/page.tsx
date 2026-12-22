@@ -370,7 +370,12 @@ export default function ChildDetailPage() {
         {activeTab === 'attendance' && <AttendanceHistoryTab orgId={orgId} childId={childId} />}
 
         {activeTab === 'finance' && isAdmin && (
-          <FinanceTab orgId={orgId} childId={childId} name={childDetail.name} />
+          <FinanceTab
+            orgId={orgId}
+            childId={childId}
+            name={childDetail.name}
+            admission={place.placement?.enrolledAt ?? null}
+          />
         )}
 
         {activeTab === 'homework' && (
@@ -400,6 +405,10 @@ export default function ChildDetailPage() {
               childDetail={childDetail}
               t={t}
               formatShortDate={formatShortDate}
+              isAdmin={isAdmin}
+              onParentConnected={() =>
+                void apiClient.getChildDetail(orgId, childId).then(setChildDetail)
+              }
             />
           </div>
         )}
