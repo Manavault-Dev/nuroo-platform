@@ -814,7 +814,90 @@
         "openAll": "Open all",
         "noSlots": "No slots",
         "paymentPending": "Awaiting payment",
-        "paymentPaid": "Paid"
+        "paymentPaid": "Paid",
+        "reasonPaymentExpired": "Payment was not received within 24 hours"
+      },
+      "bookingSetup": {
+        "offTitle": "Booking is off for now",
+        "offHint": "Parents cannot book yet. Do these in order, starting with the first.",
+        "profileTitle": "Complete your profile",
+        "profileHint": "Parents pick who to go to by the description, photo and contacts.",
+        "field": {
+          "description": "description",
+          "city": "city",
+          "address": "address",
+          "contact": "phone or WhatsApp",
+          "logo": "logo",
+          "categories": "areas of work",
+          "profile": "profile not created",
+          "fullName": "name",
+          "specialization": "specialization",
+          "bio": "about",
+          "avatar": "photo"
+        },
+        "item": {
+          "noActiveSpecialist": {
+            "title": "Add a specialist to the team",
+            "detail": "A booking is made with a specific person.",
+            "action": "Open team",
+            "short": "Team"
+          },
+          "noService": {
+            "title": "Add a service",
+            "detail": "Its name, how long it lasts and the price.",
+            "action": "Add a service",
+            "short": "Services"
+          },
+          "serviceOwnersRemoved": {
+            "title": "Add services for people who work now",
+            "detail": "The old services ({count}) belong to people no longer on the team, so they are hidden.",
+            "action": "Add services",
+            "short": "Services"
+          },
+          "noSchedule": {
+            "title": "Set working hours",
+            "detail": "The days and times a specialist sees clients.",
+            "action": "Set hours",
+            "short": "Schedule"
+          },
+          "scheduleOwnersRemoved": {
+            "title": "Set working hours for people who work now",
+            "detail": "The old schedule ({count}) stayed with people removed from the team.",
+            "action": "Set hours",
+            "short": "Schedule"
+          },
+          "noOpenSlot": {
+            "title": "Open some free time",
+            "detail": "Everything in the next 30 days is booked or closed.",
+            "action": "Set hours",
+            "short": "Schedule"
+          },
+          "notPublic": {
+            "title": "Show the centre in the catalogue",
+            "detail": "For now parents cannot find the centre.",
+            "action": "Turn on",
+            "short": "Catalogue listing"
+          },
+          "orgProfile": {
+            "title": "Complete the centre profile",
+            "detail": "Missing: {fields}.",
+            "action": "Fill in",
+            "short": "Centre profile"
+          },
+          "specialistProfiles": {
+            "title": "Ask specialists to complete their profile",
+            "detail": "Not done: {count}. Without a profile parents cannot see the specialist.",
+            "action": "Open team",
+            "short": "Specialist profiles"
+          },
+          "myProfile": {
+            "title": "Complete your profile",
+            "detail": "Missing: {fields}. Without it parents cannot see you.",
+            "action": "Fill in",
+            "short": "My profile"
+          }
+        },
+        "later": "Next: {list}."
       },
       "children": {
         "title": "Your children",

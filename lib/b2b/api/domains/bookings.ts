@@ -1,4 +1,5 @@
 import type { ApiCoreCtor } from '../core'
+import type { BookingSetup } from '../../bookingSetup'
 
 export function withBookingsApi<TBase extends ApiCoreCtor>(Base: TBase) {
   return class BookingsApi extends Base {
@@ -69,6 +70,11 @@ export function withBookingsApi<TBase extends ApiCoreCtor>(Base: TBase) {
       return this.request<{ ok: boolean }>(`/orgs/${orgId}/bookings/${bookingId}/intake/reviewed`, {
         method: 'POST',
       })
+    }
+
+    /** Why online booking is on or off, and what the centre still has to fill in. */
+    async getBookingSetup(orgId: string) {
+      return this.request<{ ok: boolean } & BookingSetup>(`/orgs/${orgId}/booking-setup`)
     }
 
     // ── Services ──────────────────────────────────────────────────────────────

@@ -21,6 +21,8 @@ import { TodayCard, type TodayRow } from '@/components/b2b/dashboard/TodayCard'
 import { AttentionList } from '@/components/b2b/dashboard/AttentionList'
 import { FamilySnapshot } from '@/components/b2b/dashboard/FamilySnapshot'
 import { GettingStarted } from '@/components/b2b/dashboard/GettingStarted'
+import { BookingSetupCard } from '@/components/b2b/bookings/BookingSetupCard'
+import { usePlanGate } from '@/lib/b2b/planGate'
 import { QuickActions } from '@/components/b2b/dashboard/QuickActions'
 import { RecentPosts } from '@/components/b2b/dashboard/RecentPosts'
 import { StatsStrip } from '@/components/b2b/dashboard/StatsStrip'
@@ -50,6 +52,7 @@ export default function DashboardPage() {
   const locale = useLocale()
   const t = useTranslations('b2b.pages.dashboard')
   const { profile, orgId, isAdmin, isLoading: authLoading } = usePageAuth()
+  const { isBusiness } = usePlanGate()
   const { branding } = useBranding()
 
   const [children, setChildren] = useState<ChildSummary[]>([])
@@ -178,6 +181,9 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="space-y-5">
           {!start.complete && <GettingStarted state={start} />}
+          {isBusiness && orgId && (
+            <BookingSetupCard orgId={orgId} role={role} uid={profile?.uid} variant="dashboard" />
+          )}
           {showAttention && <AttentionList items={attention} />}
         </div>
         {todayRows ? (
