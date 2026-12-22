@@ -3376,20 +3376,22 @@
             "sick": "Ill",
             "freeze": "Frozen"
           },
-          "until": "{reason} until {date}"
+          "until": "{reason} until {date}",
+          "none": "Not marked"
         },
         "count": {
           "present": "Present: {count}",
           "absent": "Absent: {count}",
           "late": "Late: {count}",
-          "vacation": "Away: {count}"
+          "vacation": "Away: {count}",
+          "none": "Not marked: {count}"
         },
         "prevDay": "Previous day",
         "nextDay": "Next day",
         "today": "Today",
         "noGroup": "No group",
         "groupDone": "Marked",
-        "hint": "Everyone counts as present. Tap the children who are not here, then save the group.",
+        "hint": "Tap “Everyone is here”, then the children who are not, and save the group. A child nobody marked is not counted at all.",
         "tapTo": "Tap: {next}",
         "emptyTitle": "No children yet",
         "emptyHint": "Create a group in Groups or add children — they will show up here.",
@@ -3429,8 +3431,11 @@
         "state": {
           "todo": "Not marked",
           "changed": "Not saved",
-          "empty": "No children"
-        }
+          "empty": "No children",
+          "partial": "Not everyone marked"
+        },
+        "allPresent": "Everyone is here ({count})",
+        "unmarkedNote": "Not marked: {count}. They will not count in attendance."
       },
       "childProfile": {
         "tabs": {

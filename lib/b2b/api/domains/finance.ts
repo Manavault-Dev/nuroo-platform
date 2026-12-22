@@ -479,10 +479,10 @@ export function withFinanceApi<TBase extends ApiCoreCtor>(Base: TBase) {
       return { date: res.date, today: res.today, groups: res.groups }
     }
 
-    /** Save a whole group for a day in one go. */
+    /** Save a whole group for a day in one go. Status `none` takes a mark back. */
     async saveAttendanceDay(
       orgId: string,
-      data: { date: string; entries: Array<{ childId: string; status: DayStatus }> }
+      data: { date: string; entries: Array<{ childId: string; status: DayStatus | 'none' }> }
     ): Promise<void> {
       await this.request<{ ok: boolean }>(`/orgs/${orgId}/attendance/day`, {
         method: 'PUT',

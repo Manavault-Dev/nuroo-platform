@@ -253,6 +253,9 @@ export async function visibleChildren(
   return allowed
 }
 
+/** What a day is saved with: a status, or `none` to take a mark back (no mark is no record). */
+export type SaveStatus = DayStatus | 'none'
+
 export type SaveDayResult =
   | { ok: true; saved: number; newlyAbsent: Array<{ childId: string; name: string }> }
   | { ok: false; code: 'NOT_ALLOWED'; childIds: string[] }
@@ -260,6 +263,9 @@ export type SaveDayResult =
 /**
  * Save the day for many children at once: the whole group in one go. Every child must be one the
  * person may mark, or nothing is saved. Marking a child present clears an earlier note.
+ *
+ * A child nobody marked has no record, and counts nowhere (not as present either): `none` removes
+ * a mark that was made by mistake.
  */
 export async function saveAttendanceDay(
   db: Firestore,
@@ -267,7 +273,7 @@ export async function saveAttendanceDay(
   member: StaffMember,
   branchScope: string | null,
   date: string,
-  entries: Array<{ childId: string; status: DayStatus }>,
+  entries: Array<{ childId: string; status: SaveStatus }>,
   now: Date = new Date()
 ): Promise<SaveDayResult> {
   const allowed = await visibleChildren(db, orgId, member, branchScope)
@@ -284,7 +290,13 @@ export async function saveAttendanceDay(
     .map((childId) => ({ childId, name: allowed.get(childId)!.name }))
 
   const batch = db.batch()
+  let saved = 0
   for (const [childId, status] of last) {
+    if (status === 'none') {
+      batch.delete(record(childId))
+      continue
+    }
+    saved += 1
     batch.set(
       record(childId),
       {
@@ -300,5 +312,5 @@ export async function saveAttendanceDay(
     )
   }
   await batch.commit()
-  return { ok: true, saved: last.size, newlyAbsent }
+  return { ok: true, saved, newlyAbsent }
 }
