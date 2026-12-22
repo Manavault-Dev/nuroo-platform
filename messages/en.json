@@ -2669,7 +2669,11 @@
             "amountInvalid": "Enter an amount above zero with at most two decimals",
             "failed": "Could not save",
             "bulkTitle": "Amount for everyone without a plan",
-            "bulkSubtitle": "Children without a plan: {count}"
+            "bulkSubtitle": "Children without a plan: {count}",
+            "from": "Charge from",
+            "fromHintAdmission": "By default the month the child was admitted ({month}). Debt is counted from it.",
+            "fromHintNoAdmission": "The admission date is not set, so by default it is this month. Set the admission date in the Summary to charge from it.",
+            "fromPastWarning": "The months from the one chosen up to now will appear as debt at once. Mark what was already paid afterwards with “Mark paid months”."
           },
           "adjustModal": {
             "title": "Amount for {month}",
@@ -2699,7 +2703,8 @@
             "failed": "Could not load.",
             "retry": "Retry",
             "paidOf": "Paid {paid} of {amount}",
-            "add": "Add a charge"
+            "add": "Add a charge",
+            "markPast": "Enter past payments"
           },
           "chargeModal": {
             "title": "Extra charge",
@@ -3505,6 +3510,24 @@
             "failed": "Failed",
             "expired": "Expired",
             "canceled": "Canceled"
+          },
+          "past": {
+            "button": "Enter past payments",
+            "open": "Enter past payments",
+            "title": "Enter past payments",
+            "hint": "Tick the months the child already paid. The parent is not notified.",
+            "usual": "Amount per month (KGS)",
+            "pickAll": "Select all",
+            "clearAll": "Clear all",
+            "paid": "Paid",
+            "earlier": "Show another year back",
+            "empty": "There are no past months yet.",
+            "method": "Paid by",
+            "save": "Record as paid: {count} · {amount}",
+            "saveEmpty": "Tick the months",
+            "cancel": "Cancel",
+            "amountInvalid": "Enter an amount above zero with at most two decimals",
+            "failed": "Could not save. Please try again."
           }
         },
         "attendance": {

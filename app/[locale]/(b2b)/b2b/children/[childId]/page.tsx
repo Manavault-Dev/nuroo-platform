@@ -370,7 +370,12 @@ export default function ChildDetailPage() {
         {activeTab === 'attendance' && <AttendanceHistoryTab orgId={orgId} childId={childId} />}
 
         {activeTab === 'finance' && isAdmin && (
-          <FinanceTab orgId={orgId} childId={childId} name={childDetail.name} />
+          <FinanceTab
+            orgId={orgId}
+            childId={childId}
+            name={childDetail.name}
+            admission={place.placement?.enrolledAt ?? null}
+          />
         )}
 
         {activeTab === 'homework' && (

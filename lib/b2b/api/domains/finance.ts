@@ -9,6 +9,7 @@ import type {
   ChildBillingProfile,
   AcceptPaymentInput,
   FeePlanInput,
+  ManualPaymentMethod,
   PaymentBoard,
   CreateBillingProfileInput,
   CreateInvoiceInput,
@@ -225,6 +226,31 @@ export function withFinanceApi<TBase extends ApiCoreCtor>(Base: TBase) {
         body: JSON.stringify(input),
       })
       return { applied: res.applied }
+    }
+
+    /**
+     * Put into the books what was paid before the center used the system: tick charges the plan
+     * already made (`months`) and/or write in months with their amounts (`entries`). Each month
+     * is paid in full, dated the day it fell due; the parent is told nothing.
+     */
+    async recordPastPayments(
+      orgId: string,
+      childId: string,
+      input: {
+        months?: string[]
+        entries?: Array<{ month: string; amount: number }>
+        method: ManualPaymentMethod
+      }
+    ): Promise<{ paid: Array<{ month: string; amount: number; date: string }> }> {
+      cache.invalidate()
+      const res = await this.request<{
+        ok: boolean
+        paid: Array<{ month: string; amount: number; date: string }>
+      }>(`/orgs/${orgId}/children/${childId}/payments/history`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      })
+      return { paid: res.paid }
     }
 
     /** Change what one month asks of a child; 0 means not charged this month. */

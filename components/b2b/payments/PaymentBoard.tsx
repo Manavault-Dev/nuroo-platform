@@ -449,6 +449,8 @@ export function PaymentBoard({ orgId, branches, branchFilter, onBranchChange }: 
           childId={dialog.row.childId}
           name={dialog.row.name}
           today={b.board?.today ?? ''}
+          planFrom={dialog.row.plan?.from ?? null}
+          planAmount={dialog.row.plan?.amount ?? null}
           onClose={() => setDialog(null)}
           onChanged={() => void b.reload()}
         />

@@ -331,8 +331,8 @@ export interface BoardRow {
   name: string
   parentId: string | null
   branchId: string | null
-  /** what the child pays each month and the day it is due; null when not set */
-  plan: { amount: number; dueDay: number } | null
+  /** what the child pays each month, the day it is due and the first month charged; null when not set */
+  plan: { amount: number; dueDay: number; from?: string } | null
   /** this month: what is asked, what is paid of it, what is left of it */
   month: { charged: number; paid: number; remaining: number; invoiceId: string | null }
   /** everything still owed up to this month, and how much of it is late */
