@@ -9,7 +9,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params
   const t = await getTranslations({ locale: params.locale, namespace: 'legalPage.parentalConsent' })
   return {
-    title: `${t('badge')} — Nuroo`,
+    title: { absolute: `${t('badge')} — Nuroo` },
     description: t('title'),
     robots: { index: true, follow: true },
   }
