@@ -32,6 +32,7 @@ export type InvoiceEventCause =
   | 'staff_refund' // a person recorded a refund
   | 'staff_payment' // a person recorded a payment, or took one back
   | 'booking_checkout' // made when a parent booked and had to pay
+  | 'historical_entry' // a month paid before the center used the system, written in afterwards
 
 export type InvoiceActorRole = 'staff' | 'system' | 'provider'
 

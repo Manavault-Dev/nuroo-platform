@@ -56,6 +56,7 @@ export type AuditAction =
   | 'expense.recurring_skipped'
   | 'invoice.deleted'
   | 'payments.debt_reminders_sent'
+  | 'payments.past_months_marked_paid'
   | 'child.vacation_set'
   | 'child.vacation_cleared'
   | 'child.enrollment_set'
