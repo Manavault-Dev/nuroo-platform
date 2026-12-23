@@ -48,7 +48,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     .map(([, v]) => v)
 
   return {
-    title: meta.title,
+    title: { absolute: meta.title },
     description: meta.description,
     keywords: meta.keywords,
     alternates: {

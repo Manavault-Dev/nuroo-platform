@@ -105,7 +105,8 @@ export const Analytics = {
   paymentFailed: (params?: { errorCode?: string }) => track('payment_failed', params),
 
   // Landing pricing CTAs
-  pricingNurooCta: () => track('pricing_nuroo_cta_clicked'),
-  pricingBusinessCta: () => track('pricing_business_cta_clicked'),
-  pricingEnterpriseCta: () => track('pricing_enterprise_clicked'),
+  landingRegisterCta: () => track('landing_register_clicked'),
+  landingWhatsAppCta: () => track('landing_whatsapp_clicked'),
+  pricingRegisterCta: () => track('pricing_register_clicked'),
+  pricingContactCta: () => track('pricing_contact_clicked'),
 }

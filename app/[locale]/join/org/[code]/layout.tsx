@@ -52,7 +52,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = org?.orgName ? copy.description(org.orgName) : undefined
 
   return {
-    title,
+    title: { absolute: title },
     description,
     // A group link is for one organization's parents, never for search results.
     robots: { index: false, follow: false },

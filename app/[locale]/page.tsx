@@ -1,162 +1,63 @@
 import type { Metadata } from 'next'
-import dynamic from 'next/dynamic'
-import { Hero } from '@/components/landing/Hero'
-import { setRequestLocale } from 'next-intl/server'
+import { getTranslations, setRequestLocale } from 'next-intl/server'
+import {
+  About,
+  CENTRE_FAQ,
+  CentreFeatures,
+  Faq,
+  StartSteps,
+} from '@/components/landing/CentreSections'
+import { ParentsBand } from '@/components/landing/ParentsBand'
+import { Pricing } from '@/components/landing/Pricing'
+import { SpecialistsHero } from '@/components/landing/SpecialistsHero'
+import { StickyWhatsApp } from '@/components/landing/StickyWhatsApp'
+import { Footer } from '@/components/layout/Footer'
 import { getAbsoluteUrl, getSiteUrl } from '@/lib/seo/site'
-
-function SectionSkeleton() {
-  return (
-    <div className="py-16 md:py-24 animate-pulse">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded-lg w-1/3 mx-auto mb-6" />
-        <div className="h-4 bg-gray-100 dark:bg-gray-800 rounded w-1/2 mx-auto mb-12" />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-48 bg-gray-100 dark:bg-gray-800 rounded-2xl" />
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-const ProductShowcase = dynamic(
-  () => import('@/components/landing/ProductShowcase').then((m) => m.ProductShowcase),
-  { loading: () => <SectionSkeleton /> }
-)
-const BusinessDashboard = dynamic(
-  () => import('@/components/landing/BusinessDashboard').then((m) => m.BusinessDashboard),
-  { loading: () => <SectionSkeleton /> }
-)
-const SocialBooking = dynamic(
-  () => import('@/components/landing/SocialBooking').then((m) => m.SocialBooking),
-  { loading: () => <SectionSkeleton /> }
-)
-const HowItWorks = dynamic(
-  () => import('@/components/landing/HowItWorks').then((m) => m.HowItWorks),
-  { loading: () => <SectionSkeleton /> }
-)
-const Footer = dynamic(() => import('@/components/layout/Footer').then((m) => m.Footer))
 
 type Props = { params: Promise<{ locale: string }> }
 
 const BASE = getSiteUrl()
-const SERVER_API_URL = `${(process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:3101').replace(/\/+$/, '')}/v1`
-
-type LandingOrg = {
-  id: string
-  name: string
-  logoUrl: string | null
-  coverImageUrl: string | null
-  city: string | null
-  country: string | null
-  categories: string[]
-  averageRating: number
-  reviewCount: number
-  plan?: 'nuroo' | 'nuroo_business'
-  specialization?: string
-  priceFrom?: number | null
-  currency?: string
-}
-
-type LandingCohort = {
-  id: string
-  title: string
-  orgName: string
-  coverUrl?: string
-  schedule?: string
-  spotsLeft: number
-  price: number
-  currency: string
-  ageMin?: number
-  ageMax?: number
-}
-
-type LandingEvent = {
-  id: string
-  title: string
-  orgName: string
-  coverUrl: string | null
-  date: string
-  location: string
-  city: string | null
-  price: number
-  currency: string
-  spotsLeft: number
-}
-
-export type LandingMarketplaceData = {
-  orgs: LandingOrg[]
-  cohorts: LandingCohort[]
-  events: LandingEvent[]
-}
-
-async function fetchLandingMarketplaceData(): Promise<LandingMarketplaceData> {
-  try {
-    const [orgRes, cohortRes, eventRes] = await Promise.all([
-      fetch(`${SERVER_API_URL}/api/organizations/public?limit=8`, { next: { revalidate: 60 } }),
-      fetch(`${SERVER_API_URL}/marketplace/cohorts?limit=8`, { next: { revalidate: 60 } }),
-      fetch(`${SERVER_API_URL}/marketplace/events?limit=8`, { next: { revalidate: 60 } }),
-    ])
-
-    const [orgData, cohortData, eventData] = await Promise.all([
-      orgRes.ok ? orgRes.json().catch(() => ({ organizations: [] })) : { organizations: [] },
-      cohortRes.ok ? cohortRes.json().catch(() => ({ cohorts: [] })) : { cohorts: [] },
-      eventRes.ok ? eventRes.json().catch(() => ({ events: [] })) : { events: [] },
-    ])
-
-    return {
-      orgs: Array.isArray(orgData?.organizations) ? orgData.organizations : [],
-      cohorts: Array.isArray(cohortData) ? cohortData : (cohortData?.cohorts ?? []),
-      events: Array.isArray(eventData?.events) ? eventData.events : [],
-    }
-  } catch {
-    return { orgs: [], cohorts: [], events: [] }
-  }
-}
 
 const LOCALE_META = {
   ru: {
-    title: 'Nuroo | Маркетплейс детского развития',
+    title: 'Nuroo | Программа для детского центра: посещаемость, оплаты, расписание',
     description:
-      'Найдите логопеда, психолога, дефектолога, детский центр или программу развития. Записывайтесь онлайн, управляйте занятиями и следите за прогрессом ребёнка. Всё в Nuroo.',
+      'Управляйте детским центром без таблиц: посещаемость, оплаты и долги, расписание, онлайн-запись и новости родителям. 30 дней бесплатно.',
     keywords: [
-      'маркетплейс детского развития',
-      'логопед онлайн запись',
-      'детский центр Бишкек',
-      'психолог для ребёнка',
-      'дефектолог онлайн',
-      'записать ребёнка к специалисту',
-      'детские программы развития',
-      'групповые занятия дети',
+      'программа для детского центра',
+      'CRM для детского центра',
+      'учёт посещаемости детского центра',
+      'учёт оплат в кружке',
+      'расписание и запись детский центр',
+      'программа для детского сада Бишкек',
       'Nuroo',
-      'развитие ребёнка',
-      'детские мастер-классы',
-      'онлайн запись специалист',
     ],
     ogLocale: 'ru_RU',
   },
   en: {
-    title: 'Nuroo | Child Development Marketplace',
+    title: 'Nuroo | Software for children’s centres: attendance, payments, schedule',
     description:
-      'Find speech therapists, psychologists, child development centers and programs. Book consultations and group sessions online through Nuroo.',
+      'Run your children’s centre without spreadsheets: attendance, payments and debts, schedule, online booking and news to parents. 30 days free.',
     keywords: [
-      'child development marketplace',
-      'book speech therapist online',
-      'child development center',
-      'find psychologist for child',
-      'kids programs booking',
+      'childcare centre software',
+      'children centre management',
+      'attendance tracking for kids centre',
+      'tuition payment tracking',
+      'class booking software',
       'Nuroo',
-      'child specialist booking',
-      'group classes children',
     ],
     ogLocale: 'en_US',
   },
   ky: {
-    title: 'Nuroo | Балдарды өнүктүрүү маркетплейси',
+    title: 'Nuroo | Балдар борбору үчүн программа: катышуу, төлөм, график',
     description:
-      'Логопед, психолог, дефектолог, балдар борборун жана өнүктүрүү программаларын табыңыз. Nuroo аркылуу онлайн жазылыңыз.',
-    keywords: ['балдарды өнүктүрүү', 'логопед онлайн', 'балдар борбору', 'Nuroo маркетплейс'],
+      'Балдар борборун таблицасыз башкарыңыз: катышуу, төлөмдөр жана карыздар, график, онлайн жазылуу жана ата-энелерге жаңылыктар. 30 күн акысыз.',
+    keywords: [
+      'балдар борбору программасы',
+      'катышууну эсепке алуу',
+      'төлөмдөрдү эсепке алуу',
+      'Nuroo',
+    ],
     ogLocale: 'ky_KG',
   },
 } as const
@@ -170,7 +71,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     .map((l) => LOCALE_META[l].ogLocale)
 
   return {
-    title: meta.title,
+    title: { absolute: meta.title },
     description: meta.description,
     keywords: [...meta.keywords],
     alternates: {
@@ -206,8 +107,16 @@ const jsonLd = {
       url: BASE,
       logo: { '@type': 'ImageObject', url: getAbsoluteUrl('/logo.png'), width: 512, height: 512 },
       description:
-        'Marketplace connecting parents with child development specialists, centers and programs.',
+        'Software for children’s development centres: attendance, payments, schedule, booking and parent communication.',
       foundingDate: '2024',
+      legalName: 'ОсОО «Nuroo»',
+      address: { '@type': 'PostalAddress', addressLocality: 'Бишкек', addressCountry: 'KG' },
+      contactPoint: {
+        '@type': 'ContactPoint',
+        contactType: 'sales',
+        telephone: '+996554119999',
+        email: 'contact@usenuroo.com',
+      },
       areaServed: ['KG', 'RU', 'KZ', 'UZ'],
     },
     {
@@ -219,13 +128,14 @@ const jsonLd = {
       publisher: { '@id': `${BASE}/#organization` },
     },
     {
-      '@type': 'Service',
-      '@id': `${BASE}/#marketplace`,
-      name: 'Nuroo Marketplace',
-      serviceType: 'Child Development Marketplace',
+      '@type': 'SoftwareApplication',
+      '@id': `${BASE}/#software`,
+      name: 'Nuroo',
+      applicationCategory: 'BusinessApplication',
+      operatingSystem: 'Web, iOS, Android',
       description:
-        'Online platform for discovering and booking child development specialists, centers, programs and group sessions.',
-      provider: { '@id': `${BASE}/#organization` },
+        'Attendance, payments, schedule, online booking and parent news for children’s centres.',
+      publisher: { '@id': `${BASE}/#organization` },
       areaServed: ['KG', 'RU', 'KZ', 'UZ'],
     },
   ],
@@ -234,21 +144,33 @@ const jsonLd = {
 export default async function Home(props: Props) {
   const params = await props.params
   setRequestLocale(params.locale)
-  const marketplace = await fetchLandingMarketplaceData()
+  const faq = await getTranslations('landing.centre.faq')
+  const faqLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: CENTRE_FAQ.map((n) => ({
+      '@type': 'Question',
+      name: faq(`q${n}`),
+      acceptedAnswer: { '@type': 'Answer', text: faq(`a${n}`) },
+    })),
+  }
 
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify([jsonLd, faqLd]) }}
       />
       <div className="bg-white dark:bg-gray-900 min-w-0 overflow-x-hidden">
-        <Hero marketplace={marketplace} />
-        <ProductShowcase marketplace={marketplace} locale={params.locale} />
-        <BusinessDashboard />
-        <SocialBooking />
-        <HowItWorks />
+        <SpecialistsHero />
+        <CentreFeatures />
+        <StartSteps />
+        <ParentsBand />
+        <About />
+        <Faq />
+        <Pricing />
         <Footer />
+        <StickyWhatsApp />
       </div>
     </>
   )

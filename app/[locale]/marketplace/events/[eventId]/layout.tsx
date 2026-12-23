@@ -59,7 +59,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const pageUrl = getAbsoluteUrl(`/${locale}/marketplace/events/${eventId}`)
 
   return {
-    title,
+    title: { absolute: title },
     description,
     alternates: {
       canonical: pageUrl,
