@@ -188,3 +188,35 @@ describe('POST /orgs geocoding', () => {
     expect(savedOrg()).toMatchObject({ address: 'Улица Лермонтова, 8' })
   })
 })
+
+describe('POST /orgs time zone', () => {
+  let app: FastifyInstance
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    fakeDb = makeFakeFirestore()
+    app = await buildApp()
+  })
+  afterEach(async () => {
+    await app.close()
+  })
+
+  const create = async (payload: Record<string, unknown>) => {
+    const res = await app.inject({ method: 'POST', url: '/orgs', payload })
+    expect(res.statusCode).toBe(200)
+    return fakeDb.store.get(`organizations/${res.json().orgId}`)
+  }
+
+  it('remembers the zone of the device the owner signed up on', async () => {
+    const org = await create({ name: 'Радуга', country: 'RU', timeZone: 'Asia/Yekaterinburg' })
+    expect(org.timeZone).toBe('Asia/Yekaterinburg')
+  })
+
+  it.each([undefined, 'Mars/Olympus', ''])(
+    'creates the organization without a zone (%s)',
+    async (timeZone) => {
+      const org = await create({ name: 'Радуга', country: 'KG', timeZone })
+      expect(org).not.toHaveProperty('timeZone')
+    }
+  )
+})

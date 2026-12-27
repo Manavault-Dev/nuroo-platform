@@ -106,7 +106,15 @@ export function withOrganizationApi<TBase extends ApiCoreCtor>(Base: TBase) {
         '/orgs',
         {
           method: 'POST',
-          body: JSON.stringify({ name, country, plan, specializations, type }),
+          body: JSON.stringify({
+            name,
+            country,
+            plan,
+            specializations,
+            type,
+            // for countries with several zones the device knows which one is meant
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          }),
         }
       )
     }

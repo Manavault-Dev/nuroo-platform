@@ -8,6 +8,7 @@ import { geocodeAddress } from '../../infrastructure/geocoding/googleGeocoding.s
 import { FREE_TRIAL_DAYS, FREE_TRIAL_PLAN_ID } from '../payments/planLimits.js'
 import { requireOrgMember, requirePlatformAdmin } from '../../infrastructure/auth/rbac.js'
 import { writeAudit } from '../../infrastructure/audit/audit.js'
+import { isTimeZone } from '../../shared/time/orgTimeZone.js'
 
 const NUROO_PLAN_IDS = ['nuroo', 'nuroo_business'] as const
 type NurooPlanId = (typeof NUROO_PLAN_IDS)[number]
@@ -37,6 +38,8 @@ const createOrgSchema = z.object({
   plan: z.enum(NUROO_PLAN_IDS).optional(),
   specializations: z.array(z.string().trim().max(100)).max(20).optional(),
   type: z.enum(ORG_TYPES).nullable().optional(),
+  // the owner's device; used where the country does not settle the zone
+  timeZone: z.string().max(64).optional(),
 })
 
 export const imageSourceSchema = z
@@ -219,6 +222,7 @@ const createOrgBodySchema = {
     plan: { type: 'string', enum: [...NUROO_PLAN_IDS] },
     specializations: { type: 'array', items: { type: 'string' } },
     type: { type: ['string', 'null'], enum: [...ORG_TYPES, null] },
+    timeZone: { type: 'string' },
   },
 } as const
 
@@ -548,6 +552,7 @@ export const orgsRoute: FastifyPluginAsync = async (fastify) => {
         ...(body.city ? { city: body.city } : {}),
         ...(body.address ? { address: body.address } : {}),
         ...(location ? { lat: location.lat, lng: location.lng } : {}),
+        ...(isTimeZone(body.timeZone) ? { timeZone: body.timeZone } : {}),
         createdAt: admin.firestore.Timestamp.fromDate(now),
         createdBy: uid,
         isActive: true,
