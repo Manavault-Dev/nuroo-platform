@@ -3964,6 +3964,13 @@
       "billingAccessPrefix": "You can always access",
       "billing": "Billing",
       "billingAccessSuffix": "and Organization Settings"
+    },
+    "auth": {
+      "help": "Help",
+      "privacy": "Privacy",
+      "audience": "For specialists and children’s centres",
+      "proofLetters": "ADL",
+      "proof": "Speech therapists, psychologists and children’s centres already take bookings here"
     }
   },
   "common": {
