@@ -389,6 +389,22 @@
       }
     },
     "design": {
+      "header": {
+        "parents": "For parents",
+        "found": "How you are found",
+        "cabinet": "Cabinet",
+        "pricing": "Pricing",
+        "faq": "FAQ",
+        "login": "Log in",
+        "create": "Create a cabinet",
+        "menu": "Menu",
+        "forCentres": "For specialists",
+        "search": "Search",
+        "checkin": "Check-in",
+        "programs": "Programmes",
+        "how": "How it works",
+        "download": "Get the app"
+      },
       "hero": {
         "kicker": "For specialists and children’s centres",
         "titleStart": "Parents come to you with",

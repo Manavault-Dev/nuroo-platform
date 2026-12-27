@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 import { Menu, X } from 'lucide-react'
 import { clsx } from 'clsx'
+import { CentreHeader } from '@/components/landing/design/CentreHeader'
 import { LocaleSwitcher } from './LocaleSwitcher'
 
 const CENTRE_LINKS = [
@@ -14,13 +15,6 @@ const CENTRE_LINKS = [
   { href: '/#start', labelKey: 'howItWorks' },
   { href: '/parents', labelKey: 'forParents' },
   { href: '/#pricing', labelKey: 'connect' },
-] as const
-
-const PARENT_LINKS = [
-  { href: '/parents#features', labelKey: 'features' },
-  { href: '/parents#start', labelKey: 'howItWorks' },
-  { href: '/', labelKey: 'forCentres' },
-  { href: '/parents#faq', labelKey: 'faq' },
 ] as const
 
 export function Header() {
@@ -45,13 +39,10 @@ export function Header() {
   const isMarketplaceHero =
     (pathname === '/marketplace' || pathname.startsWith('/marketplace?')) && !isScrolled
 
-  // two home pages: centres register (no app download), parents download (no sign-up)
+  // the two home pages wear the bar of the new design
   const isHome = pathname === '/'
   const isParents = pathname === '/parents'
-  const isLanding = isHome || isParents
-  const links = isParents ? PARENT_LINKS : CENTRE_LINKS
-  const pill =
-    'rounded-full bg-gradient-to-br from-[#3a8577] to-[#2a6359] px-6 py-2.5 text-sm font-semibold text-white'
+  const links = CENTRE_LINKS
 
   const navLinkClass = clsx(
     'transition-colors text-sm whitespace-nowrap',
@@ -67,27 +58,22 @@ export function Header() {
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
 
+  if (isHome) return <CentreHeader />
+  if (isParents) return <CentreHeader parents />
+
   return (
     <header
       className={clsx(
         'fixed top-0 left-0 right-0 z-50 min-w-0 border-b transition-all duration-200',
-        isLanding
-          ? 'border-transparent bg-transparent pt-2 md:pt-3'
-          : isScrolled
-            ? 'border-gray-100 bg-white/90 shadow-sm backdrop-blur-md dark:border-gray-800 dark:bg-gray-900/90'
-            : isMarketplaceHero
-              ? 'border-white/10 bg-primary-950/10 backdrop-blur-md'
-              : 'border-transparent bg-transparent'
+        isScrolled
+          ? 'border-gray-100 bg-white/90 shadow-sm backdrop-blur-md dark:border-gray-800 dark:bg-gray-900/90'
+          : isMarketplaceHero
+            ? 'border-white/10 bg-primary-950/10 backdrop-blur-md'
+            : 'border-transparent bg-transparent'
       )}
     >
       <nav className="container-custom min-w-0">
-        <div
-          className={clsx(
-            'flex items-center justify-between h-14 md:h-16 gap-2 min-w-0',
-            isLanding &&
-              'rounded-full bg-white/95 pl-4 pr-2 shadow-lg shadow-[#3b2f8f]/10 backdrop-blur-md dark:bg-gray-900/95'
-          )}
-        >
+        <div className="flex items-center justify-between h-14 md:h-16 gap-2 min-w-0">
           <Link
             href="/"
             className={clsx(
@@ -127,7 +113,6 @@ export function Header() {
               href="/b2b/login"
               prefetch={false}
               className={clsx(
-                isParents && 'hidden',
                 'text-sm font-medium transition-colors',
                 isMarketplaceHero
                   ? 'text-white/80 hover:text-white'
@@ -142,24 +127,18 @@ export function Header() {
               className={clsx(
                 isMarketplaceHero
                   ? 'rounded-lg bg-white px-4 py-2 text-sm font-semibold text-primary-700 shadow-sm shadow-primary-950/10 transition-all duration-200 hover:bg-primary-50 hover:shadow-md'
-                  : isHome
-                    ? pill
-                    : isParents
-                      ? 'hidden'
-                      : 'btn-secondary text-sm'
+                  : 'btn-secondary text-sm'
               )}
             >
               {t('getStarted')}
             </Link>
-            <div ref={downloadRef} className={clsx('relative', isHome && 'hidden')}>
+            <div ref={downloadRef} className="relative">
               <button
                 onClick={() => setIsDownloadOpen((v) => !v)}
                 className={clsx(
                   isMarketplaceHero
                     ? 'rounded-lg bg-white/20 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/25 transition-all duration-200 hover:bg-white/30'
-                    : isParents
-                      ? pill
-                      : 'btn-primary text-sm'
+                    : 'btn-primary text-sm'
                 )}
               >
                 {t('downloadApp')}
