@@ -18,10 +18,14 @@ import {
   getOAuthConsentUrl,
   exchangeCodeForTokens,
 } from '../../infrastructure/meetings/google-meet.js'
+import { readState, signState } from './oauthState.js'
 
 const RATE = { max: 30, timeWindow: '1 minute' }
 
 type CalendarRole = 'parent' | 'specialist'
+
+// the public website; the fallback matters because production does not set the variable
+const webUrl = () => (process.env.NEXT_PUBLIC_B2B_URL || 'https://usenuroo.com').replace(/\/+$/, '')
 
 const toRole = (value: unknown): CalendarRole => (value === 'parent' ? 'parent' : 'specialist')
 
@@ -83,10 +87,8 @@ export const calendarRoutes: FastifyPluginAsync = async (fastify) => {
 
       const uid = request.user.uid
       const role = toRole(request.query.role)
-      const state = Buffer.from(JSON.stringify({ uid, role, ts: Date.now() })).toString('base64url')
-
       try {
-        const url = getOAuthConsentUrl(state)
+        const url = getOAuthConsentUrl(signState({ uid, role, ts: Date.now() }))
         return { ok: true, url }
       } catch (err: any) {
         return reply.code(503).send({ error: err.message })
@@ -124,7 +126,8 @@ export const calendarRoutes: FastifyPluginAsync = async (fastify) => {
       // Google echoes back the original `state` regardless of outcome.
       const roleFromState = (): CalendarRole => {
         try {
-          return toRole(JSON.parse(Buffer.from(state ?? '', 'base64url').toString()).role)
+          const payload = (state ?? '').split('.')[0]
+          return toRole(JSON.parse(Buffer.from(payload, 'base64url').toString()).role)
         } catch {
           return 'specialist'
         }
@@ -132,7 +135,7 @@ export const calendarRoutes: FastifyPluginAsync = async (fastify) => {
       const errorRedirect = (reason: string, role: CalendarRole) =>
         role === 'parent'
           ? `${process.env.NEXT_PUBLIC_APP_URL ?? 'https://usenuroo.com'}/calendar-connected?error=${reason}`
-          : `${process.env.NEXT_PUBLIC_B2B_URL ?? ''}/b2b/integrations?error=${reason}`
+          : `${webUrl()}/b2b/integrations?error=${reason}`
 
       if (error) {
         return reply.redirect(errorRedirect('access_denied', roleFromState()))
@@ -142,27 +145,15 @@ export const calendarRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.code(400).send({ error: 'Missing code or state' })
       }
 
-      // Decode state to get uid/role
-      let uid: string
-      let role: CalendarRole
-      try {
-        const decoded = JSON.parse(Buffer.from(state, 'base64url').toString())
-        uid = decoded.uid
-        role = toRole(decoded.role) // absent on old in-flight states → defaults to specialist
-        if (!uid) throw new Error('Missing uid in state')
-
-        // Reject stale states (> 10 min)
-        if (Date.now() - decoded.ts > 10 * 60 * 1000) {
-          throw new Error('State expired')
-        }
-      } catch {
-        return reply.code(400).send({ error: 'Invalid state parameter' })
-      }
+      const signed = readState(state)
+      if (!signed) return reply.code(400).send({ error: 'Invalid state parameter' })
+      const { uid } = signed
+      const role = toRole(signed.role)
 
       const successRedirect =
         role === 'parent'
           ? `${process.env.NEXT_PUBLIC_APP_URL ?? 'https://usenuroo.com'}/calendar-connected?success=1`
-          : `${process.env.NEXT_PUBLIC_B2B_URL ?? ''}/b2b/integrations?success=1`
+          : `${webUrl()}/b2b/integrations?success=1`
 
       try {
         const { refreshToken, email } = await exchangeCodeForTokens(code)
