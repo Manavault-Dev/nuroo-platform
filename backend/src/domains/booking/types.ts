@@ -87,6 +87,9 @@ export interface BookingDoc {
   paymentDueAt?: string | null
   price?: number | null
   paidAt?: string | null
+  /** The visit time (date + start) each reminder was sent for (see bookingReminders.service). */
+  reminder24hFor?: string | null
+  reminder1hFor?: string | null
 }
 
 /** A specialist saved to a parent's favorites list */

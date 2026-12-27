@@ -50,6 +50,11 @@ class EventDispatcher {
     })
   }
 
+  // For scheduled jobs: their answer must wait, or Cloud Run may freeze the work half done
+  async deliver(event: DomainEvent): Promise<void> {
+    await this._handle(event)
+  }
+
   private async _handle(event: DomainEvent): Promise<void> {
     switch (event.type) {
       case 'booking_requested':
@@ -230,20 +235,23 @@ class EventDispatcher {
   private async _bookingReminder(e: BookingReminderEvent): Promise<void> {
     const hoursUntil = e.type === 'booking_reminder_1h' ? 1 : 24
     const label = hoursUntil === 1 ? 'через 1 час' : 'завтра'
-    const dedupKey = `${e.type}:${e.bookingId}`
+    // the time is part of the key: a visit moved to another slot is reminded about again
+    const dedupKey = `${e.type}:${e.bookingId}:${e.date}T${e.startTime}`
     await Promise.allSettled([
       pushDispatch({
         userId: e.parentId,
+        orgId: e.orgId,
         role: 'parent',
         type: e.type,
         category: 'reminders',
         title: `Занятие ${label} ⏰`,
-        body: `${e.specialistName} · ${e.startTime}`,
-        metadata: { deepLink: `/bookings/${e.bookingId}` },
+        body: `${e.specialistName} · ${shortDate(e.date)} ${e.startTime}`,
+        metadata: { orgId: e.orgId, deepLink: `/bookings/${e.bookingId}` },
         channel: 'both',
         dedupKey,
       }),
       this._sendEmail(async () => {
+        if (!e.parentEmail) return
         const { subject, html } = bookingReminderTemplate({
           parentName: e.parentName,
           specialistName: e.specialistName,
@@ -252,9 +260,9 @@ class EventDispatcher {
           endTime: e.endTime,
           hoursUntil,
           meetingUrl: e.meetingUrl,
-          bookingId: e.bookingId,
+          orgName: e.orgName,
         })
-        await getEmailProvider().send({ to: e.parentEmail, subject, html })
+        await getEmailProvider().send({ to: e.parentEmail!, subject, html })
       }),
     ])
   }

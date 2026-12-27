@@ -65,7 +65,6 @@ const T = {
       `${name}, у вас занятие <strong>${label}</strong>.`,
     reminder_soon: 'через 1 час',
     reminder_tomorrow: 'завтра',
-    open_booking: 'Открыть запись',
 
     cohort_subject: (title: string) => `Запись в группу: ${title}`,
     cohort_h1: 'Вы записаны в группу 🎉',
@@ -162,7 +161,6 @@ const T = {
       `${name}, you have a session <strong>${label}</strong>.`,
     reminder_soon: 'in 1 hour',
     reminder_tomorrow: 'tomorrow',
-    open_booking: 'Open booking',
 
     cohort_subject: (title: string) => `Enrolled in group: ${title}`,
     cohort_h1: 'You are enrolled in a group 🎉',
@@ -261,7 +259,6 @@ const T = {
     reminder_body: (name: string, label: string) => `${name}, сабагыңыз <strong>${label}</strong>.`,
     reminder_soon: '1 сааттан кийин',
     reminder_tomorrow: 'эртең',
-    open_booking: 'Жазылууну ачуу',
 
     cohort_subject: (title: string) => `Топко жазылдыңыз: ${title}`,
     cohort_h1: 'Топко жазылдыңыз 🎉',
@@ -545,7 +542,7 @@ export interface BookingReminderTemplateData {
   endTime: string
   hoursUntil: number
   meetingUrl?: string | null
-  bookingId: string
+  orgName?: string
   lang?: EmailLang
 }
 
@@ -562,18 +559,17 @@ export function bookingReminderTemplate(data: BookingReminderTemplateData): {
     month: 'long',
   })
 
-  const meetBlock = data.meetingUrl
-    ? button(t.join_meet, data.meetingUrl)
-    : button(t.open_booking, `${APP_URL}/b2b/bookings/${data.bookingId}`)
+  const meetBlock = data.meetingUrl ? button(t.join_meet, data.meetingUrl) : ''
 
   const body = `
     ${h1(t.reminder_h1(timeLabel))}
-    ${p(t.reminder_body(data.parentName, timeLabel))}
+    ${p(t.reminder_body(escapeHtml(data.parentName), timeLabel))}
     ${infoTable(
       [
-        infoRow(t.specialist, data.specialistName),
+        infoRow(t.specialist, escapeHtml(data.specialistName)),
         infoRow(t.date, dateFormatted),
         infoRow(t.time, `${data.startTime} – ${data.endTime}`),
+        data.orgName ? infoRow(t.org, escapeHtml(data.orgName)) : '',
       ].join('')
     )}
     ${meetBlock}
