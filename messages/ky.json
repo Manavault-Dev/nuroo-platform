@@ -389,13 +389,13 @@
   },
   "b2b": {
     "login": {
-      "title": "Адис порталы",
+      "title": "Аккаунтка кириңиз",
       "subtitle": "Панелге кирүү",
       "email": "Email",
       "password": "Сыр сөз",
       "signIn": "Кирүү",
       "signingIn": "Кирип жатат...",
-      "noAccount": "Аккаунт жокпу?",
+      "noAccount": "Кабинетиңиз жокпу?",
       "register": "Катталуу",
       "backToHome": "← Nuroo башкы бетине",
       "signInError": "Кирүү ишке ашкан жок. Email жана сыр сөздү текшериңиз.",
@@ -421,9 +421,14 @@
         "cta": "Демо кирүүгө өтүү ↓"
       },
       "googleSignIn": "Google менен кирүү",
-      "orContinueWith": "же",
+      "orContinueWith": "же email менен",
       "googleError": "Google аркылуу кирүү мүмкүн болгон жок. Кайра аракет кылыңыз.",
-      "forgotPassword": "Сырсөздү унуттуңузбу?"
+      "forgotPassword": "Сырсөздү унуттуңузбу?",
+      "headline": "Кабинетке",
+      "accent": "кайра кош келиңиз",
+      "lead": "Жадыбал, кардарлар жана жазылуулар бир тынч жерде.",
+      "passwordPlaceholder": "Сырсөздү киргизиңиз",
+      "remember": "Мени эстеп кал"
     },
     "register": {
       "title": "Аккаунт түзүү",

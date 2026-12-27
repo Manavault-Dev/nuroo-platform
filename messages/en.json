@@ -389,14 +389,14 @@
   },
   "b2b": {
     "login": {
-      "title": "Specialist Portal",
+      "title": "Sign in to your account",
       "subtitle": "Sign in to access your dashboard",
       "email": "Email address",
       "password": "Password",
       "signIn": "Sign in",
       "signingIn": "Signing in...",
-      "noAccount": "Don't have an account?",
-      "register": "Register",
+      "noAccount": "No cabinet yet?",
+      "register": "Sign up",
       "backToHome": "← Back to Nuroo Home",
       "signInError": "Failed to sign in. Please check your credentials.",
       "parentAccountError": "This is a parent account. Please use the Nuroo parent app to sign in.",
@@ -421,9 +421,14 @@
         "cta": "Go to demo sign-in ↓"
       },
       "googleSignIn": "Continue with Google",
-      "orContinueWith": "or",
+      "orContinueWith": "or with email",
       "googleError": "Failed to sign in with Google. Please try again.",
-      "forgotPassword": "Forgot password?"
+      "forgotPassword": "Forgot password?",
+      "headline": "Welcome back",
+      "accent": "to your cabinet",
+      "lead": "Schedule, clients and bookings in one calm place.",
+      "passwordPlaceholder": "Enter your password",
+      "remember": "Remember me"
     },
     "register": {
       "title": "Create Account",

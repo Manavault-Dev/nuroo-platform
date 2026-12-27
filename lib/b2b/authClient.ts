@@ -5,6 +5,9 @@ import {
   onAuthStateChanged,
   GoogleAuthProvider,
   signInWithPopup,
+  setPersistence,
+  indexedDBLocalPersistence,
+  browserSessionPersistence,
   User,
   UserCredential,
 } from 'firebase/auth'
@@ -34,6 +37,17 @@ export function beginAuthAttempt(): number {
 // beginAuthAttempt() first and check getAuthEpoch() against that value before
 // each side effect — see login/page.tsx and register/page.tsx. Skipping this
 // reopens the stale-session race described above.
+
+/**
+ * Whether the next sign-in outlives the browser window ("Remember me"). Leaves someone who is
+ * already signed in as they are.
+ */
+export async function setRememberMe(remember: boolean): Promise<void> {
+  if (!auth || auth.currentUser) return
+  const persistence = remember ? indexedDBLocalPersistence : browserSessionPersistence
+  // Never let a browser that refuses storage block the sign-in itself.
+  await setPersistence(auth, persistence).catch(() => undefined)
+}
 
 export async function signIn(email: string, password: string): Promise<UserCredential> {
   if (!auth) {

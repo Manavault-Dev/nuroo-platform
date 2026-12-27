@@ -389,14 +389,14 @@
   },
   "b2b": {
     "login": {
-      "title": "Портал специалиста",
+      "title": "Войдите в аккаунт",
       "subtitle": "Войдите для доступа в панель",
       "email": "Email",
       "password": "Пароль",
       "signIn": "Войти",
       "signingIn": "Вход...",
-      "noAccount": "Нет аккаунта?",
-      "register": "Регистрация",
+      "noAccount": "Нет кабинета?",
+      "register": "Зарегистрироваться",
       "backToHome": "← На главную Nuroo",
       "signInError": "Не удалось войти. Проверьте email и пароль.",
       "parentAccountError": "Это родительский аккаунт. Для входа используйте приложение Nuroo для родителей.",
@@ -421,9 +421,14 @@
         "cta": "Перейти к демо-входу ↓"
       },
       "googleSignIn": "Войти через Google",
-      "orContinueWith": "или",
+      "orContinueWith": "или по email",
       "googleError": "Не удалось войти через Google. Попробуйте снова.",
-      "forgotPassword": "Забыли пароль?"
+      "forgotPassword": "Забыли пароль?",
+      "headline": "С возвращением",
+      "accent": "в кабинет",
+      "lead": "Расписание, клиенты и записи в одном спокойном месте.",
+      "passwordPlaceholder": "Введите пароль",
+      "remember": "Запомнить меня"
     },
     "register": {
       "title": "Создать аккаунт",
