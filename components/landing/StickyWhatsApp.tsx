@@ -6,12 +6,20 @@ import { useTranslations } from 'next-intl'
 import { Analytics } from '@/lib/analytics'
 import { salesWhatsAppLink } from '@/lib/contacts'
 
+/** The blocks that already offer WhatsApp themselves. */
+const HAVE_THEIR_OWN = ['pricing', 'about', 'site-footer']
+
 /**
- * Shown once the first screen (which has its own button) is scrolled away, and hidden again
- * from the closing block on, so there are never two WhatsApp buttons in sight.
+ * Shown once the first screen (which has its own button) is scrolled away, and hidden while a
+ * block with its own WhatsApp link is on screen.
  */
-export function stickyIsShown(scrollY: number, viewport: number, closingTop: number | null) {
-  return scrollY > viewport * 0.8 && (closingTop === null || closingTop > viewport)
+export function stickyIsShown(
+  scrollY: number,
+  viewport: number,
+  blocks: ({ top: number; bottom: number } | null)[]
+) {
+  const another = blocks.some((block) => block && block.top < viewport && block.bottom > 0)
+  return scrollY > viewport * 0.8 && !another
 }
 
 /** On a phone the way to write to us is always under the thumb. */
@@ -21,9 +29,10 @@ export function StickyWhatsApp() {
 
   useEffect(() => {
     const update = () => {
-      const closing = document.getElementById('pricing')
-      const top = closing ? closing.getBoundingClientRect().top : null
-      setShown(stickyIsShown(window.scrollY, window.innerHeight, top))
+      const blocks = HAVE_THEIR_OWN.map(
+        (id) => document.getElementById(id)?.getBoundingClientRect() ?? null
+      )
+      setShown(stickyIsShown(window.scrollY, window.innerHeight, blocks))
     }
     update()
     window.addEventListener('scroll', update, { passive: true })
@@ -33,7 +42,7 @@ export function StickyWhatsApp() {
   if (!shown) return null
 
   return (
-    // bottom left: the footer's scroll-to-top button owns the right corner
+    // bottom left: the scroll-to-top button owns the right corner
     <a
       href={salesWhatsAppLink(t('firstMessage'))}
       target="_blank"

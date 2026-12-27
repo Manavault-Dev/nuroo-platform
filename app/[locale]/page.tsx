@@ -1,17 +1,16 @@
 import type { Metadata } from 'next'
 import { getTranslations, setRequestLocale } from 'next-intl/server'
-import {
-  About,
-  CENTRE_FAQ,
-  CentreFeatures,
-  Faq,
-  StartSteps,
-} from '@/components/landing/CentreSections'
-import { ParentsBand } from '@/components/landing/ParentsBand'
-import { Pricing } from '@/components/landing/Pricing'
-import { SpecialistsHero } from '@/components/landing/SpecialistsHero'
+import { DesignAbout } from '@/components/landing/design/About'
+import { AudienceCard } from '@/components/landing/design/AudienceCard'
+import { Cabinet } from '@/components/landing/design/Cabinet'
+import { CentreHero } from '@/components/landing/design/CentreHero'
+import { Closing } from '@/components/landing/design/Closing'
+import { DESIGN_FAQ, DesignFaq } from '@/components/landing/design/Faq'
+import { onest } from '@/components/landing/design/font'
+import { HowFound } from '@/components/landing/design/HowFound'
+import { ScrollMotion } from '@/components/landing/design/ScrollMotion'
+import { Tariffs } from '@/components/landing/design/Tariffs'
 import { StickyWhatsApp } from '@/components/landing/StickyWhatsApp'
-import { Footer } from '@/components/layout/Footer'
 import { getAbsoluteUrl, getSiteUrl } from '@/lib/seo/site'
 
 type Props = { params: Promise<{ locale: string }> }
@@ -144,11 +143,11 @@ const jsonLd = {
 export default async function Home(props: Props) {
   const params = await props.params
   setRequestLocale(params.locale)
-  const faq = await getTranslations('landing.centre.faq')
+  const faq = await getTranslations('landing.design.faq')
   const faqLd = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
-    mainEntity: CENTRE_FAQ.map((n) => ({
+    mainEntity: DESIGN_FAQ.map((n) => ({
       '@type': 'Question',
       name: faq(`q${n}`),
       acceptedAnswer: { '@type': 'Answer', text: faq(`a${n}`) },
@@ -161,15 +160,16 @@ export default async function Home(props: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify([jsonLd, faqLd]) }}
       />
-      <div className="bg-white dark:bg-gray-900 min-w-0 overflow-x-hidden">
-        <SpecialistsHero />
-        <CentreFeatures />
-        <StartSteps />
-        <ParentsBand />
-        <About />
-        <Faq />
-        <Pricing />
-        <Footer />
+      <div className={`${onest.className} min-w-0 overflow-x-clip bg-white dark:bg-gray-900`}>
+        <ScrollMotion />
+        <CentreHero />
+        <HowFound />
+        <Cabinet />
+        <Tariffs />
+        <DesignFaq />
+        <DesignAbout />
+        <AudienceCard />
+        <Closing />
         <StickyWhatsApp />
       </div>
     </>
