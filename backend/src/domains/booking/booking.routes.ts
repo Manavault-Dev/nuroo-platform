@@ -5,6 +5,7 @@ import { requireOrgMember, memberBranchScope } from '../../infrastructure/auth/r
 import { canTransition, buildStatusUpdate, validateBookingInput } from './booking.service.js'
 import type { BookingDoc, Slot } from './types.js'
 import { eventDispatcher } from '../../modules/notifications/event.dispatcher.js'
+import { orgTimeZone } from '../../shared/time/orgTimeZone.js'
 import { notifyBookingCreated, notifyBookingDecided } from './booking.notifications.js'
 import { writeAudit } from '../../infrastructure/audit/audit.js'
 import { chargeForBooking, cancelBookingInvoice } from './bookingPayment.service.js'
@@ -371,6 +372,7 @@ export const bookingRoute: FastifyPluginAsync = async (fastify) => {
               location: orgData?.name ?? undefined,
               startDateTime: `${date}T${startTime}:00`,
               endDateTime: `${date}T${endTime}:00`,
+              timeZone: orgTimeZone(orgSnap.data()),
             })
             await Promise.all([
               bookingRef.update({ googleCalendarEventId: googleEventId }),

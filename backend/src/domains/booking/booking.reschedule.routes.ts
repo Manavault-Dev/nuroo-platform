@@ -22,6 +22,7 @@ import {
   updateCalendarEvent,
   upsertCalendarEvent,
 } from '../../infrastructure/calendar/calendarSync.service.js'
+import { orgTimeZone } from '../../shared/time/orgTimeZone.js'
 import { notifyBookingCreated } from './booking.notifications.js'
 
 const RATE = { max: 30, timeWindow: '1 minute' }
@@ -248,7 +249,9 @@ export const bookingRescheduleRoute: FastifyPluginAsync = async (fastify) => {
           try {
             const auth = await getParentCalendarAuth(booking.parentId)
             if (auth.connected && auth.refreshToken) {
+              const orgSnap = await db.doc(`organizations/${orgId}`).get()
               await updateCalendarEvent(auth.refreshToken, booking.googleCalendarEventId!, {
+                timeZone: orgTimeZone(orgSnap.data()),
                 startDateTime: `${date}T${startTime}:00`,
                 endDateTime: `${date}T${endTime}:00`,
               })
@@ -404,6 +407,7 @@ export const bookingRescheduleRoute: FastifyPluginAsync = async (fastify) => {
             location: orgName,
             startDateTime: `${date}T${startTime}:00`,
             endDateTime: `${date}T${endTime}:00`,
+            timeZone: orgTimeZone(orgSnap.data()),
           })
           await Promise.all([
             newRef.update({ googleCalendarEventId: googleEventId }),
