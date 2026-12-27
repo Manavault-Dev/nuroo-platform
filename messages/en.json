@@ -483,6 +483,97 @@
         "reminder": "We remind you a day before.",
         "send": "Send request"
       },
+      "cabinet": {
+        "label": "Cabinet",
+        "title": "Less routine, more time for children",
+        "intro": "Booking, reminders and a child’s history without spreadsheets and chats.",
+        "booking": {
+          "tag": "Online booking",
+          "title": "Bookings come in by themselves",
+          "text": "A mum sees the free times and books without calling.",
+          "point1": "Free slots and breaks",
+          "point2": "Online and in-person visits",
+          "point3": "Reschedule in two taps"
+        },
+        "remind": {
+          "tag": "Reminders",
+          "title": "Clients do not forget their visits",
+          "text": "A reminder 24 hours and an hour before, and the Google Meet link is made for you.",
+          "point1": "SMS and email",
+          "point2": "Confirm with one tap",
+          "point3": "The Meet link is made for you"
+        },
+        "card": {
+          "tag": "Child’s card",
+          "title": "A child’s whole history in one place",
+          "text": "Check-in, notes, homework and reports in one card.",
+          "point1": "The mum’s check-in result",
+          "point2": "Notes and homework",
+          "point3": "Documents and reports"
+        },
+        "restTitle": "And everything else a practice needs",
+        "rest": {
+          "groupsTitle": "Groups and programmes",
+          "groupsText": "Intakes, courses and workshops with seat counts.",
+          "onlineTitle": "Online sessions",
+          "onlineText": "Google Meet joins every booking.",
+          "loadTitle": "Load and analytics",
+          "loadText": "See which days and specialists are busy.",
+          "centreTitle": "Centre cabinet",
+          "centreText": "Staff, roles, branches and a shared schedule.",
+          "attendanceTitle": "Attendance",
+          "attendanceText": "Mark it in a couple of taps; parents see it in the app.",
+          "paymentsTitle": "Payments and debts",
+          "paymentsText": "Who paid this month and who owes, in one table.",
+          "newsTitle": "News for parents",
+          "newsText": "Announcements, photos and videos arrive in the app.",
+          "excelTitle": "Import from Excel",
+          "excelText": "Upload your list of children instead of typing them in."
+        },
+        "promo": {
+          "label": "Promotion",
+          "title": "Share your profile and bookings come in",
+          "text": "A link for social media and a QR code. A parent books in a couple of taps.",
+          "qr": "QR code",
+          "cardTitle": "Growth centre, profile",
+          "period": "this week",
+          "views": "profile views",
+          "bookings": "bookings"
+        }
+      },
+      "week": {
+        "alt": "An example of a week’s schedule with invented data",
+        "title": "Week 46",
+        "count": "12 bookings",
+        "days": "Mon Tue Wed Thu Fri",
+        "alex": "Alex",
+        "maria": "Maria",
+        "daniyar": "Daniyar",
+        "group": "Group",
+        "speech": "speech",
+        "firstVisit": "1st visit",
+        "online": "online",
+        "ages": "ages 4–5",
+        "booked": "Aizhan booked Fri, 13:00"
+      },
+      "reminders": {
+        "alt": "An example of lesson reminders with invented data",
+        "lesson": "Alex · Thu, 10:00",
+        "who": "speech",
+        "when1": "Wed, 10:00",
+        "title1": "SMS and email",
+        "text1a": "“Your lesson is tomorrow at 10:00.",
+        "text1b": "Please confirm”",
+        "confirmed": "The client confirmed",
+        "when2": "Thu, 9:00",
+        "title2": "SMS",
+        "text2a": "“Your lesson is in an hour. Link:",
+        "text2b": "meet.google.com/…”",
+        "when3": "Thu, 9:58",
+        "joined": "The mum joined the meeting",
+        "sent": "Sent today",
+        "answered": "Confirmed"
+      },
       "child": {
         "alt": "An example of a child’s card with invented data",
         "initials": "AK",
