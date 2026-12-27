@@ -538,8 +538,8 @@ export const orgsRoute: FastifyPluginAsync = async (fastify) => {
       const orgId = orgRef.id
 
       const chosenPlan: NurooPlanId = body.plan ?? 'nuroo_business'
-      // independent_specialist = solo Nuroo user; org_admin = team/org owner
-      const memberRole = chosenPlan === 'nuroo' ? 'independent_specialist' : 'org_admin'
+      // Whoever creates an organization runs it, on either plan.
+      const memberRole = 'org_admin'
 
       await orgRef.set({
         name: body.name,
@@ -574,7 +574,7 @@ export const orgsRoute: FastifyPluginAsync = async (fastify) => {
         .doc(uid)
         .set({
           uid,
-          role: memberRole, // 'independent_specialist' | 'org_admin'
+          role: memberRole,
           status: 'active',
           joinedAt: admin.firestore.Timestamp.fromDate(now),
         })
