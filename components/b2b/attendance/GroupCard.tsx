@@ -10,7 +10,16 @@ const HEX = /^#[0-9a-f]{3,8}$/i
 type Props = Omit<GroupBodyProps, 'wide'>
 
 /** The group picked in the list on a computer: its name and the day's counts over its children. */
-export function GroupCard({ group, marks, saving, justSaved, onTap, onSave, onVacation }: Props) {
+export function GroupCard({
+  group,
+  marks,
+  saving,
+  justSaved,
+  onTap,
+  onAllPresent,
+  onSave,
+  onVacation,
+}: Props) {
   const t = useTranslations('b2b.pages.attendance')
   const counts = countMarks(group.children, marks)
   const changed = isChanged(group.children, marks)
@@ -51,6 +60,11 @@ export function GroupCard({ group, marks, saving, justSaved, onTap, onSave, onVa
                 {t('count.late', { count: counts.late })}
               </span>
             )}
+            {counts.none > 0 && (
+              <span className="font-semibold text-gray-500">
+                {t('count.none', { count: counts.none })}
+              </span>
+            )}
             {counts.vacation > 0 && (
               <span className="font-semibold text-sky-700">
                 {t('count.vacation', { count: counts.vacation })}
@@ -69,6 +83,7 @@ export function GroupCard({ group, marks, saving, justSaved, onTap, onSave, onVa
         saving={saving}
         justSaved={justSaved}
         onTap={onTap}
+        onAllPresent={onAllPresent}
         onSave={onSave}
         onVacation={onVacation}
         wide

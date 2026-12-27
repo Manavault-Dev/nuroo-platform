@@ -10,6 +10,7 @@ const HEX = /^#[0-9a-f]{3,8}$/i
 const STATE_TEXT: Record<GroupState, string> = {
   todo: 'text-amber-700',
   changed: 'font-semibold text-rose-700',
+  partial: 'font-semibold text-amber-700',
   done: 'text-emerald-700',
   empty: 'text-gray-400',
 }

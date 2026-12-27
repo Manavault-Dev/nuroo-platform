@@ -19,10 +19,18 @@ const valid = {
 }
 
 describe('starting categories', () => {
-  it('are the seventeen the organization asked for, each with a unique key', () => {
-    expect(PRESET_CATEGORIES).toHaveLength(17)
-    expect(new Set(PRESET_CATEGORIES.map((c) => c.key)).size).toBe(17)
-    expect(new Set(PRESET_CATEGORIES.map((c) => c.name)).size).toBe(17)
+  it('are the eighteen the organization asked for, each with a unique key', () => {
+    expect(PRESET_CATEGORIES).toHaveLength(18)
+    expect(new Set(PRESET_CATEGORIES.map((c) => c.key)).size).toBe(18)
+    expect(new Set(PRESET_CATEGORIES.map((c) => c.name)).size).toBe(18)
+  })
+
+  it('include waste removal, added in version 2 so older organizations are topped up', () => {
+    expect(PRESET_CATEGORIES.find((c) => c.key === 'waste')).toMatchObject({
+      name: 'Вывоз мусора',
+      kind: 'operating',
+      since: 2,
+    })
   })
 
   it('count only capital investments as capital spending', () => {

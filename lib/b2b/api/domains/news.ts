@@ -4,6 +4,7 @@ import type {
   CreateOrgPostInput,
   OrgPost,
   OrgPostPage,
+  OrgPostStats,
   PostEngagement,
   ReplyMessage,
   ReplyThread,
@@ -23,6 +24,12 @@ export function withNewsApi<TBase extends ApiCoreCtor>(Base: TBase) {
       if (opts.archived) qs.set('archived', '1')
       const query = qs.toString()
       return this.request<OrgPostPage>(`/orgs/${orgId}/posts${query ? `?${query}` : ''}`)
+    }
+
+    /** How many posts the centre has published: the feed (total, this month, by kind) and the archive. */
+    async getOrgPostStats(orgId: string, monthStart: string) {
+      const qs = new URLSearchParams({ monthStart })
+      return this.request<OrgPostStats & { ok: boolean }>(`/orgs/${orgId}/posts/stats?${qs}`)
     }
 
     async createOrgPost(orgId: string, input: CreateOrgPostInput) {

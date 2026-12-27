@@ -2,7 +2,9 @@
 
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { Eye, EyeOff, Lock } from 'lucide-react'
+import { clsx } from 'clsx'
+import { Eye, EyeOff } from 'lucide-react'
+import { inputClass } from './parts'
 
 interface PasswordInputProps {
   id: string
@@ -12,6 +14,9 @@ interface PasswordInputProps {
   autoComplete: 'current-password' | 'new-password'
   name?: string
   required?: boolean
+  placeholder?: string
+  invalid?: boolean
+  describedBy?: string
 }
 
 /**
@@ -25,15 +30,15 @@ export function PasswordInput({
   autoComplete,
   name = id,
   required = true,
+  placeholder = '••••••••',
+  invalid,
+  describedBy,
 }: PasswordInputProps) {
   const t = useTranslations('b2b.common')
   const [visible, setVisible] = useState(false)
 
   return (
     <div className="relative">
-      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-        <Lock className="h-5 w-5 text-gray-400" />
-      </div>
       <input
         id={id}
         name={name}
@@ -45,8 +50,10 @@ export function PasswordInput({
         required={required}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="block w-full pl-10 pr-12 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-        placeholder="••••••••"
+        className={clsx(inputClass(invalid), 'pr-12')}
+        placeholder={placeholder}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
       />
       <button
         type="button"
@@ -55,7 +62,7 @@ export function PasswordInput({
         aria-pressed={visible}
         aria-controls={id}
         title={visible ? t('hidePassword') : t('showPassword')}
-        className="absolute inset-y-0 right-0 flex items-center justify-center w-12 rounded-r-lg text-gray-400 hover:text-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+        className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-2xl text-[#7c8581] hover:text-[#0f1614] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#35695b]"
       >
         {visible ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
       </button>

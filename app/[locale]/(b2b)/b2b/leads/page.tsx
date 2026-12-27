@@ -1,28 +1,20 @@
 'use client'
 
 import { useEffect } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useRouter } from '@/i18n/navigation'
-import { usePageAuth } from '@/lib/b2b/usePageAuth'
 import { PageSpinner } from '@/components/ui/Spinner'
-import { PlanGate } from '@/components/b2b/PlanGate'
-import { LeadsBoard } from '@/components/b2b/leads/LeadsBoard'
 
-export default function LeadsPage() {
+/** Requests live on the bookings page now; old links and bookmarks land there. */
+export default function LeadsRedirectPage() {
   const router = useRouter()
-  const { profile, isAdmin, isLoading } = usePageAuth()
+  const orgId = useSearchParams().get('orgId')
 
-  // Leads are future clients' names and phones — admins only (the server refuses others too).
   useEffect(() => {
-    if (isLoading) return
-    if (!profile) router.replace('/b2b/login')
-    else if (!isAdmin) router.replace('/b2b')
-  }, [isLoading, profile, isAdmin, router])
+    const params = new URLSearchParams({ tab: 'leads' })
+    if (orgId) params.set('orgId', orgId)
+    router.replace(`/b2b/bookings?${params.toString()}`)
+  }, [router, orgId])
 
-  if (isLoading || !isAdmin) return <PageSpinner />
-
-  return (
-    <PlanGate feature="advanced_crm">
-      <LeadsBoard />
-    </PlanGate>
-  )
+  return <PageSpinner />
 }

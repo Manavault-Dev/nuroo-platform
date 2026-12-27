@@ -1,41 +1,52 @@
 'use client'
 
 import { useEffect, useState, FormEvent, Suspense } from 'react'
-import { useRouter } from '@/i18n/navigation'
+import { useRouter, Link } from '@/i18n/navigation'
 import { useSearchParams } from 'next/navigation'
 import { register, signInWithGoogle, beginAuthAttempt, getAuthEpoch } from '@/lib/b2b/authClient'
 import { apiClient } from '@/lib/b2b/api'
-import { Link } from '@/i18n/navigation'
 import { useTranslations } from 'next-intl'
-import { UserPlus, Mail, User, AlertCircle, CheckCircle2 } from 'lucide-react'
+import { AlertCircle, Check, CheckCircle2 } from 'lucide-react'
+import { clsx } from 'clsx'
+import { AuthShell } from '@/components/b2b/auth/AuthShell'
+import { KindStep } from '@/components/b2b/auth/KindStep'
 import { PasswordInput } from '@/components/b2b/auth/PasswordInput'
+import {
+  ErrorBanner,
+  FieldError,
+  GoogleButton,
+  inputClass,
+  LABEL,
+  OrDivider,
+  PRIMARY_BUTTON,
+  Steps,
+} from '@/components/b2b/auth/parts'
 import { useAuth } from '@/lib/b2b/AuthContext'
+import { isStrongPassword, passwordScore } from '@/lib/b2b/passwordRules'
+import { saveRegistrationName } from '@/lib/b2b/registrationName'
+import { saveSignupKind, type SignupKind } from '@/lib/b2b/signupKind'
 import { getWorkspacePath, type B2bOrgMembership } from '@/src/config/routes'
 
 const CURRENT_VERSIONS = { PUBLIC_OFFER: '1.0', PRIVACY_POLICY: '1.0', LEGAL_REPRESENTATIVE: '1.0' }
 
-/** Reusable Google "G" logo — inline SVG, no extra dependency */
-function GoogleLogo() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-      <path
-        d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"
-        fill="#4285F4"
-      />
-      <path
-        d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"
-        fill="#34A853"
-      />
-      <path
-        d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"
-        fill="#FBBC05"
-      />
-      <path
-        d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 6.29C4.672 4.163 6.656 3.58 9 3.58z"
-        fill="#EA4335"
-      />
-    </svg>
-  )
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+type FieldErrors = Partial<Record<'name' | 'email' | 'password' | 'legal', string>>
+
+function legalLink(href: string) {
+  return function LegalLink(chunks: React.ReactNode) {
+    return (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="font-medium text-[#35695b] underline"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {chunks}
+      </a>
+    )
+  }
 }
 
 function RegisterForm() {
@@ -45,6 +56,10 @@ function RegisterForm() {
   const inviteCodeParam = searchParams.get('invite') || searchParams.get('code') || ''
   const { refreshProfile } = useAuth()
 
+  // Someone with an invite link has nothing to choose: the invite decides their role.
+  const [step, setStep] = useState<'kind' | 'details'>(inviteCodeParam ? 'details' : 'kind')
+  const [kind, setKind] = useState<SignupKind | null>(null)
+  const [showInvite, setShowInvite] = useState(Boolean(inviteCodeParam))
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -55,6 +70,8 @@ function RegisterForm() {
     { orgName: string; role: string } | null | undefined
   >(inviteCodeParam ? undefined : null)
   const [legalAccepted, setLegalAccepted] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  const [emailTaken, setEmailTaken] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
@@ -70,6 +87,11 @@ function RegisterForm() {
     }
   }, [inviteCodeParam])
 
+  const clearError = (field: keyof FieldErrors) => {
+    setFieldErrors((current) => ({ ...current, [field]: undefined }))
+    if (field === 'email') setEmailTaken(false)
+  }
+
   /** Record legal consent after successful auth */
   const recordLegalConsent = async () => {
     await Promise.allSettled([
@@ -79,7 +101,7 @@ function RegisterForm() {
     ])
   }
 
-  /** Shared post-auth flow: accept invite if present, then redirect */
+  /** Shared post-auth flow: accept an invite if present, then redirect */
   const handlePostAuth = async (
     userCredential: Awaited<ReturnType<typeof register>>,
     myEpoch: number
@@ -105,6 +127,7 @@ function RegisterForm() {
         apiClient.clearCache()
         const refreshedToken = await userCredential.user.getIdToken(true)
         apiClient.setToken(refreshedToken)
+        await saveRegistrationName()
         await refreshProfile({ force: true })
 
         if (myEpoch !== getAuthEpoch()) return
@@ -125,14 +148,19 @@ function RegisterForm() {
     router.push('/b2b/onboarding')
   }
 
+  const rememberKind = () => {
+    if (kind && !inviteCode.trim()) saveSignupKind(kind)
+  }
+
   const handleGoogleSignIn = async () => {
     if (googleLoading) return
     if (!legalAccepted) {
-      setError('Необходимо принять Публичную оферту и Политику конфиденциальности')
+      setFieldErrors((current) => ({ ...current, legal: t('errorLegal') }))
       return
     }
     setError('')
     setGoogleLoading(true)
+    rememberKind()
     const myEpoch = beginAuthAttempt()
 
     try {
@@ -150,24 +178,18 @@ function RegisterForm() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
+    setEmailTaken(false)
 
-    if (!legalAccepted) {
-      setError('Необходимо принять Публичную оферту и Политику конфиденциальности')
-      return
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(email)) {
-      setError(t('errorValidEmail'))
-      return
-    }
-
-    if (password.length < 6) {
-      setError(t('errorPasswordLength'))
-      return
-    }
+    const invalid: FieldErrors = {}
+    if (!name.trim()) invalid.name = t('errorName')
+    if (!EMAIL.test(email)) invalid.email = t('errorValidEmail')
+    if (!isStrongPassword(password)) invalid.password = t('errorPasswordLength')
+    if (!legalAccepted) invalid.legal = t('errorLegal')
+    setFieldErrors(invalid)
+    if (Object.keys(invalid).length) return
 
     setLoading(true)
+    rememberKind()
     const myEpoch = beginAuthAttempt()
 
     try {
@@ -175,150 +197,205 @@ function RegisterForm() {
       await handlePostAuth(userCredential, myEpoch)
     } catch (err: unknown) {
       const firebaseError = err as { code?: string; message?: string }
-      let errorMessage = t('errorCreateAccount')
-      if (firebaseError.code) {
-        switch (firebaseError.code) {
-          case 'auth/email-already-in-use':
-            errorMessage = t('errorEmailInUse')
-            break
-          case 'auth/invalid-email':
-            errorMessage = t('errorInvalidEmail')
-            break
-          case 'auth/weak-password':
-            errorMessage = t('errorWeakPassword')
-            break
-          case 'auth/operation-not-allowed':
-            errorMessage = t('errorOperationNotAllowed')
-            break
-          default:
-            errorMessage = firebaseError.message || errorMessage
-        }
-      } else if (firebaseError.message) {
-        errorMessage = firebaseError.message
+      switch (firebaseError.code) {
+        case 'auth/email-already-in-use':
+          setEmailTaken(true)
+          break
+        case 'auth/invalid-email':
+          setFieldErrors({ email: t('errorInvalidEmail') })
+          break
+        case 'auth/weak-password':
+          setFieldErrors({ password: t('errorWeakPassword') })
+          break
+        case 'auth/operation-not-allowed':
+          setError(t('errorOperationNotAllowed'))
+          break
+        default:
+          setError(firebaseError.message || t('errorCreateAccount'))
       }
-      setError(errorMessage)
     } finally {
       setLoading(false)
     }
   }
 
   const isAnyLoading = loading || googleLoading
-  const canSubmit = legalAccepted && !isAnyLoading
+  const score = passwordScore(password)
+  const invited = Boolean(invitePreview)
+  const emailError = emailTaken ? t('errorEmailInUse') : fieldErrors.email
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 to-secondary-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8">
-        <div className="text-center">
-          <div className="flex justify-center mb-4">
-            <div className="bg-primary-100 p-3 rounded-full">
-              <UserPlus className="w-8 h-8 text-primary-600" />
-            </div>
-          </div>
+    <AuthShell
+      headline={t('headline')}
+      accent={t('accent')}
+      lead={t('lead')}
+      proof
+      prompt={t('hasAccount')}
+      linkLabel={t('signIn')}
+      linkHref="/b2b/login"
+    >
+      {step === 'kind' ? (
+        <KindStep
+          kind={kind}
+          onSelect={setKind}
+          onContinue={() => setStep('details')}
+          onInvite={() => {
+            setShowInvite(true)
+            setStep('details')
+          }}
+        />
+      ) : (
+        <div>
+          {!inviteCodeParam && (
+            <>
+              <button
+                type="button"
+                onClick={() => setStep('kind')}
+                className="mb-3 text-sm font-semibold text-[#35695b] hover:underline"
+              >
+                ← {t('back')}
+              </button>
+              <Steps current={2} total={2} label={t('step', { n: 2, total: 2 })} />
+            </>
+          )}
           {invitePreview ? (
             <>
-              <h2 className="text-3xl font-bold text-gray-900">
+              <h1 className="text-2xl font-semibold">
                 {t('invitedTitle', { orgName: invitePreview.orgName })}
-              </h2>
-              <p className="mt-2 text-sm text-gray-600">
+              </h1>
+              <p className="mt-2 text-[15px] leading-relaxed text-[#6b736f]">
                 {invitePreview.role === 'org_admin'
                   ? t('invitedSubtitleAdmin')
                   : t('invitedSubtitleSpecialist')}
               </p>
             </>
           ) : (
-            <>
-              <h2 className="text-3xl font-bold text-gray-900">{t('title')}</h2>
-              <p className="mt-2 text-sm text-gray-600">{t('subtitle')}</p>
-            </>
-          )}
-        </div>
-
-        <div className="bg-white rounded-2xl shadow-xl p-8">
-          {error && (
-            <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex items-start">
-              <AlertCircle className="w-5 h-5 mr-2 mt-0.5 flex-shrink-0" />
-              <span className="text-sm">{error}</span>
-            </div>
+            <h1 className="text-2xl font-semibold">{t('detailsTitle')}</h1>
           )}
 
-          {/* Email / password form */}
-          <form className="space-y-5" onSubmit={handleSubmit}>
+          <form className="mt-5 space-y-4" onSubmit={handleSubmit} noValidate>
+            <ErrorBanner>{error}</ErrorBanner>
+
             <div>
-              <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="name" className={LABEL}>
                 {t('fullName')}
               </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <User className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  id="name"
-                  name="name"
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  placeholder={t('namePlaceholder')}
-                />
-              </div>
+              <input
+                id="name"
+                name="name"
+                type="text"
+                autoComplete="name"
+                required
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value)
+                  clearError('name')
+                }}
+                className={inputClass(Boolean(fieldErrors.name))}
+                placeholder={t('namePlaceholder')}
+                aria-invalid={Boolean(fieldErrors.name) || undefined}
+                aria-describedby={fieldErrors.name ? 'name-error' : undefined}
+              />
+              <FieldError id="name-error">{fieldErrors.name}</FieldError>
             </div>
 
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="email" className={LABEL}>
                 {t('email')}
               </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Mail className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  placeholder="you@example.com"
-                />
-              </div>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value)
+                  clearError('email')
+                }}
+                className={inputClass(Boolean(emailError))}
+                placeholder="name@mail.com"
+                aria-invalid={Boolean(emailError) || undefined}
+                aria-describedby={emailError ? 'email-error' : undefined}
+              />
+              <FieldError id="email-error">
+                {emailError && (
+                  <>
+                    {emailError}
+                    {emailTaken && (
+                      <>
+                        {' '}
+                        <Link href="/b2b/login" className="font-semibold underline">
+                          {t('signIn')}
+                        </Link>
+                      </>
+                    )}
+                  </>
+                )}
+              </FieldError>
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="password" className={LABEL}>
                 {t('password')}
               </label>
               <PasswordInput
                 id="password"
                 autoComplete="new-password"
                 value={password}
-                onChange={setPassword}
+                onChange={(value) => {
+                  setPassword(value)
+                  clearError('password')
+                }}
+                placeholder={t('passwordPlaceholder')}
+                invalid={Boolean(fieldErrors.password)}
+                describedBy={fieldErrors.password ? 'password-error' : undefined}
               />
+              <FieldError id="password-error">{fieldErrors.password}</FieldError>
+              {score > 0 && (
+                <div className="mt-2">
+                  <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
+                    {[1, 2, 3, 4].map((n) => (
+                      <span
+                        key={n}
+                        className={clsx(
+                          'h-1 rounded-full',
+                          n > score ? 'bg-[#e2e2dd]' : score === 1 ? 'bg-[#c4453a]' : 'bg-[#35695b]'
+                        )}
+                      />
+                    ))}
+                  </div>
+                  <p
+                    className={clsx(
+                      'mt-1 text-xs',
+                      score === 1 ? 'text-[#b23a30]' : 'text-[#35695b]'
+                    )}
+                  >
+                    {t(`strength${score}`)}
+                  </p>
+                </div>
+              )}
             </div>
 
-            {invitePreview ? (
-              <div className="flex items-center gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800">
-                <CheckCircle2 className="w-5 h-5 shrink-0" />
+            {invited ? (
+              <p className="flex items-center gap-2 rounded-2xl border border-[#bcdccf] bg-[#e4efeb] px-4 py-3 text-sm text-[#245446]">
+                <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
                 {t('inviteApplied')}
-              </div>
-            ) : (
+              </p>
+            ) : showInvite ? (
               <div>
                 {inviteCodeParam && invitePreview === null && (
-                  <div
+                  <p
                     role="alert"
-                    className="mb-3 flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800"
+                    className="mb-3 flex items-start gap-2 rounded-2xl border border-[#ecd9a8] bg-[#fbf3dc] px-4 py-3 text-sm text-[#7a5a0c]"
                   >
-                    <AlertCircle className="w-5 h-5 mt-0.5 shrink-0" />
-                    <span>{t('inviteInvalid')}</span>
-                  </div>
+                    <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                    {t('inviteInvalid')}
+                  </p>
                 )}
-                <label
-                  htmlFor="inviteCode"
-                  className="block text-sm font-medium text-gray-700 mb-2"
-                >
-                  {t('inviteCode')} <span className="text-gray-400">{t('inviteCodeOptional')}</span>
+                <label htmlFor="inviteCode" className={LABEL}>
+                  {t('inviteCode')}{' '}
+                  <span className="font-normal text-[#7c8581]">{t('inviteCodeOptional')}</span>
                 </label>
                 <input
                   id="inviteCode"
@@ -326,117 +403,71 @@ function RegisterForm() {
                   type="text"
                   value={inviteCode}
                   onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                  className="block w-full px-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 uppercase"
+                  className={clsx(inputClass(), 'uppercase')}
                   placeholder={t('inviteCodePlaceholder')}
                 />
-                <p className="mt-1 text-xs text-gray-500">{t('inviteCodeHint')}</p>
+                <p className="mt-1.5 text-xs text-[#7c8581]">{t('inviteCodeHint')}</p>
               </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowInvite(true)}
+                className="text-sm font-semibold text-[#35695b] hover:underline"
+              >
+                {t('haveInvite')}
+              </button>
             )}
 
             {/* Legal consent — required, not pre-checked */}
-            <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">
-                Юридические условия
-              </p>
-              <label className="flex items-start gap-3 cursor-pointer group">
-                <input
-                  type="checkbox"
-                  id="legalAccepted"
-                  checked={legalAccepted}
-                  onChange={(e) => setLegalAccepted(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary-500 focus:ring-primary-500 shrink-0 cursor-pointer"
-                  aria-required="true"
-                  aria-label="Принять Публичную оферту и Политику конфиденциальности"
-                />
-                <span className="text-sm text-gray-700 leading-relaxed">
-                  Я прочитал(а) и принимаю{' '}
-                  <a
-                    href="/legal/terms"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary-600 hover:text-primary-700 underline font-medium"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    Публичную оферту
-                  </a>
-                  ,{' '}
-                  <a
-                    href="/legal/privacy"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary-600 hover:text-primary-700 underline font-medium"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    Политику конфиденциальности
-                  </a>{' '}
-                  и{' '}
-                  <a
-                    href="/legal/parental-consent"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary-600 hover:text-primary-700 underline font-medium"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    Согласие законного представителя
-                  </a>
+            <div>
+              <label className="flex cursor-pointer items-start gap-3">
+                <span className="relative mt-0.5 h-[18px] w-[18px] shrink-0">
+                  <input
+                    type="checkbox"
+                    id="legalAccepted"
+                    checked={legalAccepted}
+                    onChange={(e) => {
+                      setLegalAccepted(e.target.checked)
+                      clearError('legal')
+                    }}
+                    className={clsx(
+                      'peer h-full w-full cursor-pointer appearance-none rounded-[5px] border bg-white checked:border-[#35695b] checked:bg-[#35695b] focus-visible:ring-2 focus-visible:ring-[#35695b] focus-visible:ring-offset-2',
+                      fieldErrors.legal ? 'border-[#c4453a]' : 'border-[#cfcfc8]'
+                    )}
+                    aria-required="true"
+                    aria-describedby={fieldErrors.legal ? 'legal-error' : undefined}
+                  />
+                  <Check
+                    className="pointer-events-none absolute inset-0.5 hidden h-3.5 w-3.5 text-white peer-checked:block"
+                    aria-hidden="true"
+                  />
+                </span>
+                <span className="text-sm leading-relaxed text-[#4b524f]">
+                  {t.rich('legal', {
+                    offer: legalLink('/legal/terms'),
+                    privacy: legalLink('/legal/privacy'),
+                    parental: legalLink('/legal/parental-consent'),
+                  })}
                 </span>
               </label>
+              <FieldError id="legal-error">{fieldErrors.legal}</FieldError>
             </div>
 
-            <button
-              type="submit"
-              disabled={isAnyLoading || !legalAccepted}
-              className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-primary-500 hover:bg-primary-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
+            <button type="submit" disabled={isAnyLoading} className={PRIMARY_BUTTON}>
               {loading ? t('creating') : t('createAccount')}
             </button>
-            {!legalAccepted && (
-              <p className="-mt-2 text-center text-xs text-gray-500">{t('acceptToContinue')}</p>
-            )}
           </form>
 
-          <div className="flex items-center gap-3 my-6">
-            <div className="flex-1 border-t border-gray-200" />
-            <span className="text-xs text-gray-400 font-medium uppercase tracking-wide">
-              {t('orContinueWith')}
-            </span>
-            <div className="flex-1 border-t border-gray-200" />
-          </div>
-
-          <button
-            type="button"
+          <OrDivider label={t('orContinueWith')} />
+          <GoogleButton
+            label={t('googleSignUp')}
+            loading={googleLoading}
+            disabled={isAnyLoading}
             onClick={handleGoogleSignIn}
-            disabled={!canSubmit}
-            className="w-full flex items-center justify-center gap-3 py-3 px-4 border border-gray-300 rounded-lg bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
-          >
-            {googleLoading ? (
-              <span className="w-5 h-5 border-2 border-gray-300 border-t-primary-500 rounded-full animate-spin" />
-            ) : (
-              <GoogleLogo />
-            )}
-            <span className="text-sm font-medium text-gray-700">{t('googleSignUp')}</span>
-          </button>
-
-          <div className="mt-6 text-center">
-            <p className="text-sm text-gray-600">
-              {t('hasAccount')}{' '}
-              <Link
-                href="/b2b/login"
-                className="font-medium text-primary-600 hover:text-primary-500"
-              >
-                {t('signIn')}
-              </Link>
-            </p>
-          </div>
+          />
         </div>
-
-        <div className="text-center">
-          <Link href="/" className="text-sm text-gray-500 hover:text-gray-700">
-            {t('backToHome')}
-          </Link>
-        </div>
-      </div>
-    </div>
+      )}
+    </AuthShell>
   )
 }
 
@@ -444,11 +475,8 @@ export default function RegisterPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 to-secondary-50">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 mx-auto"></div>
-            <p className="mt-4 text-gray-600">Loading...</p>
-          </div>
+        <div className="flex min-h-screen items-center justify-center bg-[#f4f3ef]">
+          <div className="h-10 w-10 animate-spin rounded-full border-2 border-[#d9d9d3] border-t-[#35695b]" />
         </div>
       }
     >

@@ -6,6 +6,7 @@ import { MessageCircle, Lock, Edit2, Trash2, ChevronDown, ChevronUp } from 'luci
 import { apiClient, type ActivityFeedItem } from '@/lib/b2b/api'
 import { fmtTimestamp, roleBadge, roleLabel, typeIcon } from '@/components/b2b/activity/feedFormat'
 import { CommentThread } from '@/components/b2b/activity/CommentThread'
+import { useAlert } from '@/components/ui/AlertDialog'
 
 // ── Feed card ─────────────────────────────────────────────────────────────────
 
@@ -29,6 +30,7 @@ export function FeedCard({ item, orgId, childId, userRole, onEdited, onDeleted }
   const [editBody, setEditBody] = useState(item.body)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const { confirm } = useAlert()
   const { icon, color } = typeIcon(item.type)
 
   const commentCount = item.commentCount ?? 0
@@ -53,7 +55,7 @@ export function FeedCard({ item, orgId, childId, userRole, onEdited, onDeleted }
   }
 
   const handleDelete = async () => {
-    if (!window.confirm(t('deleteConfirm'))) return
+    if (!(await confirm(t('deleteConfirm')))) return
     setDeleting(true)
     try {
       await apiClient.deleteActivityFeedItem(orgId, childId, item.id)

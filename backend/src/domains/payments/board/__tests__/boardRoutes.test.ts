@@ -480,6 +480,246 @@ describe('the simple books', () => {
     })
   })
 
+  describe('months paid before the system was used', () => {
+    beforeEach(() => child('c1', plan(10000, 10, '2026-09')))
+    const mark = (body: object) =>
+      call('POST', '/orgs/o1/children/c1/payments/history', { method: 'cash', ...body })
+
+    it('pays exactly the months chosen, not the oldest debt, dated the day each fell due', async () => {
+      const res = await mark({ months: ['2026-10', '2026-11'] })
+
+      expect(res.statusCode).toBe(201)
+      expect(res.json().paid).toEqual([
+        { month: '2026-10', amount: 10000, date: '2026-10-10' },
+        { month: '2026-11', amount: 10000, date: '2026-11-10' },
+      ])
+      // September was not chosen: it stays a debt, although it is the oldest
+      expect(store.get('organizations/o1/invoices/fee_c1_2026-09')).toMatchObject({
+        status: 'pending',
+        paidAmount: 0,
+      })
+      expect(store.get('organizations/o1/invoices/fee_c1_2026-10')).toMatchObject({
+        status: 'paid',
+      })
+      const b = await board()
+      // September (10 000) and December (10 000, due on the 10th) are still owed
+      expect(row(b, 'c1').debt.total).toBe(20000)
+    })
+
+    it('makes the charges the plan calls for first, so a plan just moved back can be marked at once', async () => {
+      expect(invoices()).toHaveLength(0)
+      const res = await mark({ months: ['2026-09'] })
+      expect(res.json().paid).toEqual([{ month: '2026-09', amount: 10000, date: '2026-09-10' }])
+      expect(invoices()).toHaveLength(4)
+    })
+
+    it('records the real payment: who, how, when, and it counts as income in that month', async () => {
+      await mark({ months: ['2026-10'], method: 'bank_transfer' })
+      const entry = store.get(`organizations/o1/payments/${ledger()[0].split('/').pop()}`)
+      expect(entry).toMatchObject({
+        method: 'bank_transfer',
+        date: '2026-10-10',
+        recordedBy: 'admin1',
+        childId: 'c1',
+        amount: 10000,
+      })
+    })
+
+    it('tells the parent nothing: an old payment is not news', async () => {
+      await mark({ months: ['2026-09', '2026-10'] })
+      expect(pushes.calls).toHaveLength(0)
+    })
+
+    it('is dated no later than today, even for a month whose day has not come yet', async () => {
+      const res = await mark({ months: ['2026-12'] })
+      // due on the 10th, but today is the 5th
+      expect(res.json().paid).toEqual([{ month: '2026-12', amount: 10000, date: '2026-12-05' }])
+    })
+
+    it('does nothing twice: a month already paid is left, and says so', async () => {
+      await mark({ months: ['2026-10'] })
+      const again = await mark({ months: ['2026-10', '2026-11'] })
+      expect(again.json().paid.map((p: { month: string }) => p.month)).toEqual(['2026-11'])
+      expect(again.json().skipped).toEqual([{ month: '2026-10', reason: 'ALREADY_PAID' }])
+      expect(ledger()).toHaveLength(2)
+    })
+
+    it('pays only what is left of a month paid in part', async () => {
+      await board()
+      await call('POST', '/orgs/o1/children/c1/payments', {
+        month: '2026-09',
+        method: 'cash',
+        amount: 4000,
+      })
+      const res = await mark({ months: ['2026-09'] })
+      expect(res.json().paid).toEqual([{ month: '2026-09', amount: 6000, date: '2026-09-10' }])
+    })
+
+    it('leaves out months before the plan began or still ahead, and months with no charge', async () => {
+      await board()
+      store.set('organizations/o1/invoices/fee_c1_2026-11', {
+        ...(store.get('organizations/o1/invoices/fee_c1_2026-11') as object),
+        status: 'canceled',
+      })
+      const res = await mark({ months: ['2026-08', '2027-01', '2026-11'] })
+      expect(res.json().paid).toEqual([])
+      expect(res.json().skipped).toEqual([
+        { month: '2026-08', reason: 'OUT_OF_RANGE' },
+        { month: '2026-11', reason: 'NO_CHARGE' },
+        { month: '2027-01', reason: 'OUT_OF_RANGE' },
+      ])
+    })
+
+    it('needs a plan on the child, a real child, real months, and an admin', async () => {
+      child('c2')
+      expect(
+        (
+          await call('POST', '/orgs/o1/children/c2/payments/history', {
+            months: ['2026-10'],
+            method: 'cash',
+          })
+        ).statusCode
+      ).toBe(409)
+      expect(
+        (
+          await call('POST', '/orgs/o1/children/nobody/payments/history', {
+            months: ['2026-10'],
+            method: 'cash',
+          })
+        ).statusCode
+      ).toBe(404)
+      expect((await mark({ months: [] })).statusCode).toBe(400)
+      expect((await mark({ months: ['October'] })).statusCode).toBe(400)
+      expect((await mark({ months: ['2026-10'], method: 'finik' })).statusCode).toBe(400)
+      member = { uid: 's1', role: 'specialist', branchId: null }
+      expect((await mark({ months: ['2026-10'] })).statusCode).toBe(403)
+    })
+  })
+
+  describe('months written in from the old spreadsheet', () => {
+    // a plan that only began this month, but the child has paid since September
+    beforeEach(() => child('c1', plan(25000, 10, '2026-12')))
+    const write = (entries: object[], extra: object = {}) =>
+      call('POST', '/orgs/o1/children/c1/payments/history', { method: 'cash', entries, ...extra })
+
+    it('records months that have no charge at all, each with its own amount, already paid', async () => {
+      const res = await write([
+        { month: '2026-09', amount: 20000 },
+        { month: '2026-10', amount: 25000 },
+        { month: '2026-11', amount: 25000 },
+      ])
+
+      expect(res.statusCode).toBe(201)
+      expect(res.json().paid).toEqual([
+        { month: '2026-09', amount: 20000, date: '2026-09-10' },
+        { month: '2026-10', amount: 25000, date: '2026-10-10' },
+        { month: '2026-11', amount: 25000, date: '2026-11-10' },
+      ])
+      expect(store.get('organizations/o1/invoices/fee_c1_2026-09')).toMatchObject({
+        status: 'paid',
+        amount: 20000,
+        paidAmount: 20000,
+        sourceType: 'monthly_tuition',
+        periodStart: '2026-09-01',
+        childId: 'c1',
+        createdBy: 'admin1',
+      })
+      expect(ledger()).toHaveLength(3)
+      // the written-in months are not debts: only this month's charge is owed
+      const b = await board()
+      expect(row(b, 'c1').debt.total).toBe(25000)
+    })
+
+    it('works for a child who has no plan at all', async () => {
+      child('c2')
+      const res = await call('POST', '/orgs/o1/children/c2/payments/history', {
+        method: 'bank_transfer',
+        entries: [{ month: '2026-10', amount: 18000 }],
+      })
+      expect(res.statusCode).toBe(201)
+      expect(res.json().paid).toEqual([{ month: '2026-10', amount: 18000, date: '2026-10-10' }])
+    })
+
+    it('counts as income in the month it belongs to, with who recorded it', async () => {
+      await write([{ month: '2026-10', amount: 25000 }], { method: 'card' })
+      const entry = store.get(`organizations/o1/payments/${ledger()[0].split('/').pop()}`)
+      expect(entry).toMatchObject({
+        method: 'card',
+        date: '2026-10-10',
+        amount: 25000,
+        recordedBy: 'admin1',
+      })
+    })
+
+    it('does not touch a month that already has a charge: it says to tick that one', async () => {
+      await board()
+      invoice('fee_c1_2026-12', { amount: 25000 })
+      const res = await write([{ month: '2026-12', amount: 25000 }])
+      // this month is not a past month
+      expect(res.json().skipped).toEqual([{ month: '2026-12', reason: 'OUT_OF_RANGE' }])
+
+      child('c3', plan(25000, 10, '2026-10'))
+      invoice('fee_c3_2026-10', { childId: 'c3', amount: 25000, periodStart: '2026-10-01' })
+      const owed = await call('POST', '/orgs/o1/children/c3/payments/history', {
+        method: 'cash',
+        entries: [{ month: '2026-10', amount: 25000 }],
+      })
+      expect(owed.json().skipped).toEqual([{ month: '2026-10', reason: 'HAS_CHARGE' }])
+      expect(store.get('organizations/o1/invoices/fee_c3_2026-10')).toMatchObject({
+        status: 'pending',
+      })
+    })
+
+    it('writes a month once, however many times it is sent', async () => {
+      await write([{ month: '2026-10', amount: 25000 }])
+      const again = await write([{ month: '2026-10', amount: 25000 }])
+      expect(again.json().paid).toEqual([])
+      expect(again.json().skipped).toEqual([{ month: '2026-10', reason: 'ALREADY_PAID' }])
+      expect(ledger()).toHaveLength(1)
+    })
+
+    it('tells the parent nothing', async () => {
+      await write([
+        { month: '2026-09', amount: 20000 },
+        { month: '2026-10', amount: 25000 },
+      ])
+      expect(pushes.calls).toHaveLength(0)
+    })
+
+    it('can mix written-in months with ticked charges in one go', async () => {
+      child('c4', plan(10000, 10, '2026-10'))
+      const res = await call('POST', '/orgs/o1/children/c4/payments/history', {
+        method: 'cash',
+        months: ['2026-10'],
+        entries: [{ month: '2026-08', amount: 9000 }],
+      })
+      expect(
+        res
+          .json()
+          .paid.map((p: { month: string }) => p.month)
+          .sort()
+      ).toEqual(['2026-08', '2026-10'])
+    })
+
+    it('refuses this month, the future, and years long gone; and checks the amounts', async () => {
+      const res = await write([
+        { month: '2026-12', amount: 25000 },
+        { month: '2027-02', amount: 25000 },
+        { month: '2010-05', amount: 25000 },
+      ])
+      expect(res.json().paid).toEqual([])
+      expect(res.json().skipped.map((s: { reason: string }) => s.reason)).toEqual([
+        'OUT_OF_RANGE',
+        'OUT_OF_RANGE',
+        'OUT_OF_RANGE',
+      ])
+      expect((await write([{ month: '2026-10', amount: 0 }])).statusCode).toBe(400)
+      expect((await write([{ month: '2026-10', amount: -5 }])).statusCode).toBe(400)
+      expect((await write([{ month: 'last', amount: 5 }])).statusCode).toBe(400)
+      expect((await write([])).statusCode).toBe(400)
+    })
+  })
+
   describe('changing one month', () => {
     beforeEach(async () => {
       child('c1', plan())
@@ -642,7 +882,7 @@ describe('the simple books', () => {
 
       const b = await board()
 
-      expect(row(b, 'c1').plan).toEqual({ amount: 5000, dueDay: 5 })
+      expect(row(b, 'c1').plan).toMatchObject({ amount: 5000, dueDay: 5 })
       expect(row(b, 'c2').plan).toBeNull()
       expect(store.get('organizations/o1/childBillingProfiles/b')?.status).toBe('paused')
     })
@@ -657,9 +897,9 @@ describe('the simple books', () => {
 
       expect(res.json()).toEqual({ ok: true, count: 3 })
       const b = await board()
-      expect(row(b, 'c1').plan).toEqual({ amount: 5000, dueDay: 5 })
-      expect(row(b, 'c2').plan).toEqual({ amount: 12000, dueDay: 15 })
-      expect(row(b, 'c4').plan).toEqual({ amount: 12000, dueDay: 15 })
+      expect(row(b, 'c1').plan).toMatchObject({ amount: 5000, dueDay: 5 })
+      expect(row(b, 'c2').plan).toMatchObject({ amount: 12000, dueDay: 15 })
+      expect(row(b, 'c4').plan).toMatchObject({ amount: 12000, dueDay: 15 })
     })
 
     it('given to everyone, an admin of one branch only reaches that branch, and only admins may', async () => {

@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify'
 import { z } from 'zod'
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import type { EventDoc, PublicEvent } from './events.types.js'
+import { hasEventEnded } from './events.visibility.js'
 import {
   getParentCalendarAuth,
   upsertCalendarEvent,
@@ -41,12 +42,12 @@ let _cache: { data: PublicEvent[]; expiresAt: number } | null = null
 async function getCachedEvents(db: ReturnType<typeof getFirestore>): Promise<PublicEvent[]> {
   if (_cache && Date.now() < _cache.expiresAt) return _cache.data
 
-  const now = new Date().toISOString()
   const snap = await db.collection('events').where('status', '==', 'published').limit(200).get()
 
+  // Offered until the event is over (see events.visibility.ts), not just until it starts.
   const data = snap.docs
     .map((d) => toPublic({ id: d.id, ...d.data() } as EventDoc))
-    .filter((e) => e.date >= now)
+    .filter((e) => !hasEventEnded(e))
     .sort((a, b) => (a.date > b.date ? 1 : -1))
   _cache = { data, expiresAt: Date.now() + 60_000 }
   return data
@@ -221,8 +222,7 @@ export const eventsMarketplaceRoute: FastifyPluginAsync = async (fastify) => {
       const event = { id: snap.id, ...snap.data() } as EventDoc
       if (event.status !== 'published')
         return reply.code(409).send({ error: 'Event not available' })
-      if (new Date(event.date) < new Date())
-        return reply.code(409).send({ error: 'Event has passed' })
+      if (hasEventEnded(event)) return reply.code(409).send({ error: 'Event has passed' })
 
       const registrationRef = db.doc(`events/${eventId}/registrations/${request.user.uid}`)
       const existing = await registrationRef.get()

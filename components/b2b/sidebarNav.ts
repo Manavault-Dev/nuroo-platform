@@ -12,7 +12,6 @@ import {
   CreditCard,
   Gift,
   GraduationCap,
-  Inbox,
   LayoutDashboard,
   Megaphone,
   MonitorPlay,
@@ -105,7 +104,12 @@ export function buildNavGroups({
       },
       { href: withOrg('/b2b/courses'), labelKey: t('courses'), icon: GraduationCap },
       { href: withOrg('/b2b/video-courses'), labelKey: 'Видеокурсы', icon: MonitorPlay },
-      { href: withOrg('/b2b/bookings'), labelKey: t('bookings'), icon: CalendarCheck },
+      {
+        href: withOrg('/b2b/bookings'),
+        // the inquiries board lives on the same page, but only an administrator sees it
+        labelKey: isOrgAdmin ? t('bookingsAndLeads') : t('bookings'),
+        icon: CalendarCheck,
+      },
       { href: withOrg('/b2b/events'), labelKey: t('events'), icon: CalendarHeart },
       {
         href: withOrg('/b2b/attendance'),
@@ -129,13 +133,6 @@ export function buildNavGroups({
               icon: Network,
               requiredPlan: 'enterprise' as PlanId,
               businessFeature: 'branches' as BusinessFeature,
-            },
-            {
-              href: withOrg('/b2b/leads'),
-              labelKey: 'Заявки',
-              icon: Inbox,
-              requiredPlan: 'growth' as PlanId,
-              businessFeature: 'advanced_crm' as BusinessFeature,
             },
           ]
         : []),

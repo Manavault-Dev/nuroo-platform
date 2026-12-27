@@ -16,6 +16,7 @@ import {
   adjustChargeAmount,
   clearFeePlan,
   loadBoard,
+  recordPastPayments,
   setFeePlan,
   setFeePlanForAll,
 } from './boardService.js'
@@ -61,6 +62,33 @@ const acceptSchema = z
     note: z.string().trim().max(500).nullish(),
   })
   .strict()
+
+const pastPaymentsSchema = z
+  .object({
+    /** charges the plan already made that were paid earlier, each YYYY-MM */
+    months: z
+      .array(z.string().regex(MONTH_RE, { message: 'month must look like 2026-12' }))
+      .max(120)
+      .default([]),
+    /** months written in by hand, with what was paid for each */
+    entries: z
+      .array(
+        z
+          .object({
+            month: z.string().regex(MONTH_RE, { message: 'month must look like 2026-12' }),
+            amount: amountField,
+          })
+          .strict()
+      )
+      .max(120)
+      .default([]),
+    method: z.enum(MANUAL_PAYMENT_METHODS),
+  })
+  .strict()
+  .refine((b) => b.months.length + b.entries.length > 0, {
+    message: 'choose at least one month',
+    path: ['months'],
+  })
 
 const extraChargeSchema = z
   .object({
@@ -188,6 +216,79 @@ export const paymentBoardRoutes: FastifyPluginAsync = async (fastify) => {
         })
       }
       return reply.code(201).send({ ok: true, applied: result.applied })
+    }
+  )
+
+  // ── POST /orgs/:orgId/children/:childId/payments/history — months paid before the system ──
+  fastify.post<{ Params: { orgId: string; childId: string }; Body: unknown }>(
+    '/orgs/:orgId/children/:childId/payments/history',
+    {
+      config: WRITE_LIMIT,
+      schema: {
+        tags: ['Payments'],
+        summary: 'Mark months as paid for money received before the center used the system',
+        params: childParams,
+        response: {
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { orgId, childId } = request.params
+      const member = await requireOrgAdmin(request, reply, orgId)
+      if (reply.sent) return
+      const body = readBody(pastPaymentsSchema, request.body, reply)
+      if (!body) return
+
+      const db = getFirestore()
+      const scope = memberBranchScope(member)
+      if (scope) {
+        const link = await db.doc(`organizations/${orgId}/children/${childId}`).get()
+        if (!link.exists || (link.data()?.branchId ?? null) !== scope) return childNotFound(reply)
+      }
+
+      const result = await recordPastPayments(
+        db,
+        orgId,
+        childId,
+        {
+          months: body.months ?? [],
+          entries: (body.entries ?? []).map((e) => ({
+            month: e.month as string,
+            amount: e.amount as number,
+          })),
+          method: body.method,
+        },
+        member.uid,
+        todayInOrgTime()
+      )
+      if (result.ok === false) {
+        if (result.code === 'NOT_FOUND') return childNotFound(reply)
+        return reply
+          .code(409)
+          .send({ error: 'Set a monthly plan for this child first', code: 'NO_PLAN' })
+      }
+      if (result.paid.length > 0) {
+        writeAudit({
+          db,
+          orgId,
+          entityType: 'child',
+          entityId: childId,
+          action: 'payments.past_months_marked_paid',
+          actorId: member.uid,
+          actorRole: 'org_admin',
+          after: {
+            months: result.paid.map((p) => p.month),
+            amount: result.paid.reduce((sum, p) => sum + p.amount, 0),
+            method: body.method,
+          },
+        })
+      }
+      return reply.code(201).send({ ok: true, paid: result.paid, skipped: result.skipped })
     }
   )
 

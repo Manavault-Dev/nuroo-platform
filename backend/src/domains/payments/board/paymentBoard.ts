@@ -14,7 +14,7 @@ export interface BoardChild {
   name: string
   parentId: string | null
   branchId: string | null
-  plan: { amount: number; dueDay: number } | null
+  plan: { amount: number; dueDay: number; from?: string } | null
   /** time away, when the child has some */
   vacation?: Vacation | null
   /** in the archive, shown only while it still owes */
@@ -39,7 +39,7 @@ export interface BoardRow {
   name: string
   parentId: string | null
   branchId: string | null
-  plan: { amount: number; dueDay: number } | null
+  plan: { amount: number; dueDay: number; from?: string } | null
   /** this month: what is asked, what is paid of it, what is left of it */
   month: { charged: number; paid: number; remaining: number; invoiceId: string | null }
   /** everything still owed up to this month, and how much of it is late */

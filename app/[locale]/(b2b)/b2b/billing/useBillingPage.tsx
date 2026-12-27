@@ -22,7 +22,6 @@ export function useBillingPage() {
   const [billingStatus, setBillingStatus] = useState<BillingStatus | null>(null)
   const [billingStatusLoading, setBillingStatusLoading] = useState(true)
   const [billingStatusOrgId, setBillingStatusOrgId] = useState<string | null>(null)
-  const [creatingCheckout, setCreatingCheckout] = useState<string | null>(null)
   const [startingTrial, setStartingTrial] = useState(false)
   const [trialStarted, setTrialStarted] = useState(false)
   const [openingPortal, setOpeningPortal] = useState(false)
@@ -121,28 +120,6 @@ export function useBillingPage() {
   }, [])
 
   const effectiveStripeStatus = billingStatus?.stripeStatus ?? billingStatus?.billingStatus
-
-  const handleStripeCheckout = async (planId: 'starter' | 'growth' | 'enterprise') => {
-    if (!currentOrgId) {
-      setError(t('missingOrgId'))
-      return
-    }
-    setCreatingCheckout(planId)
-    setError('')
-    Analytics.paymentStarted({ planId })
-    try {
-      const result = await apiClient.createStripeCheckout(currentOrgId, planId)
-      if (result.url) {
-        window.location.href = result.url
-      } else {
-        setError(t('paymentUrlMissing'))
-        setCreatingCheckout(null)
-      }
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t('createPaymentError'))
-      setCreatingCheckout(null)
-    }
-  }
 
   const handleOpenPortal = async () => {
     if (!currentOrgId) return
@@ -251,7 +228,6 @@ export function useBillingPage() {
 
   const billingMode: BillingMode = billingStatus?.billingMode ?? 'manual'
   const isManualMode = billingMode === 'manual'
-  const isStripeMode = billingMode === 'stripe_test' || billingMode === 'stripe_live'
 
   const planLabel = (planId: string | null) => {
     if (planId === 'starter') return t('starterPlan')
@@ -368,8 +344,6 @@ export function useBillingPage() {
     setBillingStatusLoading,
     billingStatusOrgId,
     setBillingStatusOrgId,
-    creatingCheckout,
-    setCreatingCheckout,
     startingTrial,
     setStartingTrial,
     trialStarted,
@@ -388,14 +362,12 @@ export function useBillingPage() {
     formatDate,
     stripeReturn,
     effectiveStripeStatus,
-    handleStripeCheckout,
     handleOpenPortal,
     handleCancelSubscription,
     handleResumeSubscription,
     handleStartTrial,
     billingMode,
     isManualMode,
-    isStripeMode,
     planLabel,
     statusLabel,
     stripeStatusBadge,

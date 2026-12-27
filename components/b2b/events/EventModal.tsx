@@ -3,8 +3,9 @@
 import { useRef } from 'react'
 import { Select } from '@/components/ui/Select'
 import { DateTimePicker } from '@/components/ui/DateTimePicker'
-import { Loader2, X, ImagePlus } from 'lucide-react'
+import { Loader2, X, ImagePlus, Info } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
+import { hasEventEnded } from '@/lib/b2b/eventVisibility'
 import {
   EMPTY_FORM,
   FORMAT_OPTIONS,
@@ -175,6 +176,14 @@ export function EventModal({
             />
           )}
         </div>
+
+        {hasEventEnded(form.date, form.endDate) && (
+          <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs font-medium leading-snug text-amber-700 dark:bg-amber-900/20 dark:text-amber-400">
+            <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            Это мероприятие уже закончилось: родители не увидят его в приложении и на сайте.
+            Выберите будущую дату (без времени окончания оно показывается ещё 3 часа после начала).
+          </p>
+        )}
 
         {/* Location + Format */}
         <div className="grid grid-cols-2 gap-3">

@@ -17,6 +17,7 @@ interface Props {
   savingKey: string | null
   justSavedKey: string | null
   onTap: (child: AttendanceChild) => void
+  onAllPresent: (group: AttendanceGroup) => void
   onSave: (group: AttendanceGroup) => void
   onVacation: (child: AttendanceChild) => void
 }
@@ -34,6 +35,7 @@ export function GroupAccordion({
   savingKey,
   justSavedKey,
   onTap,
+  onAllPresent,
   onSave,
   onVacation,
 }: Props) {
@@ -127,6 +129,7 @@ export function GroupAccordion({
                   saving={savingKey === group.key}
                   justSaved={justSavedKey === group.key}
                   onTap={onTap}
+                  onAllPresent={() => onAllPresent(group)}
                   onSave={() => {
                     byPerson()
                     onSave(group)

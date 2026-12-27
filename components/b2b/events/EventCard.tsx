@@ -1,8 +1,9 @@
 'use client'
 
 import NextImage from 'next/image'
-import { MapPin, Users, Pencil, Trash2, Loader2, Wifi } from 'lucide-react'
+import { MapPin, Users, Pencil, Trash2, Loader2, Wifi, Info } from 'lucide-react'
 import { OrgEvent } from '@/components/b2b/events/eventsModel'
+import { hasEventEnded } from '@/lib/b2b/eventVisibility'
 
 export function EventCard({
   event: ev,
@@ -21,12 +22,17 @@ export function EventCard({
   onTogglePublish: () => void
   onViewRegistrations: () => void
 }) {
-  const dateLabel = new Date(ev.date).toLocaleDateString('ru-RU', {
+  const start = new Date(ev.date)
+  const dateLabel = start.toLocaleDateString('ru-RU', {
     day: 'numeric',
     month: 'long',
+    // A year is only worth showing when it is not the current one.
+    ...(start.getFullYear() !== new Date().getFullYear() && { year: 'numeric' as const }),
     hour: '2-digit',
     minute: '2-digit',
   })
+  // Published, but already over: parents no longer see it.
+  const hiddenBecausePast = ev.status === 'published' && hasEventEnded(ev.date, ev.endDate)
 
   const statusColors = {
     published: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400',
@@ -69,6 +75,12 @@ export function EventCard({
           {ev.format === 'online' ? <Wifi className="w-3 h-3" /> : <MapPin className="w-3 h-3" />}
           <span className="truncate">{ev.location}</span>
         </div>
+        {hiddenBecausePast && (
+          <p className="mb-3 flex items-start gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium leading-snug text-amber-700 dark:bg-amber-900/20 dark:text-amber-400">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Мероприятие закончилось — в приложении и на сайте не показывается
+          </p>
+        )}
         <button
           onClick={onViewRegistrations}
           className="flex items-center gap-1.5 text-xs text-primary-600 dark:text-primary-400 font-semibold mb-4 hover:underline"

@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { connectParentToOrg, isParentConnected } from '../children/children.service.js'
 import { isStaffArchived } from '../children/childArchive.js'
-import { requireOrgMember } from '../../infrastructure/auth/rbac.js'
+import { requireChildAccess, requireOrgMember } from '../../infrastructure/auth/rbac.js'
 
 /**
  * Personalized per-child invite links/QR — org staff pre-registers a child,
@@ -89,7 +89,8 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
     {
       schema: {
         tags: ['Invitations'],
-        summary: 'Create or regenerate a per-child invite link/token for a parent to claim',
+        summary:
+          'Create or regenerate a per-child invite link/token for a parent to claim (admins, and specialists in their branch)',
         params: orgChildParamsSchema,
         body: {
           type: 'object',
@@ -126,12 +127,11 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
         return reply.code(401).send({ error: 'Unauthorized' })
       }
 
-      const { orgId, childId } = request.params
-      const member = await requireOrgMember(request, reply, orgId)
+      // Whoever works with the child may send its parent a link: an administrator, or a
+      // specialist inside their own branch. Archived children are refused here.
+      const { orgId } = request.params
+      const childId = await requireChildAccess(request, reply, orgId, request.params.childId)
       if (reply.sent) return
-      if (member.role !== 'org_admin') {
-        return reply.code(403).send({ error: 'Only organization admins can create child invites' })
-      }
 
       const parsed = createChildInviteSchema.safeParse(request.body ?? {})
       if (!parsed.success) {
@@ -154,13 +154,15 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
           return reply.code(409).send({ error: 'This child is already connected to a parent' })
         }
 
-        // Regenerate: invalidate any existing pending invite for this child first.
+        // Regenerate: the old link stops working. What the old one asked of the parent (the
+        // phone to match, the expected name) is kept, so a new link is never a way around it.
         const existingSnap = await db
           .collection('childInvites')
           .where('orgId', '==', orgId)
           .where('childId', '==', childId)
           .where('status', '==', 'pending')
           .get()
+        const previous = existingSnap.docs[0]?.data()
         for (const doc of existingSnap.docs) {
           await doc.ref.update({ status: 'revoked' })
         }
@@ -173,11 +175,11 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
           orgId,
           childId,
           childName: (childData.name as string) || '',
-          groupLabel: groupLabel || null,
-          expectedParentName: expectedParentName || null,
-          relationship: relationship || null,
-          contactPhone: contactPhone || null,
-          contactEmail: contactEmail || null,
+          groupLabel: groupLabel || previous?.groupLabel || null,
+          expectedParentName: expectedParentName || previous?.expectedParentName || null,
+          relationship: relationship || previous?.relationship || null,
+          contactPhone: contactPhone || previous?.contactPhone || null,
+          contactEmail: contactEmail || previous?.contactEmail || null,
           status: 'pending',
           createdAt: now,
           createdBy: request.user.uid,
@@ -217,16 +219,13 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
       if (!request.user) {
         return reply.code(401).send({ error: 'Unauthorized' })
       }
-      const { orgId, childId } = request.params
-      await requireOrgMember(request, reply, orgId)
+      const { orgId } = request.params
+      const childId = await requireChildAccess(request, reply, orgId, request.params.childId)
       if (reply.sent) return
 
       try {
         const db = getFirestore()
-        // Equality-only filters (no orderBy) so this doesn't need a composite
-        // index — at most one invite is ever pending/claimed per child at a
-        // time (regenerate revokes the previous one), so picking the first
-        // active match is unambiguous in practice.
+        // Equality-only filters (no orderBy) so this doesn't need a composite index.
         const snap = await db
           .collection('childInvites')
           .where('orgId', '==', orgId)
@@ -234,13 +233,23 @@ export const childInvitesRoute: FastifyPluginAsync = async (fastify) => {
           .where('status', 'in', ['pending', 'claimed', 'pending_review'])
           .get()
 
-        if (snap.empty) {
-          return { ok: true, invite: null }
+        // A claim waiting for an answer, then the link that is still open, and only last an
+        // invite that was already used: that one is old news once the parent was disconnected.
+        const childSnap = await db.doc(`organizations/${orgId}/children/${childId}`).get()
+        const connected = isParentConnected(childSnap.data())
+        const rank: Record<string, number> = { pending_review: 0, pending: 1, claimed: 2 }
+        const data = snap.docs
+          .map((d) => d.data())
+          .filter((d) => d.status !== 'claimed' || connected)
+          .sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9))[0]
+
+        if (!data) {
+          return { ok: true, invite: null, connected }
         }
 
-        const data = snap.docs[0].data()
         return {
           ok: true,
+          connected,
           invite: {
             token: data.token,
             link: `https://usenuroo.com/join/${data.token}`,

@@ -18,7 +18,7 @@ const errorResponseSchema = {
   properties: { error: { type: 'string' } },
 } as const
 
-async function hasUpcomingSlot(
+export async function hasUpcomingSlot(
   db: FirebaseFirestore.Firestore,
   orgId: string,
   specialistId: string

@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { HandCoins, History, Plus } from 'lucide-react'
+import { CalendarPlus, HandCoins, History, Plus } from 'lucide-react'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { buttonClass } from '@/components/ui/Button'
 import { AddChargeModal } from '@/components/b2b/payments/AddChargeModal'
 import { ChildHistoryModal } from '@/components/b2b/payments/ChildHistoryModal'
 import { FeePlanModal } from '@/components/b2b/payments/FeePlanModal'
+import { PastPaymentsModal } from '@/components/b2b/payments/PastPaymentsModal'
 import { apiClient, type BoardRow, type Invoice } from '@/lib/b2b/api'
 import { entryFeeOf, financeFigures } from '@/lib/b2b/childProfile'
 import { formatMoney } from '@/lib/b2b/expenseForm'
@@ -30,10 +31,13 @@ export function FinanceTab({
   orgId,
   childId,
   name,
+  admission = null,
 }: {
   orgId: string
   childId: string
   name: string
+  /** the day the child was admitted, when it is known: debt is counted from its month */
+  admission?: string | null
 }) {
   const t = useTranslations('b2b.pages.childProfile.finance')
   const tc = useTranslations('b2b.pages.childProfile')
@@ -42,7 +46,7 @@ export function FinanceTab({
   const [invoices, setInvoices] = useState<Invoice[] | null>(null)
   const [today, setToday] = useState('')
   const [failed, setFailed] = useState(false)
-  const [modal, setModal] = useState<'plan' | 'fee' | 'history' | null>(null)
+  const [modal, setModal] = useState<'plan' | 'fee' | 'history' | 'past' | null>(null)
   const money = (v: number) => formatMoney(v, locale)
   const day = (d: string) =>
     new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString(locale, {
@@ -137,6 +141,15 @@ export function FinanceTab({
           >
             {figures.owed > 0 ? money(figures.owed) : t('noDebt')}
           </p>
+          {figures.owed > 0 && row?.plan?.from && (
+            <button
+              type="button"
+              onClick={() => setModal('past')}
+              className="mt-1 py-1 text-left text-sm font-semibold text-primary-600 hover:underline"
+            >
+              {t('past.open')}
+            </button>
+          )}
           <p className="mt-2 text-sm text-gray-500">
             {t('lastPayment')}:{' '}
             <span className="font-semibold text-gray-800">
@@ -191,8 +204,16 @@ export function FinanceTab({
           <h2 className="text-base font-bold text-gray-900">{t('history.title')}</h2>
           <button
             type="button"
-            onClick={() => setModal('history')}
+            onClick={() => setModal('past')}
             className={`${buttonClass('secondary')} ml-auto`}
+          >
+            <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+            {t('past.button')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setModal('history')}
+            className={buttonClass('secondary')}
           >
             <History className="h-4 w-4" aria-hidden="true" />
             {t('history.openAll')}
@@ -246,6 +267,22 @@ export function FinanceTab({
         <FeePlanModal
           orgId={orgId}
           row={row}
+          today={today}
+          admission={admission}
+          onClose={() => setModal(null)}
+          onDone={() => void load()}
+        />
+      )}
+      {modal === 'past' && (
+        <PastPaymentsModal
+          orgId={orgId}
+          childId={childId}
+          name={name}
+          today={today}
+          invoices={invoices}
+          planFrom={row?.plan?.from ?? null}
+          planAmount={row?.plan?.amount ?? null}
+          admission={admission}
           onClose={() => setModal(null)}
           onDone={() => void load()}
         />

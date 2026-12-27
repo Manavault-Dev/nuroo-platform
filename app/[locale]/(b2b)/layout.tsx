@@ -259,7 +259,9 @@ function B2BLayoutContent({ children }: { children: React.ReactNode }) {
       router.push(`/b2b/login?redirect=${encodeURIComponent(returnPath)}`)
       return
     }
-    if (user && isNoChromePage) {
+    // Past its first step, onboarding already has an organization and must not be left early.
+    const isSettingUp = pathForMatch === '/b2b/onboarding' && searchParams.has('step')
+    if (user && isNoChromePage && !isSettingUp) {
       const destination = resolvePostLoginPath(profile, searchParams.get('redirect'))
       const destPath = destination.split('?')[0]
       if (pathForMatch !== destPath) {

@@ -7,6 +7,7 @@ import { getIdToken } from '@/lib/b2b/authClient'
 import { db as _db } from '@/lib/firebase/config'
 import { doc, getDoc, type Firestore } from 'firebase/firestore'
 import { Building2, Check, Loader2, X } from 'lucide-react'
+import { useAlert } from '@/components/ui/AlertDialog'
 
 // db is undefined during SSR — all usage is client-only (guarded by useEffect)
 const db = _db as Firestore
@@ -51,6 +52,7 @@ async function adminFetch<T>(path: string, token: string, options?: RequestInit)
 // listing for another claim. Reuses the same platformRole check as the
 // System App Control page.
 export default function OrgClaimsAdminPage() {
+  const { alert } = useAlert()
   const { user } = useAuth()
   const router = useRouter()
 
@@ -110,7 +112,7 @@ export default function OrgClaimsAdminPage() {
       })
       setClaims((prev) => prev.filter((c) => c.claimId !== claim.claimId))
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : 'Failed to approve claim')
+      alert(err instanceof Error ? err.message : 'Failed to approve claim', { type: 'error' })
     } finally {
       setActioningId(null)
     }
@@ -132,7 +134,7 @@ export default function OrgClaimsAdminPage() {
       })
       setClaims((prev) => prev.filter((c) => c.claimId !== claim.claimId))
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : 'Failed to reject claim')
+      alert(err instanceof Error ? err.message : 'Failed to reject claim', { type: 'error' })
     } finally {
       setActioningId(null)
     }

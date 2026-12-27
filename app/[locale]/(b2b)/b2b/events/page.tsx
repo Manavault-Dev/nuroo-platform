@@ -4,15 +4,18 @@ import { useEffect, useState } from 'react'
 import { usePageAuth } from '@/lib/b2b/usePageAuth'
 import { useOpenFromQuery } from '@/lib/b2b/useOpenFromQuery'
 import { getIdToken } from '@/lib/b2b/authClient'
+import { isoToLocalInput } from '@/lib/b2b/dateInput'
 import { EmptyState, primaryButtonClass } from '@/components/ui/soft'
 import { Plus, Calendar, Loader2 } from 'lucide-react'
 import { API, EMPTY_FORM, OrgEvent, Registration } from '@/components/b2b/events/eventsModel'
 import { EventCard } from '@/components/b2b/events/EventCard'
 import { RegistrationsPanel } from '@/components/b2b/events/RegistrationsPanel'
 import { EventModal } from '@/components/b2b/events/EventModal'
+import { useAlert } from '@/components/ui/AlertDialog'
 
 export default function EventsPage() {
   const { orgId, isAdmin, isLoading } = usePageAuth()
+  const { confirm } = useAlert()
   const [events, setEvents] = useState<OrgEvent[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -68,8 +71,8 @@ export default function EventsPage() {
     setForm({
       title: ev.title,
       description: ev.description,
-      date: ev.date ? ev.date.slice(0, 16) : '',
-      endDate: ev.endDate ? ev.endDate.slice(0, 16) : '',
+      date: isoToLocalInput(ev.date),
+      endDate: isoToLocalInput(ev.endDate),
       location: ev.location,
       city: ev.city ?? '',
       format: ev.format,
@@ -117,7 +120,15 @@ export default function EventsPage() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!orgId || !confirm('Удалить мероприятие?')) return
+    if (!orgId) return
+    const title = events.find((e) => e.id === id)?.title
+    const ok = await confirm(
+      title
+        ? `Удалить мероприятие «${title}»? Это действие необратимо.`
+        : 'Удалить мероприятие? Это действие необратимо.',
+      { title: 'Удалить мероприятие', confirmLabel: 'Удалить', cancelLabel: 'Отмена' }
+    )
+    if (!ok) return
     setDeleting(id)
     try {
       const token = await getIdToken()

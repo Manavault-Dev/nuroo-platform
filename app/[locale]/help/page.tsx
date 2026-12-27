@@ -27,7 +27,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     .map(([, v]) => v)
 
   return {
-    title,
+    title: { absolute: title },
     description,
     keywords: HELP_KEYWORDS[locale] ?? HELP_KEYWORDS.en,
     alternates: {

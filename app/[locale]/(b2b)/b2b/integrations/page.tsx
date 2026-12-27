@@ -5,6 +5,9 @@ import Image from 'next/image'
 import { useTranslations, useLocale } from 'next-intl'
 import { CheckCircle2, AlertCircle, Loader2, ExternalLink, Unlink } from 'lucide-react'
 import { apiClient } from '@/lib/b2b/api'
+import { useAlert } from '@/components/ui/AlertDialog'
+import { takeCalendarReturn } from '@/lib/b2b/onboarding'
+import { useRouter } from '@/i18n/navigation'
 
 interface CalendarStatus {
   connected: boolean
@@ -16,7 +19,9 @@ type Notice = { type: 'success' | 'error'; text: string }
 
 export default function IntegrationsPage() {
   const t = useTranslations('b2b.pages.integrations')
+  const { confirm } = useAlert()
   const locale = useLocale()
+  const router = useRouter()
 
   const [status, setStatus] = useState<CalendarStatus | null>(null)
   const [loading, setLoading] = useState(true)
@@ -28,6 +33,13 @@ export default function IntegrationsPage() {
     const params = new URLSearchParams(window.location.search)
     const success = params.get('success')
     const error = params.get('error')
+
+    // The trip to Google started in onboarding: go back there with the outcome.
+    const back = success || error ? takeCalendarReturn() : null
+    if (back) {
+      router.replace(`${back}&calendar=${success === '1' ? 'connected' : 'error'}`)
+      return
+    }
 
     if (success === '1') setNotice({ type: 'success', text: t('google.successConnected') })
     else if (error === 'access_denied')
@@ -65,7 +77,7 @@ export default function IntegrationsPage() {
   }
 
   async function disconnect() {
-    if (!confirm(t('google.confirmDisconnect'))) return
+    if (!(await confirm(t('google.confirmDisconnect')))) return
     setDisconnecting(true)
     try {
       await apiClient.disconnectCalendar()

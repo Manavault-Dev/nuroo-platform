@@ -206,7 +206,14 @@ export default function TeamPage() {
 
   const handleRemove = async (uid: string) => {
     if (!orgId) return
-    const confirmed = await confirm(t('removeConfirm'))
+    // Their services and schedule stop counting for booking the moment they leave: say so first.
+    const owned = await apiClient
+      .getOrgServices(orgId)
+      .then((res) => res.services.filter((s) => s.specialistId === uid).length)
+      .catch(() => 0)
+    const confirmed = await confirm(
+      owned > 0 ? t('removeConfirmWithServices', { count: owned }) : t('removeConfirm')
+    )
     if (!confirmed) return
     setRemovingUid(uid)
     try {

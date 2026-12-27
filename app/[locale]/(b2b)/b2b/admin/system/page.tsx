@@ -24,6 +24,7 @@ import {
   toDateInputValue,
 } from '@/components/b2b/admin/system/systemModel'
 import { ConfirmDialog } from '@/components/b2b/admin/system/SystemConfirmDialog'
+import { isoToLocalInput } from '@/lib/b2b/dateInput'
 
 // ─── Main page ───────────────────────────────────────────────────────────────
 
@@ -336,7 +337,7 @@ export default function SystemAppControlPage() {
             </label>
             <input
               type="datetime-local"
-              value={draft.maintenance.estimatedEnd?.slice(0, 16) ?? ''}
+              value={isoToLocalInput(draft.maintenance.estimatedEnd)}
               onChange={(e) =>
                 setDraft((prev) => ({
                   ...prev,

@@ -11,6 +11,8 @@ import { PostEngagementModal } from '@/components/b2b/news/PostEngagementModal'
 import { PostRepliesModal } from '@/components/b2b/news/PostRepliesModal'
 import { useNewsPage } from './useNewsPage'
 
+const b = (chunks: React.ReactNode) => <strong className="font-bold text-gray-900">{chunks}</strong>
+
 export default function NewsPage() {
   const ctx = useNewsPage()
   const {
@@ -56,6 +58,7 @@ export default function NewsPage() {
     handleUpdate,
     renderCard,
     chips,
+    stats,
   } = ctx
 
   if (authLoading || (loading && posts.length === 0 && !loadError)) {
@@ -136,6 +139,26 @@ export default function NewsPage() {
         </div>
       </div>
 
+      {stats && (archived ? stats.archive.total > 0 : stats.feed.total > 0) && (
+        <p className="mt-4 flex flex-wrap items-baseline gap-x-2 text-base text-gray-600">
+          {archived ? (
+            t.rich('statsArchive', { count: stats.archive.total, b })
+          ) : (
+            <>
+              <span>{t.rich('statsTotal', { total: stats.feed.total, b })}</span>
+              <span aria-hidden="true" className="text-gray-300">
+                ·
+              </span>
+              <span>
+                {stats.feed.thisMonth > 0
+                  ? t.rich('statsMonth', { count: stats.feed.thisMonth, b })
+                  : t('statsMonthNone')}
+              </span>
+            </>
+          )}
+        </p>
+      )}
+
       <div className="mb-5 mt-3 flex items-center gap-3">
         <div
           role="tablist"
@@ -156,6 +179,15 @@ export default function NewsPage() {
               }`}
             >
               {chip.label}
+              {chip.count !== null && (
+                <span
+                  className={`ml-1.5 tabular-nums ${
+                    typeFilter === chip.key ? 'text-white/80' : 'text-gray-400'
+                  }`}
+                >
+                  {chip.count}
+                </span>
+              )}
             </button>
           ))}
         </div>

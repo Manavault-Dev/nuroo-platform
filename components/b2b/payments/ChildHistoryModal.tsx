@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { History, Plus, Receipt as ReceiptIcon, Trash2, Undo2 } from 'lucide-react'
+import { CalendarPlus, History, Plus, Receipt as ReceiptIcon, Trash2, Undo2 } from 'lucide-react'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { useAlert } from '@/components/ui/AlertDialog'
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '@/components/ui/Modal'
@@ -12,6 +12,7 @@ import { ReceiptModal } from '@/components/b2b/ReceiptModal'
 import { RefundModal } from '@/components/b2b/RefundModal'
 import { apiClient, type Invoice } from '@/lib/b2b/api'
 import { AddChargeModal } from './AddChargeModal'
+import { PastPaymentsModal } from './PastPaymentsModal'
 import { formatMoney } from '@/lib/b2b/expenseForm'
 import { canRefund, refundedTotal } from '@/lib/b2b/refunds'
 
@@ -21,6 +22,9 @@ interface Props {
   name: string
   /** today as the server reads it */
   today: string
+  /** the first month the child's plan charges, when it has a plan: months can then be marked paid */
+  planFrom?: string | null
+  planAmount?: number | null
   onClose: () => void
   /** something changed (a refund, a deletion): the board should be read again */
   onChanged: () => void
@@ -45,6 +49,8 @@ export function ChildHistoryModal({
   childId,
   name,
   today: serverToday,
+  planFrom = null,
+  planAmount = null,
   onClose,
   onChanged,
 }: Props) {
@@ -59,6 +65,7 @@ export function ChildHistoryModal({
   const [receiptFor, setReceiptFor] = useState<string | null>(null)
   const [refundFor, setRefundFor] = useState<Invoice | null>(null)
   const [adding, setAdding] = useState(false)
+  const [marking, setMarking] = useState(false)
   const money = (v: number) => formatMoney(v, locale)
 
   const load = useCallback(async () => {
@@ -221,10 +228,37 @@ export function ChildHistoryModal({
           <Plus className="h-4 w-4" aria-hidden="true" />
           {t('add')}
         </button>
+        {invoices && (
+          <button
+            type="button"
+            onClick={() => setMarking(true)}
+            className={buttonClass('soft', true)}
+          >
+            <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+            {t('markPast')}
+          </button>
+        )}
         <button type="button" onClick={onClose} className={buttonClass('secondary', true)}>
           {tf('close')}
         </button>
       </ModalFooter>
+
+      {marking && invoices && (
+        <PastPaymentsModal
+          orgId={orgId}
+          childId={childId}
+          name={name}
+          today={serverToday}
+          invoices={invoices}
+          planFrom={planFrom}
+          planAmount={planAmount}
+          onClose={() => setMarking(false)}
+          onDone={() => {
+            void load()
+            onChanged()
+          }}
+        />
+      )}
 
       {adding && (
         <AddChargeModal

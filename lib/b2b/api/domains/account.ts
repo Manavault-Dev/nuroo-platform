@@ -21,6 +21,24 @@ export function withAccountApi<TBase extends ApiCoreCtor>(Base: TBase) {
       return this.request<{ ok: boolean; hasOrg: boolean; orgId?: string }>('/session')
     }
 
+    async uploadMyAvatar(file: File) {
+      cache.invalidate('profile')
+      const formData = new FormData()
+      formData.append('file', file)
+
+      if (!this.token) await this.resolveToken(false)
+      const headers = new Headers()
+      if (this.token) headers.set('Authorization', `Bearer ${this.token}`)
+
+      const response = await fetch(`${this.baseUrl}/me/avatar`, {
+        method: 'POST',
+        body: formData,
+        headers,
+      })
+      if (!response.ok) throw new Error(`Photo upload failed (HTTP ${response.status})`)
+      return response.json() as Promise<{ ok: boolean; avatarUrl: string }>
+    }
+
     async acceptInvite(code: string) {
       cache.invalidate()
       return this.request<{ ok: boolean; orgId: string; role: string; orgName: string }>(

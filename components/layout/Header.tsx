@@ -7,13 +7,15 @@ import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 import { Menu, X } from 'lucide-react'
 import { clsx } from 'clsx'
+import { CentreHeader } from '@/components/landing/design/CentreHeader'
 import { LocaleSwitcher } from './LocaleSwitcher'
 
-const LANDING_LINKS = {
-  features: '/#features',
-  howItWorks: '/#solution-section',
-  forProfessionals: '/#platform-section',
-} as const
+const CENTRE_LINKS = [
+  { href: '/#features', labelKey: 'features' },
+  { href: '/#start', labelKey: 'howItWorks' },
+  { href: '/parents', labelKey: 'forParents' },
+  { href: '/#pricing', labelKey: 'connect' },
+] as const
 
 export function Header() {
   const t = useTranslations('landing.nav')
@@ -37,6 +39,11 @@ export function Header() {
   const isMarketplaceHero =
     (pathname === '/marketplace' || pathname.startsWith('/marketplace?')) && !isScrolled
 
+  // the two home pages wear the bar of the new design
+  const isHome = pathname === '/'
+  const isParents = pathname === '/parents'
+  const links = CENTRE_LINKS
+
   const navLinkClass = clsx(
     'transition-colors text-sm whitespace-nowrap',
     isMarketplaceHero ? 'text-white/75 hover:text-white' : 'text-gray-600 hover:text-primary-500'
@@ -50,6 +57,9 @@ export function Header() {
     window.addEventListener('scroll', handleScroll)
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
+
+  if (isHome) return <CentreHeader />
+  if (isParents) return <CentreHeader parents />
 
   return (
     <header
@@ -86,22 +96,11 @@ export function Header() {
           </Link>
 
           <div className="hidden lg:flex items-center gap-3 xl:gap-5 flex-shrink-0">
-            <Link href={LANDING_LINKS.features} className={navLinkClass}>
-              {t('features')}
-            </Link>
-            <Link href={LANDING_LINKS.howItWorks} className={navLinkClass}>
-              {t('howItWorks')}
-            </Link>
-            <Link href={LANDING_LINKS.forProfessionals} className={navLinkClass}>
-              {t('forProfessionals')}
-            </Link>
-            <Link
-              href="/marketplace"
-              prefetch={false}
-              className={clsx(navLinkClass, 'font-semibold')}
-            >
-              {t('marketplace')}
-            </Link>
+            {links.map((link) => (
+              <Link key={link.labelKey} href={link.href} prefetch={false} className={navLinkClass}>
+                {t(link.labelKey)}
+              </Link>
+            ))}
             <LocaleSwitcher inverse={isMarketplaceHero} />
             <div
               className={clsx(
@@ -215,35 +214,17 @@ export function Header() {
         {isMenuOpen && (
           <div className="lg:hidden min-w-0">
             <div className="px-2 pt-2 pb-3 space-y-1 bg-white dark:bg-gray-800 rounded-lg mt-2 shadow-lg border border-gray-200 dark:border-gray-700 w-full max-w-full">
-              <Link
-                href={LANDING_LINKS.features}
-                className="block px-3 py-2 text-gray-600 dark:text-gray-300 hover:text-primary-500 transition-colors text-sm font-medium"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                {t('features')}
-              </Link>
-              <Link
-                href={LANDING_LINKS.howItWorks}
-                className="block px-3 py-2 text-gray-600 dark:text-gray-300 hover:text-primary-500 transition-colors text-sm font-medium"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                {t('howItWorks')}
-              </Link>
-              <Link
-                href={LANDING_LINKS.forProfessionals}
-                className="block px-3 py-2 text-gray-600 dark:text-gray-300 hover:text-primary-500 transition-colors text-sm font-medium"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                {t('forProfessionals')}
-              </Link>
-              <Link
-                href="/marketplace"
-                prefetch={false}
-                className="block px-3 py-2 text-primary-600 dark:text-primary-400 hover:text-primary-700 transition-colors text-sm font-medium"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                {t('marketplace')}
-              </Link>
+              {links.map((link) => (
+                <Link
+                  key={link.labelKey}
+                  href={link.href}
+                  prefetch={false}
+                  className="block px-3 py-2 text-gray-600 dark:text-gray-300 hover:text-primary-500 transition-colors text-sm font-medium"
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  {t(link.labelKey)}
+                </Link>
+              ))}
               <div className="border-t border-gray-200 dark:border-gray-600 my-2 pt-2">
                 <p className="px-3 py-1 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   {t('forProfessionalsLabel')}

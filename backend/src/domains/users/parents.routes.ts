@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { requireOrgMember } from '../../infrastructure/auth/rbac.js'
 import { disconnectParentFromOrg } from '../children/children.service.js'
+import { orgLogoUrl } from './orgLogo.js'
 
 const parentProfileUpdateSchema = z.object({
   fullName: z.string().min(1).max(200).optional(),
@@ -44,6 +45,7 @@ const linkedOrgSchema = {
     specialistId: { type: ['string', 'null'] },
     specialistName: { type: ['string', 'null'] },
     joinedAt: { type: ['string', 'null'] },
+    logoUrl: { type: ['string', 'null'] },
   },
 } as const
 
@@ -218,6 +220,7 @@ export const parentsRoute: FastifyPluginAsync = async (fastify) => {
               specialistId: org.specialistId ?? null,
               specialistName: org.specialistName ?? null,
               joinedAt: org.joinedAt || org.linkedAt || null,
+              logoUrl: orgLogoUrl(orgData),
             }
           })
         )

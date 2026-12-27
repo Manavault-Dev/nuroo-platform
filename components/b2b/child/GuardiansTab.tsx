@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiClient, type ChildDetail, type Guardian, type GuardianInput } from '@/lib/b2b/api'
 import {
-  AlertCircle,
   Mail,
   Phone,
   Plus,
@@ -17,6 +16,7 @@ import {
 } from 'lucide-react'
 import { relationshipLabel } from '@/components/b2b/child/childFormat'
 import { avatarGradient, initials } from '@/components/b2b/child/childAvatar'
+import { ParentInviteCard } from '@/components/b2b/child/ParentInviteCard'
 
 // ── Tab: Guardians ────────────────────────────────────────────────────────────
 
@@ -309,12 +309,16 @@ export function GuardiansTab({
   childDetail,
   t,
   formatShortDate,
+  isAdmin = false,
+  onParentConnected,
 }: {
   orgId: string
   childId: string
   childDetail: ChildDetail
   t: ReturnType<typeof useTranslations>
   formatShortDate: (d: string) => string
+  isAdmin?: boolean
+  onParentConnected?: () => void
 }) {
   const [guardians, setGuardians] = useState<Guardian[]>([])
   const [loading, setLoading] = useState(true)
@@ -342,6 +346,17 @@ export function GuardiansTab({
 
   return (
     <div className="max-w-2xl space-y-4">
+      {/* No parent yet: get the invitation right here, and make a new one whenever needed */}
+      {!parent && (
+        <ParentInviteCard
+          orgId={orgId}
+          childId={childId}
+          childName={childDetail.name}
+          isAdmin={isAdmin}
+          onConnected={() => onParentConnected?.()}
+        />
+      )}
+
       {/* Connected parent from app */}
       {parent && (
         <div>
@@ -411,21 +426,6 @@ export function GuardiansTab({
           </div>
         )}
       </div>
-
-      {/* No parent connected hint */}
-      {!parent && (
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="text-sm font-semibold text-amber-800">{t('parentNotConnected')}</p>
-              <p className="text-xs text-amber-600 mt-1 leading-relaxed">
-                {t('parentNotConnectedHint')}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
