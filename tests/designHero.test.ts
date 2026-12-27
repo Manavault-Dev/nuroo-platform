@@ -1,6 +1,59 @@
-import { describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { NextIntlClientProvider } from 'next-intl'
+import { describe, expect, it, vi } from 'vitest'
 
+import { DesignAbout } from '@/components/landing/design/About'
+import { AudienceCard } from '@/components/landing/design/AudienceCard'
+import { Cabinet } from '@/components/landing/design/Cabinet'
+import { CentreHero } from '@/components/landing/design/CentreHero'
+import { Closing } from '@/components/landing/design/Closing'
+import { DesignFaq } from '@/components/landing/design/Faq'
+import { HowFound } from '@/components/landing/design/HowFound'
 import { passProgress, revealProgress } from '@/components/landing/design/motion'
+import { centrePriceUsd, Tariffs } from '@/components/landing/design/Tariffs'
+import en from '@/messages/en.json'
+import ky from '@/messages/ky.json'
+import ru from '@/messages/ru.json'
+
+vi.mock('@/i18n/navigation', () => ({ Link: () => null }))
+
+describe('the new design of the page for centres', () => {
+  it.each([
+    ['ru', ru],
+    ['en', en],
+    ['ky', ky],
+  ])('has every text in %s', (locale, messages) => {
+    const render = () =>
+      renderToStaticMarkup(
+        createElement(
+          NextIntlClientProvider,
+          {
+            locale,
+            messages: messages as Record<string, unknown>,
+            timeZone: 'Asia/Bishkek',
+            onError: (error: Error) => {
+              throw error
+            },
+          } as never,
+          createElement(CentreHero),
+          createElement(HowFound),
+          createElement(Cabinet),
+          createElement(Tariffs),
+          createElement(DesignFaq),
+          createElement(DesignAbout),
+          createElement(AudienceCard),
+          createElement(Closing)
+        )
+      )
+
+    expect(render).not.toThrow()
+  })
+
+  it('charges a centre a base for 50 children and a dollar for each one more', () => {
+    expect([1, 50, 51, 80].map(centrePriceUsd)).toEqual([50, 50, 51, 80])
+  })
+})
 
 describe('the scroll animations', () => {
   const block = { top: 2000, viewport: 800, range: 260, maxScroll: 5000 }

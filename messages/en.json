@@ -672,6 +672,25 @@
         "text": "Take the check-in, find a speech therapist, a psychologist or a centre and book online.",
         "open": "Go to the page for parents"
       },
+      "closing": {
+        "titleStart": "Open booking for parents",
+        "titleAccent": "today",
+        "text": "A profile, working hours and Google Calendar, and parents can book you themselves.",
+        "create": "Create a cabinet for free",
+        "login": "Log in to the cabinet",
+        "tagline": "A navigator for a child’s development.",
+        "product": "Product",
+        "cabinet": "Cabinet",
+        "forParents": "For parents",
+        "pricing": "Pricing",
+        "support": "Support",
+        "help": "Help",
+        "orgLogin": "Organisation log in",
+        "privacy": "Privacy",
+        "app": "Get the app",
+        "contacts": "Contacts",
+        "toTop": "Back to top"
+      },
       "family": {
         "match": {
           "title": "Matches for Alex",
@@ -704,6 +723,14 @@
           "hint4": "A 10-minute activity for Alex",
           "hint5": "What is a check-in and why take it?",
           "input": "Ask about lessons or progress…"
+        },
+        "closing": {
+          "titleStart": "Find what your child needs,",
+          "titleAccent": "today",
+          "text": "Specialists, centres and programmes, with online booking and reminders.",
+          "search": "Search",
+          "forCentres": "For specialists",
+          "programs": "Programmes"
         }
       }
     }
