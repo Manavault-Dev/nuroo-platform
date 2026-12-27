@@ -22,6 +22,7 @@ import { usersDomain } from './domains/users/index.js'
 import { meRoute } from './domains/users/me.routes.js'
 import { organizationsDomain } from './domains/organizations/index.js'
 import { platformMetricsDomain } from './domains/platformMetrics/index.js'
+import { platformSourcesDomain } from './domains/platformSources/index.js'
 import { platformAccountsDomain } from './domains/platformAccounts/index.js'
 import { recordUsefulRequest } from './domains/platformMetrics/usefulActions.js'
 import { invitationsDomain } from './domains/invitations/index.js'
@@ -266,6 +267,7 @@ async function buildServer() {
     usersDomain,
     organizationsDomain,
     platformMetricsDomain,
+    platformSourcesDomain,
     platformAccountsDomain,
     invitationsDomain,
     messagingDomain,

@@ -3,9 +3,12 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import { requirePlatformAdmin } from '../../infrastructure/auth/rbac.js'
 import { getAuth, getFirestore } from '../../infrastructure/database/firebase.js'
 import { isExportLang } from '../payments/invoiceReport.js'
-import { dayOf, parseRange, type DayRange } from './days.js'
+import { addDays, dayOf, parseRange, type DayRange } from './days.js'
 import { activitySince, computeMetrics, type MetricsInputs } from './metrics.js'
 import { loadMetricsInputs, saveTestConfig } from './metricsLoader.js'
+import { computePeople, type PeopleReport } from './people.js'
+import { loadPeopleExtras } from './peopleLoader.js'
+import { buildPeopleWorkbook } from './peopleReport.js'
 import { buildMetricsWorkbook } from './report.js'
 import { computeRevenue, parseRevenueInput } from './revenue.js'
 import {
@@ -62,6 +65,15 @@ async function revenueFor(range: DayRange, today: string) {
   return { report: computeRevenue(entries, range, today), orgs }
 }
 
+/** Who uses Nuroo: accounts and organizations, from the same cached read as the metrics. */
+async function peopleReport(now: Date, refresh: boolean): Promise<PeopleReport> {
+  const today = dayOf(now)
+  // The last 30 days of activity is always inside what the metrics read.
+  const inputs = await metricsInputs(now, { from: addDays(today, -29), to: today }, refresh)
+  const extras = await loadPeopleExtras(getFirestore())
+  return computePeople(inputs, extras, now)
+}
+
 /** The one who acted, for the ledger's audit fields. */
 const actorOf = (request: FastifyRequest): string => request.user?.uid ?? 'platform-admin-key'
 
@@ -95,6 +107,8 @@ const idParamsSchema = {
  *   PUT    /admin/revenue/:id           correct one
  *   DELETE /admin/revenue/:id           remove one (kept, hidden from reports)
  *   GET    /admin/report?from&to&lang   all of it as an .xlsx workbook
+ *   GET    /admin/people                every account and organization, and the summaries by country and device
+ *   GET    /admin/people.xlsx           the same as a workbook
  *   PUT    /admin/test-accounts         organizations and emails to count as test, by hand
  */
 export const platformMetricsRoutes: FastifyPluginAsync = async (fastify) => {
@@ -277,6 +291,55 @@ export const platformMetricsRoutes: FastifyPluginAsync = async (fastify) => {
       } catch (error: unknown) {
         fastify.log.error({ err: error }, 'Failed to build the platform report')
         return reply.code(500).send({ error: 'Failed to build the platform report' })
+      }
+    }
+  )
+
+  fastify.get<{ Querystring: { refresh?: '1' } }>(
+    '/admin/people',
+    {
+      preHandler: requirePlatformAdmin,
+      config: { rateLimit: RATE_READ },
+      schema: {
+        tags: ['System'],
+        summary:
+          'Every account and organization, with country, device and stage (platform admin only)',
+        querystring: { type: 'object', properties: { refresh: { type: 'string', enum: ['1'] } } },
+      },
+    },
+    async (request, reply) => {
+      try {
+        reply.header('Cache-Control', 'no-store')
+        return await peopleReport(new Date(), request.query.refresh === '1')
+      } catch (error: unknown) {
+        fastify.log.error({ err: error }, 'Failed to build the people report')
+        return reply.code(500).send({ error: 'Failed to build the people report' })
+      }
+    }
+  )
+
+  fastify.get(
+    '/admin/people.xlsx',
+    {
+      preHandler: requirePlatformAdmin,
+      config: { rateLimit: RATE_READ },
+      schema: {
+        tags: ['System'],
+        summary: 'Every account and organization as an .xlsx workbook (platform admin only)',
+      },
+    },
+    async (request, reply) => {
+      const now = new Date()
+      try {
+        const report = await peopleReport(now, false)
+        return reply
+          .header('Cache-Control', 'no-store')
+          .header('Content-Type', XLSX_TYPE)
+          .header('Content-Disposition', `attachment; filename="nuroo-people_${dayOf(now)}.xlsx"`)
+          .send(buildPeopleWorkbook(report))
+      } catch (error: unknown) {
+        fastify.log.error({ err: error }, 'Failed to build the people workbook')
+        return reply.code(500).send({ error: 'Failed to build the people workbook' })
       }
     }
   )

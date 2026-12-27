@@ -22,6 +22,25 @@ export const envSchema = z.object({
   GOOGLE_PRIVATE_KEY: z.string().optional(),
   CORS_ORIGIN: z.string().optional(),
 
+  // Where the platform admin reads downloads and traffic sources from. Every group is optional:
+  // a source whose settings are missing shows as "not connected" on the admin page.
+  // App Store Connect: a team API key (role "Sales and Reports"), read-only.
+  APPSTORE_ISSUER_ID: z.string().optional(),
+  APPSTORE_KEY_ID: z.string().optional(),
+  APPSTORE_PRIVATE_KEY: z.string().optional(),
+  APPSTORE_VENDOR_NUMBER: z.string().optional(),
+  // Google Play: the reports bucket (pubsite_prod_rev_…) and the app's package name. Read with
+  // the server's own Google identity, invited to Play Console with "View app information".
+  PLAY_REPORTS_BUCKET: z.string().optional(),
+  PLAY_PACKAGE_NAME: z.string().optional(),
+  // Amplitude Dashboard REST API (read-only keys of the project).
+  AMPLITUDE_DASHBOARD_API_KEY: z.string().optional(),
+  AMPLITUDE_DASHBOARD_SECRET_KEY: z.string().optional(),
+  AMPLITUDE_REGION: z.enum(['us', 'eu']).default('us'),
+  // Search Console property: "sc-domain:usenuroo.com" or a URL prefix. Read with the server's
+  // own Google identity, added there as a user.
+  SEARCH_CONSOLE_SITE: z.string().optional(),
+
   FIREBASE_DEV_PROJECT_ID: z.string().optional(),
   FIREBASE_DEV_CLIENT_EMAIL: z.string().optional(),
   FIREBASE_DEV_PRIVATE_KEY: z.string().optional(),

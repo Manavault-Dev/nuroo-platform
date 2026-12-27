@@ -1,5 +1,6 @@
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
 
+import type { ClientInfo } from './clientInfo.js'
 import { dayOf } from './days.js'
 
 /**
@@ -12,6 +13,8 @@ import { dayOf } from './days.js'
  * merge, so several server instances writing the same day are harmless.
  */
 export const ACTIVITY_COLLECTION = 'userActivityDays'
+/** One document per account: the last country and device it opened Nuroo from, and every one so far. */
+export const CLIENTS_COLLECTION = 'userClients'
 
 const MAX_REMEMBERED = 50_000
 const recorded = new Set<string>() // `${day}|${uid}|${what}`
@@ -40,6 +43,41 @@ function mark(db: Firestore, uid: string, now: Date, what: string, data: Record<
 /** The account opened Nuroo today. */
 export function recordDailyActive(db: Firestore, uid: string, now = new Date()): void {
   mark(db, uid, now, 'opened', { opened: true })
+}
+
+/**
+ * Where the account opened Nuroo from: the country and the kind of device, on today's activity
+ * (history by country) and on the account's own document (who is where now). Never stores the
+ * address. A country is only written when it is known, so a private address cannot erase one.
+ */
+export function recordClient(db: Firestore, uid: string, client: ClientInfo, now = new Date()) {
+  const { country, platform } = client
+  const day = dayOf(now)
+  const key = `${day}|${uid}|client|${platform}|${country ?? '-'}`
+  if (recorded.has(key)) return
+  if (recorded.size >= MAX_REMEMBERED) recorded.clear()
+  recorded.add(key)
+  const where = country ? { country } : {}
+  try {
+    db.doc(`${ACTIVITY_COLLECTION}/${day}_${uid}`)
+      .set({ uid, day, platform, ...where }, { merge: true })
+      .catch(() => recorded.delete(key))
+    db.doc(`${CLIENTS_COLLECTION}/${uid}`)
+      .set(
+        {
+          uid,
+          platform,
+          lastSeenAt: FieldValue.serverTimestamp(),
+          platforms: FieldValue.arrayUnion(platform),
+          ...where,
+          ...(country ? { countries: FieldValue.arrayUnion(country) } : {}),
+        },
+        { merge: true }
+      )
+      .catch(() => recorded.delete(key))
+  } catch {
+    recorded.delete(key)
+  }
 }
 
 /** The account did something useful today. */

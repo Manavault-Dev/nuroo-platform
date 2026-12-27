@@ -45,6 +45,8 @@
     "dotenv": "^16.4.5",
     "fastify": "^5.12.1",
     "firebase-admin": "^13.10.0",
+    "geoip-country": "^5.0.202612190236",
+    "google-auth-library": "^9.15.1",
     "googleapis": "^174.0.0",
     "openai": "^4.104.0",
     "resend": "^6.19.0",

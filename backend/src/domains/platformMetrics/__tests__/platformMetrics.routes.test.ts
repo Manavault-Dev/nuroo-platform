@@ -10,6 +10,7 @@ const loadRevenueEntries = vi.fn()
 const createRevenueEntry = vi.fn()
 const updateRevenueEntry = vi.fn()
 const deleteRevenueEntry = vi.fn()
+const loadPeopleExtras = vi.fn()
 
 vi.mock('../../../infrastructure/auth/rbac.js', () => ({
   requirePlatformAdmin: vi.fn(
@@ -32,6 +33,9 @@ vi.mock('../metricsLoader.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../metricsLoader.js')>()),
   loadMetricsInputs: (...args: unknown[]) => loadMetricsInputs(...args),
   saveTestConfig: (...args: unknown[]) => saveTestConfig(...args),
+}))
+vi.mock('../peopleLoader.js', () => ({
+  loadPeopleExtras: (...args: unknown[]) => loadPeopleExtras(...args),
 }))
 vi.mock('../revenueStore.js', () => ({
   loadOrgOptions: (...args: unknown[]) => loadOrgOptions(...args),
@@ -65,6 +69,7 @@ describe('platform metrics routes', () => {
     createRevenueEntry.mockReset().mockResolvedValue('new1')
     updateRevenueEntry.mockReset().mockResolvedValue(true)
     deleteRevenueEntry.mockReset().mockResolvedValue(true)
+    loadPeopleExtras.mockReset().mockResolvedValue({ clients: new Map(), orgProfiles: new Map() })
     app = Fastify({ logger: false })
     await app.register(platformMetricsRoutes)
     await app.ready()
@@ -81,6 +86,8 @@ describe('platform metrics routes', () => {
     ['PUT', '/admin/revenue/x'],
     ['DELETE', '/admin/revenue/x'],
     ['GET', '/admin/report'],
+    ['GET', '/admin/people'],
+    ['GET', '/admin/people.xlsx'],
     ['PUT', '/admin/test-accounts'],
   ] as const)('%s %s refuses anyone who is not a platform admin', async (method, url) => {
     isAdmin = false
@@ -88,6 +95,7 @@ describe('platform metrics routes', () => {
     expect(res.statusCode).toBe(403)
     expect(loadMetricsInputs).not.toHaveBeenCalled()
     expect(loadRevenueEntries).not.toHaveBeenCalled()
+    expect(loadPeopleExtras).not.toHaveBeenCalled()
     expect(createRevenueEntry).not.toHaveBeenCalled()
     expect(deleteRevenueEntry).not.toHaveBeenCalled()
     expect(saveTestConfig).not.toHaveBeenCalled()
@@ -217,5 +225,60 @@ describe('platform metrics routes', () => {
     expect(res.headers['content-type']).toContain('spreadsheetml')
     expect(res.headers['content-disposition']).toContain('nuroo-report_2026-01-01_2026-01-31.xlsx')
     expect(res.rawPayload.subarray(0, 2).toString()).toBe('PK')
+  })
+
+  describe('who uses Nuroo', () => {
+    const user = {
+      uid: 'u1',
+      email: 'mum@mail.kg',
+      createdAt: new Date('2026-11-20T06:00:00Z'),
+      lastActiveAt: null,
+      provider: 'password',
+      staff: false,
+      admin: false,
+      demo: false,
+      blocked: false,
+      hasChild: false,
+    }
+
+    it('gives every account and organization with the summaries', async () => {
+      loadMetricsInputs.mockResolvedValue({ ...EMPTY, users: [user] })
+      loadPeopleExtras.mockResolvedValue({
+        clients: new Map([
+          ['u1', { country: 'KG', platform: 'ios', countries: ['KG'], platforms: ['ios'] }],
+        ]),
+        orgProfiles: new Map(),
+      })
+
+      const res = await app.inject({ method: 'GET', url: '/admin/people' })
+
+      expect(res.statusCode).toBe(200)
+      expect(res.headers['cache-control']).toBe('no-store')
+      const body = res.json()
+      expect(body.people[0]).toMatchObject({ uid: 'u1', country: 'KG', platform: 'ios' })
+      expect(body.summary.byCountry[0]).toMatchObject({ country: 'KG', accounts: 1 })
+    })
+
+    it('hands over the same as a workbook', async () => {
+      loadMetricsInputs.mockResolvedValue({ ...EMPTY, users: [user] })
+
+      const res = await app.inject({ method: 'GET', url: '/admin/people.xlsx' })
+
+      expect(res.statusCode).toBe(200)
+      expect(res.headers['content-type']).toContain('spreadsheetml')
+      expect(String(res.headers['content-disposition'])).toMatch(
+        /nuroo-people_\d{4}-\d{2}-\d{2}\.xlsx/
+      )
+      expect(res.rawPayload.subarray(0, 2).toString()).toBe('PK')
+    })
+
+    it('says so, and does not leak the reason, when reading fails', async () => {
+      loadMetricsInputs.mockRejectedValue(new Error('secret firestore detail'))
+
+      const res = await app.inject({ method: 'GET', url: '/admin/people' })
+
+      expect(res.statusCode).toBe(500)
+      expect(res.body).not.toMatch(/secret/)
+    })
   })
 })
