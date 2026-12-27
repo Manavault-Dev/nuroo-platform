@@ -387,6 +387,42 @@
       }
     },
     "design": {
+      "hero": {
+        "kicker": "For specialists and children’s centres",
+        "titleStart": "Parents come to you with",
+        "titleAccent": "a clear request",
+        "subtitle": "A mum takes a check-in in Nuroo, sees what her child needs and books with you.",
+        "create": "Create a free cabinet",
+        "login": "Log in",
+        "terms": "Sign-up is free, you can cancel at any time"
+      },
+      "mock": {
+        "alt": "An example of a centre’s cabinet with invented data",
+        "centre": "Children’s centre “Growth”",
+        "today": "Today",
+        "clients": "clients",
+        "bookings": "bookings|today",
+        "specialists": "specialists",
+        "activeGroups": "active|groups",
+        "days": "Mon Tue Wed Thu Fri",
+        "speech": "Speech",
+        "psychologist": "Psych.",
+        "clay": "Clay",
+        "teacher": "Teacher",
+        "group": "group",
+        "online": "online",
+        "groups": "Groups",
+        "groupSpeech": "Speech · A",
+        "groupArt": "Art therapy",
+        "groupPsych": "Psychology · B",
+        "reminders": "Reminders sent",
+        "remindersCount": "to 6 parents",
+        "newBooking": "New booking · from the app",
+        "child": "Alex, 3 years",
+        "lesson": "Speech · Thu, 10:00 · online",
+        "checkinLabel": "Mum’s check-in:",
+        "checkinValue": "speech in focus"
+      },
       "phones": {
         "alt": "Example app screens with invented data: a centre’s page and booking a visit",
         "centre": "Growth",
