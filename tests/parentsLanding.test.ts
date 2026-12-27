@@ -3,20 +3,47 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { NextIntlClientProvider } from 'next-intl'
 import { describe, expect, it, vi } from 'vitest'
 
-import { Faq, PARENT_FAQ } from '@/components/landing/CentreSections'
-import { ParentsHero } from '@/components/landing/ParentsHero'
-import * as sections from '@/components/landing/ParentsSections'
+import { PARENT_FAQ } from '@/components/landing/CentreSections'
+import { AudienceCard } from '@/components/landing/design/AudienceCard'
+import { Closing } from '@/components/landing/design/Closing'
+import { DesignFaq } from '@/components/landing/design/Faq'
+import { AppScreens } from '@/components/landing/design/parents/AppScreens'
+import { CheckInBlock } from '@/components/landing/design/parents/CheckIn'
+import { ParentsDesignHero } from '@/components/landing/design/parents/Hero'
+import { HowItWorks } from '@/components/landing/design/parents/HowItWorks'
+import { Nuri } from '@/components/landing/design/parents/Nuri'
+import { Programs, programsFor } from '@/components/landing/design/parents/Programs'
+import { TwoClicks } from '@/components/landing/design/parents/TwoClicks'
 import en from '@/messages/en.json'
 import ky from '@/messages/ky.json'
 import ru from '@/messages/ru.json'
 
-vi.mock('@/components/landing/AppStoreButton', () => ({ AppStoreButton: () => null }))
-vi.mock('@/components/landing/GooglePlayButton', () => ({ GooglePlayButton: () => null }))
 vi.mock('@/i18n/navigation', () => ({ Link: () => null }))
 vi.mock('next/image', () => ({ default: () => null }))
 
 const ParentsFaq = () =>
-  createElement(Faq, { namespace: 'landing.forParents.faq', numbers: PARENT_FAQ })
+  createElement(DesignFaq, {
+    namespace: 'landing.forParents.faq',
+    numbers: PARENT_FAQ,
+    titleKey: 'heading',
+    number: null,
+  })
+const Specialists = () =>
+  createElement(AudienceCard, { namespace: 'landing.design.family.specialists', href: '/' })
+const ParentsClosing = () => createElement(Closing, { parents: true })
+
+const BLOCKS = [
+  ParentsDesignHero,
+  AppScreens,
+  CheckInBlock,
+  TwoClicks,
+  Programs,
+  HowItWorks,
+  Nuri,
+  ParentsFaq,
+  Specialists,
+  ParentsClosing,
+]
 
 const page = (locale: string, messages: unknown) =>
   renderToStaticMarkup(
@@ -30,7 +57,7 @@ const page = (locale: string, messages: unknown) =>
           throw error
         },
       } as never,
-      ...([ParentsHero, ...Object.values(sections), ParentsFaq].map((Block, i) =>
+      ...(BLOCKS.map((Block, i) =>
         createElement(Block as () => ReactNode, { key: i })
       ) as ReactNode[])
     )
@@ -45,10 +72,16 @@ describe('home page for parents', () => {
     expect(() => page(locale, messages)).not.toThrow()
   })
 
-  it('promises nothing the app does not do', () => {
-    const html = page('ru', ru).toLowerCase()
-    for (const promise of ['напомин', 'google meet', 'check-in', 'sms', '24 ч', 'в норме']) {
-      expect(html).not.toContain(promise)
-    }
+  it('does not tie the product to one city, nor offer a parent the sales number', () => {
+    const html = page('ru', ru)
+    expect(html).not.toContain('Бишкек')
+    expect(html).not.toContain('WhatsApp')
+  })
+
+  it('shows the programmes that fit the chosen age', () => {
+    const keys = (from: number, to: number) => programsFor(from, to).map((p) => p.key)
+    expect(keys(0, 99)).toEqual(['school', 'robots', 'english', 'art'])
+    expect(keys(4, 7)).toEqual(['school', 'english', 'art'])
+    expect(keys(8, 12)).toEqual(['robots', 'english', 'art'])
   })
 })

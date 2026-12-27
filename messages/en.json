@@ -383,7 +383,9 @@
         "q4": "Which phones does the app work on?",
         "a4": "iPhone and Android: get it from the App Store or Google Play.",
         "q5": "I am a specialist or run a centre. Is this for me?",
-        "a5": "You have your own page and cabinet: choose “For specialists” at the top."
+        "a5": "You have your own page and cabinet: choose “For specialists” at the top.",
+        "label": "Questions",
+        "heading": "Common questions"
       }
     },
     "design": {
@@ -852,6 +854,12 @@
           "point2": "A specialist picked for your question",
           "point3": "Reminders and homework",
           "note": "Nuri can be wrong and does not replace a specialist."
+        },
+        "specialists": {
+          "label": "For specialists and centres",
+          "title": "Are you a specialist or a children’s centre?",
+          "text": "Get bookings from parents and keep your schedule, clients and groups in one cabinet.",
+          "open": "Go to the page for specialists"
         },
         "closing": {
           "titleStart": "Find what your child needs,",
