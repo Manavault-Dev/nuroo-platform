@@ -101,3 +101,23 @@ export async function notifyBookingCreated(
     console.error('[Booking] New booking notification failed:', err)
   }
 }
+
+export async function notifyBookingDecided(
+  db: Firestore,
+  orgId: string,
+  bookingId: string,
+  booking: BookingDoc,
+  status: 'confirmed' | 'cancelled',
+  reason?: string | null
+): Promise<void> {
+  try {
+    const details = await detailsOf(db, orgId, booking)
+    eventDispatcher.dispatch(
+      status === 'confirmed'
+        ? { type: 'booking_confirmed', bookingId, orgId, ...details }
+        : { type: 'booking_cancelled', bookingId, orgId, ...details, reason: reason ?? null }
+    )
+  } catch (err) {
+    console.error('[Booking] Decision notification failed:', err)
+  }
+}

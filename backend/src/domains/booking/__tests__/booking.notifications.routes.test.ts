@@ -90,6 +90,16 @@ describe('booking notifications', () => {
     return res.json().bookingId as string
   }
 
+  const setStatus = async (bookingId: string, payload: Record<string, unknown>) => {
+    const res = await app.inject({
+      method: 'PUT',
+      url: `/orgs/o1/bookings/${bookingId}/status`,
+      payload,
+    })
+    await settle()
+    return res
+  }
+
   it('tells the parent the request was sent, not that it is confirmed', async () => {
     const bookingId = await book()
 
@@ -121,6 +131,49 @@ describe('booking notifications', () => {
     const [event] = ofType('booking_new')
     const can = Object.fromEntries(event.recipients!.map((r) => [r.userId, r.canDecide]))
     expect(can).toEqual({ owner: true, northAdmin: true, s1: false })
+  })
+
+  it('tells the parent when the centre confirms', async () => {
+    const bookingId = await book()
+    vi.mocked(eventDispatcher.dispatch).mockClear()
+
+    const res = await setStatus(bookingId, { status: 'confirmed' })
+
+    expect(res.statusCode).toBe(200)
+    expect(sent()).toEqual([
+      expect.objectContaining({
+        type: 'booking_confirmed',
+        bookingId,
+        parentId: 'p1',
+        parentEmail: 'p1@example.com',
+        date: '2099-12-05',
+      }),
+    ])
+  })
+
+  it('tells the parent when the centre cancels, with the reason', async () => {
+    const bookingId = await book()
+    vi.mocked(eventDispatcher.dispatch).mockClear()
+
+    await setStatus(bookingId, { status: 'cancelled', cancelReason: 'Специалист заболел' })
+
+    expect(sent()).toEqual([
+      expect.objectContaining({
+        type: 'booking_cancelled',
+        parentId: 'p1',
+        reason: 'Специалист заболел',
+      }),
+    ])
+  })
+
+  it('says nothing when a visit is only marked as done', async () => {
+    const bookingId = await book()
+    await setStatus(bookingId, { status: 'confirmed' })
+    vi.mocked(eventDispatcher.dispatch).mockClear()
+
+    await setStatus(bookingId, { status: 'completed' })
+
+    expect(sent()).toEqual([])
   })
 
   it('treats booking the same specialist again as a new booking', async () => {

@@ -5,7 +5,7 @@ import { requireOrgMember, memberBranchScope } from '../../infrastructure/auth/r
 import { canTransition, buildStatusUpdate, validateBookingInput } from './booking.service.js'
 import type { BookingDoc, Slot } from './types.js'
 import { eventDispatcher } from '../../modules/notifications/event.dispatcher.js'
-import { notifyBookingCreated } from './booking.notifications.js'
+import { notifyBookingCreated, notifyBookingDecided } from './booking.notifications.js'
 import { writeAudit } from '../../infrastructure/audit/audit.js'
 import { chargeForBooking, cancelBookingInvoice } from './bookingPayment.service.js'
 import {
@@ -691,6 +691,11 @@ export const bookingRoute: FastifyPluginAsync = async (fastify) => {
 
       if (parse.data.status === 'cancelled')
         void cancelBookingInvoice(db, orgId, bookingId, booking)
+
+      if (parse.data.status === 'confirmed' || parse.data.status === 'cancelled') {
+        const { status, cancelReason } = parse.data
+        void notifyBookingDecided(db, orgId, bookingId, booking, status, cancelReason)
+      }
 
       writeAudit({
         db,
