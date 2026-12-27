@@ -14,6 +14,7 @@ const serviceSchema = z.object({
   currency: z.string().trim().length(3).default('KGS'),
   specialistId: z.string().trim().min(1),
   intakeFormId: z.string().trim().min(1).optional().nullable(),
+  isOnline: z.boolean().optional(),
 })
 
 const updateServiceSchema = serviceSchema.partial().refine((b) => Object.keys(b).length > 0)
@@ -72,6 +73,7 @@ const serviceBodySchema = {
     currency: { type: 'string', minLength: 3, maxLength: 3, description: 'Defaults to KGS' },
     specialistId: { type: 'string', minLength: 1 },
     intakeFormId: { type: ['string', 'null'] },
+    isOnline: { type: 'boolean', description: 'Held online: bookings get a Google Meet link' },
   },
 } as const
 
@@ -86,6 +88,7 @@ const updateServiceBodySchema = {
     currency: { type: 'string', minLength: 3, maxLength: 3 },
     specialistId: { type: 'string', minLength: 1 },
     intakeFormId: { type: ['string', 'null'] },
+    isOnline: { type: 'boolean', description: 'Held online: bookings get a Google Meet link' },
   },
 } as const
 
@@ -114,6 +117,7 @@ const serviceResponseSchema = {
     currency: { type: 'string' },
     isActive: { type: 'boolean' },
     intakeFormId: { type: ['string', 'null'] },
+    isOnline: { type: 'boolean' },
     createdAt: { type: 'string' },
     updatedAt: { type: 'string' },
   },
@@ -312,6 +316,7 @@ export const servicesRoute: FastifyPluginAsync = async (fastify) => {
                     durationMinutes: { type: 'number' },
                     price: { type: 'number' },
                     currency: { type: 'string' },
+                    isOnline: { type: 'boolean' },
                   },
                 },
               },
@@ -343,6 +348,7 @@ export const servicesRoute: FastifyPluginAsync = async (fastify) => {
             id: data.id,
             name: data.name,
             description: data.description,
+            isOnline: data.isOnline === true,
             durationMinutes: data.durationMinutes,
             price: data.price,
             currency: data.currency,

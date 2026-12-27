@@ -3,13 +3,68 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiClient } from '@/lib/b2b/api'
-import { Plus, Loader2, User, Scissors, Timer, Pencil, Trash2, ClipboardList } from 'lucide-react'
+import {
+  Plus,
+  Loader2,
+  User,
+  Scissors,
+  Timer,
+  Pencil,
+  Trash2,
+  ClipboardList,
+  Video,
+} from 'lucide-react'
 import clsx from 'clsx'
 import { inputClass, selectClass, textareaClass } from '@/components/ui/Field'
 import { buttonClass } from '@/components/ui/Button'
 import { Modal, ModalBody } from '@/components/ui/Modal'
 import { Service, TeamMember } from '@/components/b2b/bookings/bookingTypes'
 import { memberDisplayName } from '@/components/b2b/bookings/bookingFormat'
+
+function ToggleRow({
+  on,
+  onToggle,
+  title,
+  hint,
+}: {
+  on: boolean
+  onToggle: () => void
+  title: string
+  hint: string
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={onToggle}
+      className={clsx(
+        'w-full flex items-center gap-3 px-4 py-3 rounded-xl border-2 text-left transition-colors',
+        on ? 'border-indigo-400 bg-indigo-50' : 'border-gray-200 bg-gray-50 hover:border-gray-300'
+      )}
+    >
+      <div
+        className={clsx(
+          'w-10 h-6 rounded-full relative flex-shrink-0 transition-colors',
+          on ? 'bg-indigo-600' : 'bg-gray-300'
+        )}
+      >
+        <span
+          className={clsx(
+            'absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all',
+            on ? 'left-4' : 'left-0.5'
+          )}
+        />
+      </div>
+      <div>
+        <p className={clsx('text-sm font-semibold', on ? 'text-indigo-700' : 'text-gray-600')}>
+          {title}
+        </p>
+        <p className="text-xs text-gray-400 mt-0.5">{hint}</p>
+      </div>
+    </button>
+  )
+}
 
 // ── Services tab ──────────────────────────────────────────────────────────────
 
@@ -37,6 +92,7 @@ export function ServicesTab({
     currency: 'KGS',
     specialistId: specialistId ?? '',
     requireIntake: false,
+    isOnline: false,
   })
   const [error, setError] = useState('')
 
@@ -71,6 +127,7 @@ export function ServicesTab({
       currency: 'KGS',
       specialistId: isAdmin ? (team[0]?.uid ?? '') : (specialistId ?? ''),
       requireIntake: false,
+      isOnline: false,
     })
     setEditingId(null)
     setError('')
@@ -90,6 +147,7 @@ export function ServicesTab({
       currency: s.currency,
       specialistId: s.specialistId,
       requireIntake: !!s.intakeFormId,
+      isOnline: !!s.isOnline,
     })
     setEditingId(s.id)
     setShowForm(true)
@@ -121,6 +179,7 @@ export function ServicesTab({
         currency: form.currency,
         specialistId: form.specialistId,
         intakeFormId,
+        isOnline: form.isOnline,
       }
 
       if (editingId) {
@@ -260,42 +319,19 @@ export function ServicesTab({
                 />
               </div>
 
-              {/* Intake toggle */}
-              <button
-                type="button"
-                onClick={() => setForm((f) => ({ ...f, requireIntake: !f.requireIntake }))}
-                className={clsx(
-                  'w-full flex items-center gap-3 px-4 py-3 rounded-xl border-2 text-left transition-colors',
-                  form.requireIntake
-                    ? 'border-indigo-400 bg-indigo-50'
-                    : 'border-gray-200 bg-gray-50 hover:border-gray-300'
-                )}
-              >
-                <div
-                  className={clsx(
-                    'w-10 h-6 rounded-full relative flex-shrink-0 transition-colors',
-                    form.requireIntake ? 'bg-indigo-600' : 'bg-gray-300'
-                  )}
-                >
-                  <span
-                    className={clsx(
-                      'absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all',
-                      form.requireIntake ? 'left-4' : 'left-0.5'
-                    )}
-                  />
-                </div>
-                <div>
-                  <p
-                    className={clsx(
-                      'text-sm font-semibold',
-                      form.requireIntake ? 'text-indigo-700' : 'text-gray-600'
-                    )}
-                  >
-                    {t('intakeToggleTitle')}
-                  </p>
-                  <p className="text-xs text-gray-400 mt-0.5">{t('intakeToggleDescription')}</p>
-                </div>
-              </button>
+              <ToggleRow
+                on={form.isOnline}
+                onToggle={() => setForm((f) => ({ ...f, isOnline: !f.isOnline }))}
+                title={t('onlineToggleTitle')}
+                hint={t('onlineToggleDescription')}
+              />
+
+              <ToggleRow
+                on={form.requireIntake}
+                onToggle={() => setForm((f) => ({ ...f, requireIntake: !f.requireIntake }))}
+                title={t('intakeToggleTitle')}
+                hint={t('intakeToggleDescription')}
+              />
 
               {error && <p className="text-sm text-red-500">{error}</p>}
             </div>
@@ -343,6 +379,11 @@ export function ServicesTab({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <p className="font-semibold text-gray-900 text-sm">{svc.name}</p>
+                  {svc.isOnline && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">
+                      <Video className="w-3 h-3" /> {t('onlineBadge')}
+                    </span>
+                  )}
                   {svc.intakeFormId && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-600">
                       <ClipboardList className="w-3 h-3" /> {t('intakeBadge')}

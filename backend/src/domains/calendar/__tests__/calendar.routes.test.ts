@@ -9,6 +9,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import Fastify from 'fastify'
 import type { FastifyInstance } from 'fastify'
+import { readState, signState, type OAuthState } from '../oauthState.js'
 
 // ─── In-memory Firestore fake ──────────────────────────────────────────────
 
@@ -49,14 +50,15 @@ async function buildApp(): Promise<FastifyInstance> {
   return app
 }
 
+process.env.GOOGLE_OAUTH_CLIENT_SECRET = 'test-secret'
+
 function decodeState(url: string): { uid: string; role?: string } {
   const state = new URL(url).searchParams.get('state')!
-  return JSON.parse(Buffer.from(state, 'base64url').toString())
+  return readState(state)!
 }
 
-function encodeState(data: Record<string, unknown>): string {
-  return Buffer.from(JSON.stringify(data)).toString('base64url')
-}
+const encodeState = (data: { uid: string; role?: string; ts: number }) =>
+  signState(data as OAuthState)
 
 describe('GET /calendar/connect', () => {
   let app: FastifyInstance
@@ -99,7 +101,7 @@ describe('GET /calendar/callback', () => {
     })
 
     expect(res.statusCode).toBe(302)
-    expect(res.headers.location).toContain('/b2b/integrations?success=1')
+    expect(res.headers.location).toBe('https://usenuroo.com/b2b/integrations?success=1')
     expect(store.get('specialists/spec_uid/integrations/google_calendar')).toMatchObject({
       connected: true,
       googleEmail: 'spec@example.com',
@@ -125,7 +127,7 @@ describe('GET /calendar/callback', () => {
     expect(store.get('specialists/parent_uid/integrations/google_calendar')).toBeUndefined()
   })
 
-  it('defaults to specialist when state has no role field (old in-flight link)', async () => {
+  it('defaults to specialist when state has no role field', async () => {
     mockExchangeCodeForTokens.mockResolvedValue({ refreshToken: 'rt', email: 'legacy@example.com' })
     const state = encodeState({ uid: 'legacy_uid', ts: Date.now() })
 
@@ -138,6 +140,31 @@ describe('GET /calendar/callback', () => {
     expect(store.get('specialists/legacy_uid/integrations/google_calendar')).toMatchObject({
       connected: true,
     })
+  })
+
+  it.each([
+    [
+      'is not signed',
+      () => Buffer.from(JSON.stringify({ uid: 'spec_uid', ts: Date.now() })).toString('base64url'),
+    ],
+    [
+      'was changed after signing',
+      () => {
+        const [, signature] = encodeState({ uid: 'attacker', ts: Date.now() }).split('.')
+        const other = Buffer.from(JSON.stringify({ uid: 'spec_uid', ts: Date.now() }))
+        return `${other.toString('base64url')}.${signature}`
+      },
+    ],
+    ['is too old', () => encodeState({ uid: 'spec_uid', ts: Date.now() - 11 * 60 * 1000 })],
+  ])('connects nothing when the state %s', async (_, state) => {
+    const res = await app.inject({
+      method: 'GET',
+      url: `/calendar/callback?code=abc&state=${state()}`,
+    })
+
+    expect(res.statusCode).toBe(400)
+    expect(mockExchangeCodeForTokens).not.toHaveBeenCalled()
+    expect(store.size).toBe(0)
   })
 
   it('redirects to the parent confirmation page with an error when access is denied', async () => {

@@ -198,17 +198,29 @@ export async function listThreads(
     .sort((a, b) => b.lastAt.localeCompare(a.lastAt))
 }
 
-/** Who to tell when a family writes: the post's author and the organization's admins. */
+/** The organization's admins. With a branch given, an admin of another branch is left out. */
+export async function adminIds(
+  db: Firestore,
+  orgId: string,
+  branchId?: string | null
+): Promise<string[]> {
+  const members = await db.collection(`organizations/${orgId}/members`).get()
+  return members.docs
+    .filter((m) => {
+      const d = m.data()
+      const isAdmin = ['org_admin', 'admin', 'independent_specialist'].includes(d.role)
+      const otherBranch = branchId !== undefined && d.branchId && d.branchId !== branchId
+      return d.status === 'active' && isAdmin && !otherBranch
+    })
+    .map((m) => m.id)
+}
+
+/** Who to tell about something a family did: the person it concerns and the admins. */
 export async function staffToNotify(
   db: Firestore,
   orgId: string,
-  authorId: string
+  authorId: string,
+  branchId?: string | null
 ): Promise<string[]> {
-  const members = await db.collection(`organizations/${orgId}/members`).get()
-  const ids = new Set<string>([authorId])
-  for (const m of members.docs) {
-    const d = m.data()
-    if (d.status === 'active' && (d.role === 'org_admin' || d.role === 'admin')) ids.add(m.id)
-  }
-  return [...ids]
+  return [...new Set([authorId, ...(await adminIds(db, orgId, branchId))])]
 }

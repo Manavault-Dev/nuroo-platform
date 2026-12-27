@@ -2,7 +2,7 @@ import { FormEvent } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { clsx } from 'clsx'
 import { FieldError, inputClass, LABEL, PRIMARY_BUTTON, Steps } from '@/components/b2b/auth/parts'
-import { COUNTRIES, ORG_CATEGORIES } from '@/lib/b2b/countries'
+import { ORG_CATEGORIES } from '@/lib/b2b/countries'
 import {
   currencyFor,
   SPECIALTIES,
@@ -85,44 +85,25 @@ export function AboutStep(props: Props) {
           </FieldError>
         </div>
 
-        <div className={clsx('grid gap-3', !specialist && 'grid-cols-2')}>
+        {!specialist && (
           <div>
-            <label htmlFor="country" className={LABEL}>
-              {t('country')}
+            <label htmlFor="centreType" className={LABEL}>
+              {t('centreType')}
             </label>
             <select
-              id="country"
-              value={about.country}
-              onChange={(e) => onChange({ country: e.target.value })}
+              id="centreType"
+              value={about.centreType}
+              onChange={(e) => onChange({ centreType: e.target.value as About['centreType'] })}
               className={inputClass()}
             >
-              {COUNTRIES.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c[locale]}
+              {CENTRE_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {t(`type_${type}`)}
                 </option>
               ))}
             </select>
           </div>
-          {!specialist && (
-            <div>
-              <label htmlFor="centreType" className={LABEL}>
-                {t('centreType')}
-              </label>
-              <select
-                id="centreType"
-                value={about.centreType}
-                onChange={(e) => onChange({ centreType: e.target.value as About['centreType'] })}
-                className={inputClass()}
-              >
-                {CENTRE_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {t(`type_${type}`)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-        </div>
+        )}
 
         <fieldset>
           <legend className={LABEL}>{t(specialist ? 'specialty' : 'directions')}</legend>

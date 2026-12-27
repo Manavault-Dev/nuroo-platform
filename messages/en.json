@@ -1491,7 +1491,11 @@
         "noSlots": "No slots",
         "paymentPending": "Awaiting payment",
         "paymentPaid": "Paid",
-        "reasonPaymentExpired": "Payment was not received within 24 hours"
+        "reasonPaymentExpired": "Payment was not received within 24 hours",
+        "onlineToggleTitle": "Online session",
+        "onlineToggleDescription": "A Google Meet link is created if the specialist has connected Google Calendar (see Integrations)",
+        "onlineBadge": "Online",
+        "joinMeet": "Open Google Meet"
       },
       "bookingSetup": {
         "offTitle": "Booking is off for now",
@@ -2086,9 +2090,9 @@
           "statusConnected": "Connected",
           "statusDisconnected": "Not connected",
           "calendarFeatureTitle": "Google Calendar",
-          "calendarFeatureDesc": "Bookings automatically appear in your Google Calendar",
+          "calendarFeatureDesc": "Confirmed bookings appear in your Google Calendar",
           "meetFeatureTitle": "Google Meet",
-          "meetFeatureDesc": "A video call link is created automatically for online bookings",
+          "meetFeatureDesc": "A video call link is created for services marked as online",
           "checkingStatus": "Checking connection status…",
           "accountLabel": "Account",
           "connectedSince": "Connected",
@@ -2099,7 +2103,7 @@
           "howItWorksTitle": "How it works",
           "step1": "Click «Connect» and sign in to your Google account",
           "step2": "Grant Nuroo access to Calendar and Meet",
-          "step3": "All new bookings will automatically appear in your Calendar and receive a Meet link",
+          "step3": "Confirmed bookings appear in your Calendar, online services with a Meet link",
           "successConnected": "Google Workspace connected successfully",
           "errorCancelled": "Connection cancelled",
           "errorConnect": "Failed to connect Google. Please try again.",
@@ -4539,7 +4543,6 @@
       "centreName": "Centre name",
       "errorYourName": "Enter your first and last name",
       "errorCentreName": "Enter the centre name",
-      "country": "Country",
       "centreType": "Type",
       "type_development_center": "Development centre",
       "type_kindergarten": "Kindergarten",
@@ -4582,8 +4585,8 @@
       "errorEnd": "The end has to be after the start",
       "errorBreak": "The break has to be inside the working day",
       "calendarTitle": "Connect your calendar",
-      "calendarText": "For now it is used for group sessions. Individual bookings are not copied into it yet.",
-      "calendarMeet": "A Google Meet link for group sessions is created for you",
+      "calendarText": "Confirmed individual bookings and group sessions appear in it by themselves.",
+      "calendarMeet": "A Google Meet link is created for online services and groups",
       "connected": "Connected",
       "connectedAs": "Connected: {email}",
       "notConnected": "Not connected",
@@ -4860,7 +4863,8 @@
       "website": "Website",
       "payTitle": "Payment needed",
       "payDesc": "This time is held for you until {time}. If the payment does not arrive, the booking is canceled and the time is released.",
-      "payButton": "Pay {amount} {currency}"
+      "payButton": "Pay {amount} {currency}",
+      "online": "Online"
     }
   },
   "forgotPassword": {

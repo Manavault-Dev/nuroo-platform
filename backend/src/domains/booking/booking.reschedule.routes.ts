@@ -22,6 +22,9 @@ import {
   updateCalendarEvent,
   upsertCalendarEvent,
 } from '../../infrastructure/calendar/calendarSync.service.js'
+import { orgTimeZone } from '../../shared/time/orgTimeZone.js'
+import { syncSpecialistCalendar } from './booking.calendar.js'
+import { notifyBookingCreated } from './booking.notifications.js'
 
 const RATE = { max: 30, timeWindow: '1 minute' }
 
@@ -240,6 +243,8 @@ export const bookingRescheduleRoute: FastifyPluginAsync = async (fastify) => {
         reason: reason ?? null,
       })
 
+      void syncSpecialistCalendar(db, orgId, bookingId)
+
       // Keep the parent's calendar event in sync with the new time (fire-and-forget) —
       // this route had no side-effect dispatch at all before calendar sync.
       if (booking.googleCalendarEventId) {
@@ -247,7 +252,9 @@ export const bookingRescheduleRoute: FastifyPluginAsync = async (fastify) => {
           try {
             const auth = await getParentCalendarAuth(booking.parentId)
             if (auth.connected && auth.refreshToken) {
+              const orgSnap = await db.doc(`organizations/${orgId}`).get()
               await updateCalendarEvent(auth.refreshToken, booking.googleCalendarEventId!, {
+                timeZone: orgTimeZone(orgSnap.data()),
                 startDateTime: `${date}T${startTime}:00`,
                 endDateTime: `${date}T${endTime}:00`,
               })
@@ -373,6 +380,16 @@ export const bookingRescheduleRoute: FastifyPluginAsync = async (fastify) => {
         throw err
       }
 
+      void notifyBookingCreated(db, orgId, newRef.id, {
+        parentId,
+        specialistId: original.specialistId,
+        serviceId: original.serviceId ?? null,
+        branchId: original.branchId ?? null,
+        date,
+        startTime,
+        endTime,
+      } as BookingDoc)
+
       // Sync the new booking to the parent's calendar (fire-and-forget)
       void (async () => {
         try {
@@ -393,6 +410,7 @@ export const bookingRescheduleRoute: FastifyPluginAsync = async (fastify) => {
             location: orgName,
             startDateTime: `${date}T${startTime}:00`,
             endDateTime: `${date}T${endTime}:00`,
+            timeZone: orgTimeZone(orgSnap.data()),
           })
           await Promise.all([
             newRef.update({ googleCalendarEventId: googleEventId }),

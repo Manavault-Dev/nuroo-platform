@@ -49,6 +49,26 @@ Rollback and hotfix: [rollback-and-hotfix](runbooks/rollback-and-hotfix.md).
 
 Cron endpoints authenticate with `CRON_SECRET`, not a user token.
 
+### Booking reminders (Cloud Scheduler)
+
+`POST /v1/internal/cron/booking-reminders` sends the reminders due 24 hours and 1 hour before a
+confirmed booking. It has to run every 10 minutes, and GitHub's scheduler is too irregular for
+that (the hourly `booking-holds` job really runs every few hours), so Cloud Scheduler calls it.
+
+Set it up once, after the backend with the endpoint is deployed. The secret is read straight
+into the job, which keeps a copy of it: rotate both together.
+
+```bash
+gcloud services enable cloudscheduler.googleapis.com --project nuroo-2
+gcloud scheduler jobs create http booking-reminders --project nuroo-2 --location us-central1 \
+  --schedule "*/10 * * * *" --http-method POST --attempt-deadline 300s \
+  --uri "https://nuroo-backend-872609122621.us-central1.run.app/v1/internal/cron/booking-reminders" \
+  --message-body "{}" \
+  --headers "Content-Type=application/json,x-cron-secret=$(gcloud secrets versions access latest --secret=CRON_SECRET --project nuroo-2)"
+```
+
+To see what it would send without sending anything, call the same address with `?dryRun=1`.
+
 ## Monitoring and alerts
 
 - **Sentry**: errors from the web app, the backend and the mobile app.

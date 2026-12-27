@@ -1491,7 +1491,11 @@
         "noSlots": "Слоттор жок",
         "paymentPending": "Төлөм күтүлүүдө",
         "paymentPaid": "Төлөндү",
-        "reasonPaymentExpired": "24 саат ичинде төлөм келген жок"
+        "reasonPaymentExpired": "24 саат ичинде төлөм келген жок",
+        "onlineToggleTitle": "Онлайн сабак",
+        "onlineToggleDescription": "Адистин Google Календары туташкан болсо, Google Meet шилтемеси өзү түзүлөт («Интеграциялар» бөлүмү)",
+        "onlineBadge": "Онлайн",
+        "joinMeet": "Google Meet ачуу"
       },
       "bookingSetup": {
         "offTitle": "Жазылуу азырынча өчүк",
@@ -2086,9 +2090,9 @@
           "statusConnected": "Туташтырылган",
           "statusDisconnected": "Туташтырылган эмес",
           "calendarFeatureTitle": "Google Календарь",
-          "calendarFeatureDesc": "Жазылуулар автоматтык түрдө Google Календарьыңызга кошулат",
+          "calendarFeatureDesc": "Ырасталган жазылуулар Google Календарыңызда пайда болот",
           "meetFeatureTitle": "Google Meet",
-          "meetFeatureDesc": "Онлайн жазылуулар үчүн видео чалуу шилтемеси автоматтык түрдө түзүлөт",
+          "meetFeatureDesc": "«Онлайн сабак» деп белгиленген кызматтар үчүн видео чалуу шилтемеси түзүлөт",
           "checkingStatus": "Туташуу абалы текшерилүүдө…",
           "accountLabel": "Аккаунт",
           "connectedSince": "Туташтырылган",
@@ -2099,7 +2103,7 @@
           "howItWorksTitle": "Кантип иштейт",
           "step1": "«Туташтыруу» баскычын басып, Google аккаунтуңузга кириңиз",
           "step2": "Nurooго Календарь жана Meetке кирүүгө уруксат бериңиз",
-          "step3": "Бардык жаңы жазылуулар автоматтык түрдө Календарьга кошулат жана Meet шилтемесин алат",
+          "step3": "Ырасталган жазылуулар Календарыңызда пайда болот, онлайн кызматтар Meet шилтемеси менен",
           "successConnected": "Google Workspace ийгиликтүү туташтырылды",
           "errorCancelled": "Туташуу жокко чыгарылды",
           "errorConnect": "Googleга туташуу мүмкүн болгон жок. Кайра аракет кылыңыз.",
@@ -4539,7 +4543,6 @@
       "centreName": "Борбордун аталышы",
       "errorYourName": "Аты-жөнүңүздү жазыңыз",
       "errorCentreName": "Борбордун аталышын жазыңыз",
-      "country": "Өлкө",
       "centreType": "Түрү",
       "type_development_center": "Өнүктүрүү борбору",
       "type_kindergarten": "Бала бакча",
@@ -4582,8 +4585,8 @@
       "errorEnd": "Аягы башталышынан кийин болушу керек",
       "errorBreak": "Тыныгуу иш күнүнүн ичинде болушу керек",
       "calendarTitle": "Календарды туташтырыңыз",
-      "calendarText": "Азырынча ал топтук сабактар үчүн керек. Жеке жазылуулар календарга азырынча кирбейт.",
-      "calendarMeet": "Топтук сабактар үчүн Google Meet шилтемеси өзү түзүлөт",
+      "calendarText": "Ырасталган жеке жазылуулар жана топтук сабактар ага өзү кошулат.",
+      "calendarMeet": "Онлайн кызматтар жана топтор үчүн Google Meet шилтемеси өзү түзүлөт",
       "connected": "Туташтырылды",
       "connectedAs": "Туташтырылды: {email}",
       "notConnected": "Туташтырылган эмес",
@@ -4860,7 +4863,8 @@
       "website": "Сайт",
       "payTitle": "Төлөө керек",
       "payDesc": "Убакыт сиз үчүн {time} чейин сакталат. Төлөм келбесе, жазылуу жокко чыгарылып, убакыт бошотулат.",
-      "payButton": "{amount} {currency} төлөө"
+      "payButton": "{amount} {currency} төлөө",
+      "online": "Онлайн"
     }
   },
   "forgotPassword": {

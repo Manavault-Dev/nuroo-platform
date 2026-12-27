@@ -20,6 +20,8 @@ vi.mock('../../../infrastructure/calendar/calendarSync.service.js', () => ({
   deleteCalendarEvent: vi.fn(),
 }))
 vi.mock('../../payments/providers/registry.js', () => ({ getOrgPaymentProvider: vi.fn() }))
+const syncCalendar = vi.hoisted(() => vi.fn())
+vi.mock('../booking.calendar.js', () => ({ syncSpecialistCalendar: syncCalendar }))
 
 const { db, store, ts } = createMemoryDb()
 import { getOrgPaymentProvider } from '../../payments/providers/registry.js'
@@ -328,6 +330,7 @@ describe('letting go of a booking nobody paid for', () => {
     heldBooking(PAST, { status: 'confirmed' })
     await releaseExpiredHolds(db, 'o1', { now: NOW })
     expect(booking().status).toBe('cancelled')
+    await vi.waitFor(() => expect(syncCalendar).toHaveBeenCalledWith(db, 'o1', 'b1'))
   })
 
   it('leaves alone a booking still inside its day', async () => {

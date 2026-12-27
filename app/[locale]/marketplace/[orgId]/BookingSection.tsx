@@ -113,6 +113,9 @@ export function BookingSection({ ctx }: { ctx: OrgCtx }) {
                                 <Clock className="w-3 h-3" />
                                 {t('duration', { min: svc.durationMinutes })}
                               </span>
+                              {svc.isOnline && (
+                                <span className="text-emerald-600 text-xs">{t('online')}</span>
+                              )}
                             </div>
                           </div>
                           <div className="text-right ml-4 flex-shrink-0">

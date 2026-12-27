@@ -38,6 +38,8 @@ export interface Booking {
   intakeFormId: string | null
   notes: string | null
   cancelReason: string | null
+  /** Google Meet link of a confirmed online visit */
+  meetingUrl?: string | null
   /** payment through Finik: absent when nothing is charged */
   paymentStatus?: 'pending' | 'paid' | 'released' | null
   paymentDueAt?: string | null
@@ -58,6 +60,7 @@ export interface Service {
   currency: string
   specialistId: string
   intakeFormId: string | null
+  isOnline?: boolean
 }
 
 export interface DaySchedule {

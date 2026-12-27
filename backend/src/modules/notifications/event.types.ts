@@ -15,6 +15,37 @@ export interface BookingConfirmedEvent {
   meetingUrl?: string | null
 }
 
+/** A parent booked: nothing is confirmed until the centre says so. */
+export interface BookingRequestedEvent {
+  type: 'booking_requested'
+  bookingId: string
+  orgId: string
+  orgName: string
+  parentId: string
+  parentName: string
+  parentEmail?: string
+  parentPhone?: string | null
+  specialistName: string
+  serviceName?: string | null
+  date: string
+  startTime: string
+  endTime: string
+}
+
+/** The same booking, as the specialist and the admins hear about it. */
+export interface BookingNewEvent {
+  type: 'booking_new'
+  bookingId: string
+  orgId: string
+  /** canDecide: an admin, who can confirm or cancel. A specialist can only be told. */
+  recipients: { userId: string; email?: string; canDecide: boolean }[]
+  parentName: string
+  serviceName?: string | null
+  date: string
+  startTime: string
+  endTime: string
+}
+
 export interface BookingCancelledEvent {
   type: 'booking_cancelled'
   bookingId: string
@@ -32,9 +63,11 @@ export interface BookingCancelledEvent {
 export interface BookingReminderEvent {
   type: 'booking_reminder_24h' | 'booking_reminder_1h'
   bookingId: string
+  orgId?: string
+  orgName?: string
   parentId: string
   parentName: string
-  parentEmail: string
+  parentEmail?: string
   specialistName: string
   date: string
   startTime: string
@@ -87,6 +120,8 @@ export interface WelcomeEvent {
 }
 
 export type DomainEvent =
+  | BookingRequestedEvent
+  | BookingNewEvent
   | BookingConfirmedEvent
   | BookingCancelledEvent
   | BookingReminderEvent

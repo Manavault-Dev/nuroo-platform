@@ -46,8 +46,18 @@ const T = {
     booking_confirmed_subject: (name: string, time: string) =>
       `Запись подтверждена: ${name} · ${time}`,
     booking_confirmed_h1: 'Запись подтверждена ✅',
+    booking_requested_subject: (name: string, time: string) =>
+      `Заявка отправлена: ${name} · ${time}`,
+    booking_requested_h1: 'Заявка отправлена',
+    booking_requested_body: (name: string) =>
+      `${name}, мы передали вашу заявку. Запись ещё не подтверждена: напишем, когда центр ответит.`,
+    staff_booking_subject: (date: string, time: string) => `Новая запись: ${date}, ${time}`,
+    staff_booking_h1: 'Новая запись',
+    staff_booking_body: 'Родитель записался и ждёт ответа. Подтвердите или отмените запись.',
+    staff_booking_wait: 'К вам записались. Администратор подтвердит или отменит запись.',
+    staff_booking_button: 'Открыть записи',
+    parent: 'Родитель',
     booking_confirmed_body: (name: string) => `${name}, ваша запись успешно оформлена.`,
-    view_booking: 'Посмотреть запись',
 
     reminder_subject: (label: string, time: string) => `Напоминание: занятие ${label} · ${time}`,
     reminder_h1: (label: string) => `Напоминание: занятие ${label} ⏰`,
@@ -55,7 +65,6 @@ const T = {
       `${name}, у вас занятие <strong>${label}</strong>.`,
     reminder_soon: 'через 1 час',
     reminder_tomorrow: 'завтра',
-    open_booking: 'Открыть запись',
 
     cohort_subject: (title: string) => `Запись в группу: ${title}`,
     cohort_h1: 'Вы записаны в группу 🎉',
@@ -133,8 +142,18 @@ const T = {
     booking_confirmed_subject: (name: string, time: string) =>
       `Booking confirmed: ${name} · ${time}`,
     booking_confirmed_h1: 'Booking confirmed ✅',
+    booking_requested_subject: (name: string, time: string) => `Request sent: ${name} · ${time}`,
+    booking_requested_h1: 'Request sent',
+    booking_requested_body: (name: string) =>
+      `${name}, we passed your request on. It is not confirmed yet: we will write when the centre answers.`,
+    staff_booking_subject: (date: string, time: string) => `New booking: ${date}, ${time}`,
+    staff_booking_h1: 'New booking',
+    staff_booking_body:
+      'A parent booked and is waiting for an answer. Confirm or cancel the booking.',
+    staff_booking_wait: 'A parent booked you. An admin will confirm or cancel the booking.',
+    staff_booking_button: 'Open bookings',
+    parent: 'Parent',
     booking_confirmed_body: (name: string) => `${name}, your booking has been confirmed.`,
-    view_booking: 'View booking',
 
     reminder_subject: (label: string, time: string) => `Reminder: session ${label} · ${time}`,
     reminder_h1: (label: string) => `Reminder: session ${label} ⏰`,
@@ -142,7 +161,6 @@ const T = {
       `${name}, you have a session <strong>${label}</strong>.`,
     reminder_soon: 'in 1 hour',
     reminder_tomorrow: 'tomorrow',
-    open_booking: 'Open booking',
 
     cohort_subject: (title: string) => `Enrolled in group: ${title}`,
     cohort_h1: 'You are enrolled in a group 🎉',
@@ -222,15 +240,25 @@ const T = {
     booking_confirmed_subject: (name: string, time: string) =>
       `Жазылуу ырасталды: ${name} · ${time}`,
     booking_confirmed_h1: 'Жазылуу ырасталды ✅',
+    booking_requested_subject: (name: string, time: string) =>
+      `Өтүнмө жөнөтүлдү: ${name} · ${time}`,
+    booking_requested_h1: 'Өтүнмө жөнөтүлдү',
+    booking_requested_body: (name: string) =>
+      `${name}, өтүнмөңүз жөнөтүлдү. Жазылуу азырынча ырастала элек: борбор жооп бергенде жазабыз.`,
+    staff_booking_subject: (date: string, time: string) => `Жаңы жазылуу: ${date}, ${time}`,
+    staff_booking_h1: 'Жаңы жазылуу',
+    staff_booking_body:
+      'Ата-эне жазылды жана жооп күтүп жатат. Жазылууну ырастаңыз же жокко чыгарыңыз.',
+    staff_booking_wait: 'Сизге жазылышты. Администратор жазылууну ырастайт же жокко чыгарат.',
+    staff_booking_button: 'Жазылууларды ачуу',
+    parent: 'Ата-эне',
     booking_confirmed_body: (name: string) => `${name}, жазылуунуз ырасталды.`,
-    view_booking: 'Жазылууну көрүү',
 
     reminder_subject: (label: string, time: string) => `Эскертүү: сабак ${label} · ${time}`,
     reminder_h1: (label: string) => `Эскертүү: сабак ${label} ⏰`,
     reminder_body: (name: string, label: string) => `${name}, сабагыңыз <strong>${label}</strong>.`,
     reminder_soon: '1 сааттан кийин',
     reminder_tomorrow: 'эртең',
-    open_booking: 'Жазылууну ачуу',
 
     cohort_subject: (title: string) => `Топко жазылдыңыз: ${title}`,
     cohort_h1: 'Топко жазылдыңыз 🎉',
@@ -330,6 +358,20 @@ function layout(title: string, body: string, lang: EmailLang = 'ru'): string {
 </html>`
 }
 
+/** For text people type themselves: a name must never turn into a link inside our email. */
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+}
+
+function longDate(date: string, lang: EmailLang = 'ru'): string {
+  const locale = lang === 'en' ? 'en-US' : lang === 'ky' ? 'ky-KG' : 'ru-RU'
+  return new Date(date + 'T12:00:00Z').toLocaleDateString(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  })
+}
+
 function h1(text: string): string {
   return `<h1 style="margin:0 0 8px;font-size:22px;font-weight:700;color:${TEXT};">${text}</h1>`
 }
@@ -417,11 +459,11 @@ export function bookingConfirmedTemplate(data: BookingConfirmedTemplateData): {
   })
 
   const rows = [
-    infoRow(t.specialist, data.specialistName),
-    data.serviceName ? infoRow(t.service, data.serviceName) : '',
+    infoRow(t.specialist, escapeHtml(data.specialistName)),
+    data.serviceName ? infoRow(t.service, escapeHtml(data.serviceName)) : '',
     infoRow(t.date, dateFormatted),
     infoRow(t.time, `${data.startTime} – ${data.endTime}`),
-    data.orgName ? infoRow(t.org, data.orgName) : '',
+    data.orgName ? infoRow(t.org, escapeHtml(data.orgName)) : '',
   ].join('')
 
   const meetBlock = data.meetingUrl
@@ -430,14 +472,66 @@ export function bookingConfirmedTemplate(data: BookingConfirmedTemplateData): {
 
   const body = `
     ${h1(t.booking_confirmed_h1)}
-    ${p(t.booking_confirmed_body(data.parentName))}
+    ${p(t.booking_confirmed_body(escapeHtml(data.parentName)))}
     ${infoTable(rows)}
     ${meetBlock}
-    ${button(t.view_booking, `${APP_URL}/b2b/bookings/${data.bookingId}`)}
     ${muted(t.cancel_note)}
   `
   const subject = t.booking_confirmed_subject(data.specialistName, data.startTime)
   return { subject, html: layout(subject, body, data.lang) }
+}
+
+export function bookingRequestedTemplate(
+  data: Omit<BookingConfirmedTemplateData, 'bookingId' | 'meetingUrl'>
+): { subject: string; html: string } {
+  const t = T[data.lang ?? 'ru']
+  const rows = [
+    infoRow(t.specialist, escapeHtml(data.specialistName)),
+    data.serviceName ? infoRow(t.service, escapeHtml(data.serviceName)) : '',
+    infoRow(t.date, longDate(data.date, data.lang)),
+    infoRow(t.time, `${data.startTime} – ${data.endTime}`),
+    data.orgName ? infoRow(t.org, escapeHtml(data.orgName)) : '',
+  ].join('')
+  const body = `
+    ${h1(t.booking_requested_h1)}
+    ${p(t.booking_requested_body(escapeHtml(data.parentName)))}
+    ${infoTable(rows)}
+  `
+  const subject = t.booking_requested_subject(data.specialistName, data.startTime)
+  return { subject, html: layout(t.booking_requested_h1, body, data.lang) }
+}
+
+export interface StaffNewBookingTemplateData {
+  orgId: string
+  parentName: string
+  serviceName?: string | null
+  date: string
+  startTime: string
+  endTime: string
+  canDecide: boolean
+  lang?: EmailLang
+}
+
+export function staffNewBookingTemplate(data: StaffNewBookingTemplateData): {
+  subject: string
+  html: string
+} {
+  const t = T[data.lang ?? 'ru']
+  const rows = [
+    infoRow(t.parent, escapeHtml(data.parentName)),
+    data.serviceName ? infoRow(t.service, escapeHtml(data.serviceName)) : '',
+    infoRow(t.date, longDate(data.date, data.lang)),
+    infoRow(t.time, `${data.startTime} – ${data.endTime}`),
+  ].join('')
+  const link = `${APP_URL}/b2b/bookings?orgId=${encodeURIComponent(data.orgId)}`
+  const body = `
+    ${h1(t.staff_booking_h1)}
+    ${p(data.canDecide ? t.staff_booking_body : t.staff_booking_wait)}
+    ${infoTable(rows)}
+    ${data.canDecide ? button(t.staff_booking_button, link) : ''}
+  `
+  const subject = t.staff_booking_subject(longDate(data.date, data.lang), data.startTime)
+  return { subject, html: layout(t.staff_booking_h1, body, data.lang) }
 }
 
 export interface BookingReminderTemplateData {
@@ -448,7 +542,7 @@ export interface BookingReminderTemplateData {
   endTime: string
   hoursUntil: number
   meetingUrl?: string | null
-  bookingId: string
+  orgName?: string
   lang?: EmailLang
 }
 
@@ -465,18 +559,17 @@ export function bookingReminderTemplate(data: BookingReminderTemplateData): {
     month: 'long',
   })
 
-  const meetBlock = data.meetingUrl
-    ? button(t.join_meet, data.meetingUrl)
-    : button(t.open_booking, `${APP_URL}/b2b/bookings/${data.bookingId}`)
+  const meetBlock = data.meetingUrl ? button(t.join_meet, data.meetingUrl) : ''
 
   const body = `
     ${h1(t.reminder_h1(timeLabel))}
-    ${p(t.reminder_body(data.parentName, timeLabel))}
+    ${p(t.reminder_body(escapeHtml(data.parentName), timeLabel))}
     ${infoTable(
       [
-        infoRow(t.specialist, data.specialistName),
+        infoRow(t.specialist, escapeHtml(data.specialistName)),
         infoRow(t.date, dateFormatted),
         infoRow(t.time, `${data.startTime} – ${data.endTime}`),
+        data.orgName ? infoRow(t.org, escapeHtml(data.orgName)) : '',
       ].join('')
     )}
     ${meetBlock}
@@ -559,9 +652,9 @@ export function bookingCancelledTemplate(data: BookingCancelledTemplateData): {
     ky: 'Жазылуу жокко чыгарылды ❌',
   }
   const cancelledBody: Record<EmailLang, string> = {
-    ru: `${data.parentName}, ваша запись была отменена.`,
-    en: `${data.parentName}, your booking has been cancelled.`,
-    ky: `${data.parentName}, жазылуунуз жокко чыгарылды.`,
+    ru: `${escapeHtml(data.parentName)}, ваша запись была отменена.`,
+    en: `${escapeHtml(data.parentName)}, your booking has been cancelled.`,
+    ky: `${escapeHtml(data.parentName)}, жазылуунуз жокко чыгарылды.`,
   }
   const reasonLabel: Record<EmailLang, string> = {
     ru: 'Причина',
@@ -576,10 +669,10 @@ export function bookingCancelledTemplate(data: BookingCancelledTemplateData): {
 
   const lang = data.lang ?? 'ru'
   const rows = [
-    infoRow(t.specialist, data.specialistName),
+    infoRow(t.specialist, escapeHtml(data.specialistName)),
     infoRow(t.date, dateFormatted),
     infoRow(t.time, data.startTime),
-    data.reason ? infoRow(reasonLabel[lang], data.reason) : '',
+    data.reason ? infoRow(reasonLabel[lang], escapeHtml(data.reason)) : '',
   ].join('')
 
   const body = `

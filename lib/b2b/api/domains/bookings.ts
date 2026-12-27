@@ -30,6 +30,7 @@ export function withBookingsApi<TBase extends ApiCoreCtor>(Base: TBase) {
           intakeFormId: string | null
           notes: string | null
           cancelReason: string | null
+          meetingUrl?: string | null
           paymentStatus?: 'pending' | 'paid' | 'released' | null
           paymentDueAt?: string | null
           createdAt: string
@@ -90,6 +91,7 @@ export function withBookingsApi<TBase extends ApiCoreCtor>(Base: TBase) {
           currency: string
           specialistId: string
           intakeFormId: string | null
+          isOnline?: boolean
         }[]
       }>(`/orgs/${orgId}/services`)
     }
@@ -104,6 +106,7 @@ export function withBookingsApi<TBase extends ApiCoreCtor>(Base: TBase) {
         currency: string
         specialistId?: string | null
         intakeFormId?: string | null
+        isOnline?: boolean
       }
     ) {
       return this.request<{ ok: boolean; service: { id: string } }>(`/orgs/${orgId}/services`, {
@@ -123,6 +126,7 @@ export function withBookingsApi<TBase extends ApiCoreCtor>(Base: TBase) {
         currency?: string
         specialistId?: string | null
         intakeFormId?: string | null
+        isOnline?: boolean
       }
     ) {
       return this.request<{ ok: boolean }>(`/orgs/${orgId}/services/${serviceId}`, {

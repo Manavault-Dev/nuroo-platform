@@ -47,9 +47,17 @@ describe('bookingConfirmedTemplate', () => {
     expect(subject).toContain('10:00')
   })
 
-  it('html contains booking ID link', () => {
+  it('has no button to a web page that parents do not have', () => {
     const { html } = bookingConfirmedTemplate(base)
-    expect(html).toContain('bk_123')
+    expect(html).not.toContain('/b2b/')
+  })
+
+  it('keeps what people typed as text, not markup', () => {
+    const { html } = bookingConfirmedTemplate({
+      ...base,
+      parentName: '<a href="https://evil.test">Алия</a>',
+    })
+    expect(html).not.toContain('<a href="https://evil.test"')
   })
 
   it('shows Meet link when meetingUrl is provided', () => {
@@ -73,13 +81,18 @@ describe('bookingReminderTemplate', () => {
     date: '2026-09-16',
     startTime: '14:00',
     endTime: '15:00',
-    bookingId: 'bk_456',
   }
 
   it('mentions "через 1 час" for 1h reminder', () => {
     const { subject, html } = bookingReminderTemplate({ ...base, hoursUntil: 1 })
     expect(subject).toContain('1 час')
     expect(html).toContain('1 час')
+  })
+
+  it('says where to come, with no button to a page parents do not have', () => {
+    const { html } = bookingReminderTemplate({ ...base, hoursUntil: 24, orgName: 'Радуга' })
+    expect(html).toContain('Радуга')
+    expect(html).not.toContain('/b2b/')
   })
 
   it('mentions "завтра" for 24h reminder', () => {

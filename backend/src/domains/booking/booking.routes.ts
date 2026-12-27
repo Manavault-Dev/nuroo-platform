@@ -5,6 +5,9 @@ import { requireOrgMember, memberBranchScope } from '../../infrastructure/auth/r
 import { canTransition, buildStatusUpdate, validateBookingInput } from './booking.service.js'
 import type { BookingDoc, Slot } from './types.js'
 import { eventDispatcher } from '../../modules/notifications/event.dispatcher.js'
+import { orgTimeZone } from '../../shared/time/orgTimeZone.js'
+import { syncSpecialistCalendar } from './booking.calendar.js'
+import { notifyBookingCreated, notifyBookingDecided } from './booking.notifications.js'
 import { writeAudit } from '../../infrastructure/audit/audit.js'
 import { chargeForBooking, cancelBookingInvoice } from './bookingPayment.service.js'
 import {
@@ -346,57 +349,31 @@ export const bookingRoute: FastifyPluginAsync = async (fastify) => {
         startTime,
       })
 
-      // Fire push + email notification in background — non-blocking
       const orgData = orgSnap.data() as { name?: string } | undefined
-      const parentUser = request.user
+      void notifyBookingCreated(db, orgId, bookingRef.id, {
+        parentId,
+        specialistId,
+        serviceId: serviceId ?? null,
+        branchId,
+        date,
+        startTime,
+        endTime,
+      } as BookingDoc)
+
       void (async () => {
-        let specialistName = 'Специалист'
-        try {
-          const [specialistSnap, parentSnap] = await Promise.all([
-            db.doc(`users/${specialistId}`).get(),
-            db.doc(`users/${parentId}`).get(),
-          ])
-          specialistName =
-            (specialistSnap.data() as { fullName?: string } | undefined)?.fullName ?? 'Специалист'
-          const parentData = parentSnap.data() as
-            | { email?: string; fullName?: string; phoneNumber?: string }
-            | undefined
-          const parentEmail: string = parentData?.email ?? parentUser?.email ?? ''
-          const parentPhone: string | null = parentData?.phoneNumber ?? null
-          const parentName: string = parentData?.fullName ?? 'Родитель'
-
-          console.log(
-            `[Booking] Sending booking_confirmed notification — email: "${parentEmail}", phone: "${parentPhone ?? ''}"`
-          )
-          if (parentEmail || parentPhone) {
-            eventDispatcher.dispatch({
-              type: 'booking_confirmed',
-              bookingId: bookingRef.id,
-              orgId,
-              orgName: orgData?.name ?? orgId,
-              parentId,
-              parentName,
-              parentEmail: parentEmail || undefined,
-              parentPhone,
-              specialistName,
-              date,
-              startTime,
-              endTime,
-            })
-          }
-        } catch (err) {
-          console.error('[Booking] Notification dispatch failed:', err)
-        }
-
         try {
           const auth = await getParentCalendarAuth(parentId)
           if (auth.connected && auth.refreshToken) {
+            const specialistSnap = await db.doc(`users/${specialistId}`).get()
+            const specialistName =
+              (specialistSnap.data() as { fullName?: string } | undefined)?.fullName ?? 'Специалист'
             const googleEventId = await upsertCalendarEvent(auth.refreshToken, {
               title: `${specialistName} — ${orgData?.name ?? 'Nuroo'}`,
               description: notes ?? undefined,
               location: orgData?.name ?? undefined,
               startDateTime: `${date}T${startTime}:00`,
               endDateTime: `${date}T${endTime}:00`,
+              timeZone: orgTimeZone(orgSnap.data()),
             })
             await Promise.all([
               bookingRef.update({ googleCalendarEventId: googleEventId }),
@@ -554,6 +531,7 @@ export const bookingRoute: FastifyPluginAsync = async (fastify) => {
 
       // An unpaid booking takes its invoice with it, so no one is left a link to pay for it.
       void cancelBookingInvoice(db, orgId, bookingId, booking)
+      void syncSpecialistCalendar(db, orgId, bookingId)
 
       // Notify parent of cancellation (fire-and-forget)
       void (async () => {
@@ -717,6 +695,15 @@ export const bookingRoute: FastifyPluginAsync = async (fastify) => {
 
       if (parse.data.status === 'cancelled')
         void cancelBookingInvoice(db, orgId, bookingId, booking)
+
+      // the calendar goes first: the confirmation carries the Meet link it creates
+      const { status, cancelReason } = parse.data
+      void (async () => {
+        const meetingUrl = await syncSpecialistCalendar(db, orgId, bookingId)
+        if (status !== 'confirmed' && status !== 'cancelled') return
+        const decided = { ...booking, meetingUrl }
+        await notifyBookingDecided(db, orgId, bookingId, decided, status, cancelReason)
+      })()
 
       writeAudit({
         db,

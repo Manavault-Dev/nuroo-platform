@@ -1491,7 +1491,11 @@
         "noSlots": "Нет слотов",
         "paymentPending": "Ждёт оплаты",
         "paymentPaid": "Оплачено",
-        "reasonPaymentExpired": "Оплата не пришла за 24 часа"
+        "reasonPaymentExpired": "Оплата не пришла за 24 часа",
+        "onlineToggleTitle": "Онлайн-занятие",
+        "onlineToggleDescription": "Ссылка Google Meet создаётся сама, если у специалиста подключён Google Календарь (раздел «Интеграции»)",
+        "onlineBadge": "Онлайн",
+        "joinMeet": "Открыть Google Meet"
       },
       "bookingSetup": {
         "offTitle": "Запись пока выключена",
@@ -2086,9 +2090,9 @@
           "statusConnected": "Подключено",
           "statusDisconnected": "Не подключено",
           "calendarFeatureTitle": "Google Календарь",
-          "calendarFeatureDesc": "Записи автоматически появляются в вашем Google Календаре",
+          "calendarFeatureDesc": "Подтверждённые записи появляются в вашем Google Календаре",
           "meetFeatureTitle": "Google Meet",
-          "meetFeatureDesc": "Ссылка на видеозвонок создаётся автоматически для онлайн-записей",
+          "meetFeatureDesc": "Ссылка на видеозвонок создаётся для услуг с отметкой «Онлайн-занятие»",
           "checkingStatus": "Проверяем статус подключения…",
           "accountLabel": "Аккаунт",
           "connectedSince": "Подключено",
@@ -2099,7 +2103,7 @@
           "howItWorksTitle": "Как это работает",
           "step1": "Нажмите «Подключить» и войдите в ваш Google-аккаунт",
           "step2": "Разрешите Nuroo доступ к Календарю и Meet",
-          "step3": "Все новые записи будут автоматически добавляться в ваш Календарь и получать ссылку Meet",
+          "step3": "Подтверждённые записи появляются в вашем Календаре, у онлайн-услуг — со ссылкой Meet",
           "successConnected": "Google Workspace успешно подключён",
           "errorCancelled": "Подключение отменено",
           "errorConnect": "Не удалось подключить Google. Попробуйте ещё раз.",
@@ -4539,7 +4543,6 @@
       "centreName": "Название центра",
       "errorYourName": "Укажите имя и фамилию",
       "errorCentreName": "Укажите название центра",
-      "country": "Страна",
       "centreType": "Тип",
       "type_development_center": "Центр развития",
       "type_kindergarten": "Детский сад",
@@ -4582,8 +4585,8 @@
       "errorEnd": "Конец должен быть позже начала",
       "errorBreak": "Перерыв должен быть внутри рабочего дня",
       "calendarTitle": "Подключите календарь",
-      "calendarText": "Пока он нужен для групповых занятий. Личные записи в календарь ещё не переносятся.",
-      "calendarMeet": "Ссылка Google Meet для групповых занятий создаётся сама",
+      "calendarText": "Подтверждённые личные записи и групповые занятия появляются в нём сами.",
+      "calendarMeet": "Для онлайн-услуг и групп ссылка Google Meet создаётся сама",
       "connected": "Подключён",
       "connectedAs": "Подключён: {email}",
       "notConnected": "Не подключён",
@@ -4860,7 +4863,8 @@
       "website": "Сайт",
       "payTitle": "Осталось оплатить",
       "payDesc": "Время закреплено за вами до {time}. Если оплата не поступит, запись отменится, а время освободится.",
-      "payButton": "Оплатить {amount} {currency}"
+      "payButton": "Оплатить {amount} {currency}",
+      "online": "Онлайн"
     }
   },
   "forgotPassword": {
