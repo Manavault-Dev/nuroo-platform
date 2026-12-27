@@ -22,6 +22,7 @@ import {
   holdDeadline,
   isHoldExpired,
 } from './bookingPayment.js'
+import { syncSpecialistCalendar } from './booking.calendar.js'
 import type { BookingDoc } from './types.js'
 
 export interface BookingPaymentInfo {
@@ -320,6 +321,8 @@ async function notifyReleased(
       console.error('[BookingPayment] Calendar event delete failed:', err)
     }
   }
+  // and the specialist's: a confirmed visit can be released too
+  await syncSpecialistCalendar(db, orgId, bookingId)
 }
 
 /** Every organization, one failing never stops the others. */
