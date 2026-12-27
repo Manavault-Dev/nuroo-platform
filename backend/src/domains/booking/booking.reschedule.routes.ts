@@ -23,6 +23,7 @@ import {
   upsertCalendarEvent,
 } from '../../infrastructure/calendar/calendarSync.service.js'
 import { orgTimeZone } from '../../shared/time/orgTimeZone.js'
+import { syncSpecialistCalendar } from './booking.calendar.js'
 import { notifyBookingCreated } from './booking.notifications.js'
 
 const RATE = { max: 30, timeWindow: '1 minute' }
@@ -241,6 +242,8 @@ export const bookingRescheduleRoute: FastifyPluginAsync = async (fastify) => {
         after: { date, startTime, slotId: newSlotId },
         reason: reason ?? null,
       })
+
+      void syncSpecialistCalendar(db, orgId, bookingId)
 
       // Keep the parent's calendar event in sync with the new time (fire-and-forget) —
       // this route had no side-effect dispatch at all before calendar sync.
