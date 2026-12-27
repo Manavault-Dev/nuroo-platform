@@ -610,6 +610,44 @@
         "typical1": "Speaks in short phrases, plays with other",
         "typical2": "children, follows two-step requests."
       },
+      "tariffs": {
+        "label": "Pricing",
+        "title": "Start for free,\ngrow at your own pace",
+        "intro": "A profile in the catalogue is free. A paid plan when you need more.",
+        "perMonth": "per month",
+        "free": "Free",
+        "paid": "In the paid plan",
+        "start": "Start for free",
+        "trial": "30 days free · No card needed",
+        "network": "A network or several branches? Write to",
+        "solo": {
+          "name": "Nuroo",
+          "for": "for a specialist",
+          "price": "Price on request",
+          "ask": "Write on WhatsApp",
+          "firstMessage": "Hello! I am a specialist and want to know the price of Nuroo.",
+          "free1": "Sign-up and profile",
+          "free2": "A place in the catalogue",
+          "free3": "Search, booking and payment",
+          "paid1": "Google Calendar sync",
+          "paid2": "Consultations, groups and programmes",
+          "paid3": "Client base and children’s cards",
+          "paid4": "Email notifications and Google Meet",
+          "paid5": "Homework"
+        },
+        "centre": {
+          "name": "Nuroo Business",
+          "for": "for a centre",
+          "rule": "Up to {children} children, then +${extra} for each child",
+          "example": "For example, {children} children: ${price} a month",
+          "free1": "Organisation profile",
+          "free2": "A place in the catalogue",
+          "paid1": "Staff, roles and branches",
+          "paid2": "Schedule, clients and groups",
+          "paid3": "Finances and analytics",
+          "paid4": "Full management of the centre"
+        }
+      },
       "family": {
         "match": {
           "title": "Matches for Alex",
