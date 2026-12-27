@@ -423,6 +423,24 @@
         "checkinLabel": "Mum’s check-in:",
         "checkinValue": "speech in focus"
       },
+      "found": {
+        "label": "How you are found",
+        "titleStart": "Parents come to you",
+        "titleAccent": "after a check-in",
+        "subtitle": "A mum answers 8 questions about her child, and Nuroo picks specialists for her request.",
+        "point1": "You see what the child needs in advance",
+        "point2": "The parent sees your prices, hours and reviews",
+        "point3": "The booking goes straight into your schedule",
+        "create": "Create a free cabinet",
+        "step1Title": "Check-in",
+        "step1Text": "8 questions by the child’s age",
+        "step2Title": "Match",
+        "step2Text": "Specialists for that request",
+        "step3Title": "Your profile",
+        "step3Text": "Prices, hours and reviews",
+        "step4Title": "Booking",
+        "step4Text": "Straight into your schedule"
+      },
       "phones": {
         "alt": "Example app screens with invented data: a centre’s page and booking a visit",
         "centre": "Growth",
