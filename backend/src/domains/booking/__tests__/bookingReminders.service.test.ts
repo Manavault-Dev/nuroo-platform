@@ -127,6 +127,14 @@ describe('booking reminders', () => {
     expect(delivered()).toHaveLength(1)
   })
 
+  it('is not stopped by a record with a broken time', async () => {
+    store.set('organizations/o1/bookings/a0', booking({ startTime: undefined }))
+
+    const result = await run(before(23.9))
+
+    expect(result).toMatchObject({ sent: 1, errors: 1 })
+  })
+
   it('goes on when one booking fails', async () => {
     store.set('organizations/o1/bookings/b2', booking({ parentId: 'p2' }))
     vi.mocked(eventDispatcher.deliver).mockRejectedValueOnce(new Error('mail is down'))

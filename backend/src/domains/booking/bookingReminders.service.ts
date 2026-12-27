@@ -81,14 +81,15 @@ export async function sendDueBookingReminders(
 
       for (const doc of snap.docs) {
         result.checked++
-        const booking = doc.data() as BookingDoc
-        const reminder = dueReminder(booking, now, timeZone)
-        if (!reminder) continue
-        if (opts.dryRun) {
-          result.sent++
-          continue
-        }
+        // inside the try from the start: a record with a broken time must cost only itself
         try {
+          const booking = doc.data() as BookingDoc
+          const reminder = dueReminder(booking, now, timeZone)
+          if (!reminder) continue
+          if (opts.dryRun) {
+            result.sent++
+            continue
+          }
           // read everything first: once marked, the reminder is not tried again
           const details = await bookingDetails(db, org.id, booking)
           if (!(await claim(db, doc.ref, reminder, now, timeZone))) continue

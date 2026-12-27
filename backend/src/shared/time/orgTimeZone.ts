@@ -5,7 +5,7 @@
  * the organization works online only), the zone of the owner's device at sign-up is used.
  */
 
-/** Organizations registered before the country was asked are in Kyrgyzstan. */
+/** For when nothing says: an organization with neither a known country nor a device zone. */
 export const DEFAULT_TIME_ZONE = 'Asia/Bishkek'
 
 /** Keyed by the codes of lib/b2b/countries.ts. */
