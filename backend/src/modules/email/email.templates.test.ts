@@ -47,9 +47,17 @@ describe('bookingConfirmedTemplate', () => {
     expect(subject).toContain('10:00')
   })
 
-  it('html contains booking ID link', () => {
+  it('has no button to a web page that parents do not have', () => {
     const { html } = bookingConfirmedTemplate(base)
-    expect(html).toContain('bk_123')
+    expect(html).not.toContain('/b2b/')
+  })
+
+  it('keeps what people typed as text, not markup', () => {
+    const { html } = bookingConfirmedTemplate({
+      ...base,
+      parentName: '<a href="https://evil.test">Алия</a>',
+    })
+    expect(html).not.toContain('<a href="https://evil.test"')
   })
 
   it('shows Meet link when meetingUrl is provided', () => {

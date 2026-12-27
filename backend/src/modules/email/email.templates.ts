@@ -47,7 +47,6 @@ const T = {
       `Запись подтверждена: ${name} · ${time}`,
     booking_confirmed_h1: 'Запись подтверждена ✅',
     booking_confirmed_body: (name: string) => `${name}, ваша запись успешно оформлена.`,
-    view_booking: 'Посмотреть запись',
 
     reminder_subject: (label: string, time: string) => `Напоминание: занятие ${label} · ${time}`,
     reminder_h1: (label: string) => `Напоминание: занятие ${label} ⏰`,
@@ -134,7 +133,6 @@ const T = {
       `Booking confirmed: ${name} · ${time}`,
     booking_confirmed_h1: 'Booking confirmed ✅',
     booking_confirmed_body: (name: string) => `${name}, your booking has been confirmed.`,
-    view_booking: 'View booking',
 
     reminder_subject: (label: string, time: string) => `Reminder: session ${label} · ${time}`,
     reminder_h1: (label: string) => `Reminder: session ${label} ⏰`,
@@ -223,7 +221,6 @@ const T = {
       `Жазылуу ырасталды: ${name} · ${time}`,
     booking_confirmed_h1: 'Жазылуу ырасталды ✅',
     booking_confirmed_body: (name: string) => `${name}, жазылуунуз ырасталды.`,
-    view_booking: 'Жазылууну көрүү',
 
     reminder_subject: (label: string, time: string) => `Эскертүү: сабак ${label} · ${time}`,
     reminder_h1: (label: string) => `Эскертүү: сабак ${label} ⏰`,
@@ -330,6 +327,11 @@ function layout(title: string, body: string, lang: EmailLang = 'ru'): string {
 </html>`
 }
 
+/** For text people type themselves: a name must never turn into a link inside our email. */
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+}
+
 function h1(text: string): string {
   return `<h1 style="margin:0 0 8px;font-size:22px;font-weight:700;color:${TEXT};">${text}</h1>`
 }
@@ -417,11 +419,11 @@ export function bookingConfirmedTemplate(data: BookingConfirmedTemplateData): {
   })
 
   const rows = [
-    infoRow(t.specialist, data.specialistName),
-    data.serviceName ? infoRow(t.service, data.serviceName) : '',
+    infoRow(t.specialist, escapeHtml(data.specialistName)),
+    data.serviceName ? infoRow(t.service, escapeHtml(data.serviceName)) : '',
     infoRow(t.date, dateFormatted),
     infoRow(t.time, `${data.startTime} – ${data.endTime}`),
-    data.orgName ? infoRow(t.org, data.orgName) : '',
+    data.orgName ? infoRow(t.org, escapeHtml(data.orgName)) : '',
   ].join('')
 
   const meetBlock = data.meetingUrl
@@ -430,10 +432,9 @@ export function bookingConfirmedTemplate(data: BookingConfirmedTemplateData): {
 
   const body = `
     ${h1(t.booking_confirmed_h1)}
-    ${p(t.booking_confirmed_body(data.parentName))}
+    ${p(t.booking_confirmed_body(escapeHtml(data.parentName)))}
     ${infoTable(rows)}
     ${meetBlock}
-    ${button(t.view_booking, `${APP_URL}/b2b/bookings/${data.bookingId}`)}
     ${muted(t.cancel_note)}
   `
   const subject = t.booking_confirmed_subject(data.specialistName, data.startTime)
@@ -559,9 +560,9 @@ export function bookingCancelledTemplate(data: BookingCancelledTemplateData): {
     ky: 'Жазылуу жокко чыгарылды ❌',
   }
   const cancelledBody: Record<EmailLang, string> = {
-    ru: `${data.parentName}, ваша запись была отменена.`,
-    en: `${data.parentName}, your booking has been cancelled.`,
-    ky: `${data.parentName}, жазылуунуз жокко чыгарылды.`,
+    ru: `${escapeHtml(data.parentName)}, ваша запись была отменена.`,
+    en: `${escapeHtml(data.parentName)}, your booking has been cancelled.`,
+    ky: `${escapeHtml(data.parentName)}, жазылуунуз жокко чыгарылды.`,
   }
   const reasonLabel: Record<EmailLang, string> = {
     ru: 'Причина',
@@ -576,10 +577,10 @@ export function bookingCancelledTemplate(data: BookingCancelledTemplateData): {
 
   const lang = data.lang ?? 'ru'
   const rows = [
-    infoRow(t.specialist, data.specialistName),
+    infoRow(t.specialist, escapeHtml(data.specialistName)),
     infoRow(t.date, dateFormatted),
     infoRow(t.time, data.startTime),
-    data.reason ? infoRow(reasonLabel[lang], data.reason) : '',
+    data.reason ? infoRow(reasonLabel[lang], escapeHtml(data.reason)) : '',
   ].join('')
 
   const body = `
