@@ -4231,17 +4231,22 @@
   },
   "forgotPassword": {
     "title": "Reset your password",
-    "subtitle": "Enter your email and we'll send you reset instructions",
+    "subtitle": "We will send a password reset link to your email.",
     "email_label": "Email",
-    "send_button": "Send instructions",
+    "send_button": "Send the link",
     "sending": "Sending...",
     "back_to_signin": "Back to sign in",
     "check_inbox": "Check your inbox",
-    "email_sent_to": "Instructions sent to",
+    "email_sent_to": "We sent a message to",
     "check_spam": "Can't find it? Check your spam folder",
     "enter_email": "Please enter your email address",
     "send_failed": "Failed to send email. Please try again",
-    "too_many": "Too many attempts. Wait 15 minutes and try again"
+    "too_many": "Too many attempts. Wait 15 minutes and try again",
+    "headline": "New password,",
+    "accent": "same bookings",
+    "lead": "Your clients, schedule and lesson history stay in your cabinet.",
+    "remembered": "Remembered it?",
+    "signIn": "Sign in"
   },
   "error": {
     "description": "We already know about the issue and are working on a fix.",
