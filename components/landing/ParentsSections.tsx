@@ -153,7 +153,10 @@ export function GetTheApp() {
   const t = useTranslations('landing.forParents.cta')
 
   return (
-    <section className="bg-white px-4 py-10 dark:bg-gray-900 sm:px-6 lg:py-16">
+    <section
+      id="app"
+      className="scroll-mt-20 bg-white px-4 py-10 dark:bg-gray-900 sm:px-6 lg:py-16"
+    >
       <div className="mx-auto max-w-4xl rounded-[2rem] bg-gradient-to-br from-[#3a8577] to-[#24554d] px-6 py-12 text-center text-white shadow-xl shadow-[#24554d]/25 sm:px-12">
         <h2 className="text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">
           {t('title')}

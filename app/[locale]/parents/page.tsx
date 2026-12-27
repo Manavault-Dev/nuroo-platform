@@ -1,16 +1,18 @@
 import type { Metadata } from 'next'
 import { getTranslations, setRequestLocale } from 'next-intl/server'
-import { Faq, PARENT_FAQ } from '@/components/landing/CentreSections'
-import { ParentsHero } from '@/components/landing/ParentsHero'
-import {
-  Areas,
-  Assistant,
-  GetTheApp,
-  InTheApp,
-  NotADiagnosis,
-  ParentSteps,
-} from '@/components/landing/ParentsSections'
-import { Footer } from '@/components/layout/Footer'
+import { PARENT_FAQ } from '@/components/landing/CentreSections'
+import { AudienceCard } from '@/components/landing/design/AudienceCard'
+import { Closing } from '@/components/landing/design/Closing'
+import { DesignFaq } from '@/components/landing/design/Faq'
+import { onest } from '@/components/landing/design/font'
+import { AppScreens } from '@/components/landing/design/parents/AppScreens'
+import { CheckInBlock } from '@/components/landing/design/parents/CheckIn'
+import { ParentsDesignHero } from '@/components/landing/design/parents/Hero'
+import { HowItWorks } from '@/components/landing/design/parents/HowItWorks'
+import { Nuri } from '@/components/landing/design/parents/Nuri'
+import { Programs } from '@/components/landing/design/parents/Programs'
+import { TwoClicks } from '@/components/landing/design/parents/TwoClicks'
+import { ScrollMotion } from '@/components/landing/design/ScrollMotion'
 import { getAbsoluteUrl } from '@/lib/seo/site'
 
 type Props = { params: Promise<{ locale: string }> }
@@ -59,16 +61,23 @@ export default async function ParentsPage(props: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
       />
-      <div className="min-w-0 overflow-x-hidden bg-white dark:bg-gray-900">
-        <ParentsHero />
-        <Assistant />
-        <ParentSteps />
-        <Areas />
-        <InTheApp />
-        <NotADiagnosis />
-        <GetTheApp />
-        <Faq namespace="landing.forParents.faq" numbers={PARENT_FAQ} />
-        <Footer />
+      <div className={`${onest.className} min-w-0 overflow-x-clip bg-[#f4f3ef]`}>
+        <ScrollMotion />
+        <ParentsDesignHero />
+        <AppScreens />
+        <CheckInBlock />
+        <TwoClicks />
+        <Programs />
+        <HowItWorks />
+        <Nuri />
+        <DesignFaq
+          namespace="landing.forParents.faq"
+          numbers={PARENT_FAQ}
+          titleKey="heading"
+          number={null}
+        />
+        <AudienceCard namespace="landing.design.family.specialists" href="/" />
+        <Closing parents />
       </div>
     </>
   )

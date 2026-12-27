@@ -4,7 +4,11 @@ import { config } from '../../config/index.js'
 import type { OrgMember } from '../../shared/types/domain.js'
 
 function normalizeOrgRole(role: unknown): OrgMember['role'] {
-  return role === 'org_admin' || role === 'admin' ? 'org_admin' : 'specialist'
+  // `independent_specialist` is how a solo owner's record was written when they created
+  // their own organization: they run it, so they administer it.
+  return role === 'org_admin' || role === 'admin' || role === 'independent_specialist'
+    ? 'org_admin'
+    : 'specialist'
 }
 
 async function recoverIndexedMembership(
