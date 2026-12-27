@@ -43,7 +43,7 @@ async function accountOf(db: Firestore, uid: string): Promise<Account> {
 }
 
 /** What every message about one booking says. */
-async function detailsOf(db: Firestore, orgId: string, booking: BookingDoc) {
+export async function bookingDetails(db: Firestore, orgId: string, booking: BookingDoc) {
   const [parent, specialist, orgSnap, serviceSnap] = await Promise.all([
     accountOf(db, booking.parentId),
     accountOf(db, booking.specialistId),
@@ -73,7 +73,7 @@ export async function notifyBookingCreated(
   booking: BookingDoc
 ): Promise<void> {
   try {
-    const details = await detailsOf(db, orgId, booking)
+    const details = await bookingDetails(db, orgId, booking)
     eventDispatcher.dispatch({ type: 'booking_requested', bookingId, orgId, ...details })
 
     const branchId = booking.branchId ?? null
@@ -111,7 +111,7 @@ export async function notifyBookingDecided(
   reason?: string | null
 ): Promise<void> {
   try {
-    const details = await detailsOf(db, orgId, booking)
+    const details = await bookingDetails(db, orgId, booking)
     eventDispatcher.dispatch(
       status === 'confirmed'
         ? { type: 'booking_confirmed', bookingId, orgId, ...details }
