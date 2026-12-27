@@ -6,11 +6,10 @@
  */
 import type { DocumentReference, Firestore } from 'firebase-admin/firestore'
 import { eventDispatcher } from '../../modules/notifications/event.dispatcher.js'
+import { localDate, localToUtc, orgTimeZone } from '../../shared/time/orgTimeZone.js'
 import { bookingDetails } from './booking.notifications.js'
 import type { BookingDoc } from './types.js'
 
-/** Booking dates and times are the centre's local ones; every centre is on Bishkek time. */
-const TZ_OFFSET_HOURS = 6
 const HOUR = 60 * 60 * 1000
 const MINUTE = 60 * 1000
 
@@ -24,12 +23,11 @@ const REMINDERS = [
 type Reminder = (typeof REMINDERS)[number]
 
 const visitKey = (booking: BookingDoc) => `${booking.date}T${booking.startTime}`
-const localDate = (time: number) =>
-  new Date(time + TZ_OFFSET_HOURS * HOUR).toISOString().slice(0, 10)
 
-export function dueReminder(booking: BookingDoc, now: Date): Reminder | null {
+/** The visit's date and time are read on the centre's own clock. */
+export function dueReminder(booking: BookingDoc, now: Date, timeZone: string): Reminder | null {
   if (booking.status !== 'confirmed') return null
-  const start = Date.parse(`${visitKey(booking)}:00+0${TZ_OFFSET_HOURS}:00`)
+  const start = localToUtc(booking.date, booking.startTime, timeZone)
   const left = start - now.getTime()
   const reminder = REMINDERS.find((r) => left <= r.from && left > r.until)
   if (!reminder || booking[reminder.mark] === visitKey(booking)) return null
@@ -43,11 +41,12 @@ function claim(
   db: Firestore,
   ref: DocumentReference,
   reminder: Reminder,
-  now: Date
+  now: Date,
+  timeZone: string
 ): Promise<boolean> {
   return db.runTransaction(async (tx) => {
     const booking = (await tx.get(ref)).data() as BookingDoc | undefined
-    if (!booking || dueReminder(booking, now)?.type !== reminder.type) return false
+    if (!booking || dueReminder(booking, now, timeZone)?.type !== reminder.type) return false
     tx.update(ref, { [reminder.mark]: visitKey(booking) })
     return true
   })
@@ -67,21 +66,23 @@ export async function sendDueBookingReminders(
 ): Promise<ReminderResult> {
   const now = opts.now ?? new Date()
   const result: ReminderResult = { orgs: 0, checked: 0, sent: 0, errors: 0 }
-  const orgs = await db.collection('organizations').select().get()
+  // only these two: organization documents carry pictures and are large
+  const orgs = await db.collection('organizations').select('country', 'timeZone').get()
 
   for (const org of orgs.docs) {
     result.orgs++
     try {
+      const timeZone = orgTimeZone(org.data())
       const snap = await db
         .collection(`organizations/${org.id}/bookings`)
-        .where('date', '>=', localDate(now.getTime()))
-        .where('date', '<=', localDate(now.getTime() + 24 * HOUR))
+        .where('date', '>=', localDate(now.getTime(), timeZone))
+        .where('date', '<=', localDate(now.getTime() + 24 * HOUR, timeZone))
         .get()
 
       for (const doc of snap.docs) {
         result.checked++
         const booking = doc.data() as BookingDoc
-        const reminder = dueReminder(booking, now)
+        const reminder = dueReminder(booking, now, timeZone)
         if (!reminder) continue
         if (opts.dryRun) {
           result.sent++
@@ -90,7 +91,7 @@ export async function sendDueBookingReminders(
         try {
           // read everything first: once marked, the reminder is not tried again
           const details = await bookingDetails(db, org.id, booking)
-          if (!(await claim(db, doc.ref, reminder, now))) continue
+          if (!(await claim(db, doc.ref, reminder, now, timeZone))) continue
           await eventDispatcher.deliver({
             type: reminder.type,
             bookingId: doc.id,

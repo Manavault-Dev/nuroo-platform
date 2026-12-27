@@ -61,6 +61,17 @@ describe('booking reminders', () => {
     ])
   })
 
+  it('counts by the clock of the country the centre is in', async () => {
+    // 10:30 in Tashkent is an hour later than 10:30 in Bishkek
+    store.set('organizations/o1', { name: 'Радуга', country: 'UZ' })
+
+    await run(before(0.9))
+    expect(delivered()).toEqual([])
+
+    await run(before(-0.1))
+    expect(delivered().map((e) => e.type)).toEqual(['booking_reminder_1h'])
+  })
+
   it('reminds again an hour ahead', async () => {
     await run(before(0.95))
     expect(delivered().map((e) => e.type)).toEqual(['booking_reminder_1h'])
