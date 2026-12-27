@@ -692,6 +692,48 @@
         "toTop": "Back to top"
       },
       "family": {
+        "hero": {
+          "kicker": "For parents",
+          "titleStart": "Everything for your child’s development,",
+          "titleAccent": "in one place",
+          "subtitle": "Specialists, centres and programmes near you.",
+          "find": "Find a specialist or a programme",
+          "checkin": "Take the check-in"
+        },
+        "mock": {
+          "alt": "An example of search in Nuroo with invented data",
+          "search": "Centres, specialists, programmes",
+          "near": "Nearby",
+          "tab1": "Centres",
+          "tab2": "Specialists",
+          "tab3": "Programmes",
+          "name1": "Growth",
+          "name2": "Step Ahead",
+          "name3": "New Words",
+          "meta1": "Speech therapy, early help",
+          "meta2": "ABA therapy",
+          "meta3": "Children’s centre, speech",
+          "rating": "★ 4.9",
+          "new": "New",
+          "footer": "Centres nearby",
+          "all": "See all →",
+          "ask": "Not sure who you need?",
+          "start": "Start with a check-in →"
+        },
+        "app": {
+          "label": "Inside the app",
+          "title": "Everything a mum\nneeds, in her pocket",
+          "intro": "The development path, matches, profiles, booking and the helper Nuri.",
+          "caption1": "The child’s path",
+          "caption2": "Matched specialists",
+          "caption3": "A centre’s profile",
+          "caption4": "Booking a visit",
+          "caption5": "Nuri, the helper",
+          "withCentre": "If your centre uses Nuroo, the app also has",
+          "homework": "Homework",
+          "news": "News and photos",
+          "attendance": "Attendance"
+        },
         "match": {
           "title": "Matches for Alex",
           "tag1": "Speech",
