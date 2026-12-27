@@ -124,6 +124,7 @@ export function BookingPickStep({ ctx }: { ctx: BookingPanelCtx }) {
                       >
                         {svc.name}
                       </p>
+                      {svc.isOnline && <p className="text-xs text-emerald-600 mt-0.5">Онлайн</p>}
                       {svc.duration && (
                         <p className="text-xs text-gray-400 mt-0.5 flex items-center gap-1">
                           <Clock className="w-3 h-3" />

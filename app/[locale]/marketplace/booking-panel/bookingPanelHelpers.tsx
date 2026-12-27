@@ -30,6 +30,7 @@ export interface Service {
   duration?: number
   price?: number
   currency?: string
+  isOnline?: boolean
 }
 
 export interface Slot {
