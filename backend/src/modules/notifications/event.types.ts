@@ -63,9 +63,11 @@ export interface BookingCancelledEvent {
 export interface BookingReminderEvent {
   type: 'booking_reminder_24h' | 'booking_reminder_1h'
   bookingId: string
+  orgId?: string
+  orgName?: string
   parentId: string
   parentName: string
-  parentEmail: string
+  parentEmail?: string
   specialistName: string
   date: string
   startTime: string
