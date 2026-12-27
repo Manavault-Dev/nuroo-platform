@@ -20,6 +20,8 @@ export interface SpecialistService {
   currency: string
   isActive: boolean
   intakeFormId: string | null
+  /** held online: a confirmed booking gets a Google Meet link */
+  isOnline?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -81,6 +83,9 @@ export interface BookingDoc {
   noShowAt: string | null
   /** Google Calendar event id on the parent's calendar, if they've connected it. */
   googleCalendarEventId?: string | null
+  /** The visit on the specialist's calendar, and its Google Meet link if the service is online. */
+  specialistEventId?: string | null
+  meetingUrl?: string | null
   /** Payment through Finik (see bookingPayment.ts); all absent when nothing is charged. */
   invoiceId?: string | null
   paymentStatus?: 'pending' | 'paid' | 'released' | null

@@ -41,6 +41,9 @@ import type {
 /** 2099-12-05 → 05.12 */
 const shortDate = (date: string) => date.split('-').reverse().slice(0, 2).join('.')
 
+// a push cannot be a link: it says the visit is online, the email and the app open it
+const online = (meetingUrl?: string | null) => (meetingUrl ? ' · онлайн' : '')
+
 class EventDispatcher {
   // Fire-and-forget: errors are logged, never thrown to caller
   dispatch(event: DomainEvent): void {
@@ -157,7 +160,7 @@ class EventDispatcher {
         type: 'booking_confirmed',
         category: 'reminders',
         title: 'Запись подтверждена ✅',
-        body: `${e.specialistName} · ${shortDate(e.date)} ${e.startTime}`,
+        body: `${e.specialistName} · ${shortDate(e.date)} ${e.startTime}${online(e.meetingUrl)}`,
         metadata: { orgId: e.orgId, deepLink: `/bookings/${e.bookingId}` },
         channel: 'both',
         dedupKey,
@@ -245,7 +248,7 @@ class EventDispatcher {
         type: e.type,
         category: 'reminders',
         title: `Занятие ${label} ⏰`,
-        body: `${e.specialistName} · ${shortDate(e.date)} ${e.startTime}`,
+        body: `${e.specialistName} · ${shortDate(e.date)} ${e.startTime}${online(e.meetingUrl)}`,
         metadata: { orgId: e.orgId, deepLink: `/bookings/${e.bookingId}` },
         channel: 'both',
         dedupKey,

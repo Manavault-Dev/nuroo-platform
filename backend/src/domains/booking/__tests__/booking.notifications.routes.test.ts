@@ -20,11 +20,19 @@ vi.mock('../../../modules/notifications/event.dispatcher.js', () => ({
   eventDispatcher: { dispatch: vi.fn() },
 }))
 vi.mock('../../../infrastructure/audit/audit.js', () => ({ writeAudit: vi.fn() }))
+const removeEvent = vi.hoisted(() => vi.fn())
 vi.mock('../../../infrastructure/calendar/calendarSync.service.js', () => ({
   getParentCalendarAuth: async () => ({ connected: false }),
   upsertCalendarEvent: vi.fn(),
   updateCalendarEvent: vi.fn(),
-  deleteCalendarEvent: vi.fn(),
+  deleteCalendarEvent: removeEvent,
+}))
+vi.mock('../../../infrastructure/meetings/google-meet.js', () => ({
+  createUniqueLink: async () => ({
+    eventId: 'event1',
+    meetingUrl: 'https://meet.google.com/abc-defg-hij',
+  }),
+  createPersistentRoom: vi.fn(),
 }))
 vi.mock('../../payments/providers/registry.js', () => ({
   getOrgPaymentProvider: async () => null,
@@ -149,6 +157,37 @@ describe('booking notifications', () => {
         date: '2099-12-05',
       }),
     ])
+  })
+
+  it('sends the Meet link with the confirmation and drops the visit when cancelled', async () => {
+    store.set('specialists/s1/integrations/google_calendar', {
+      connected: true,
+      refreshToken: 'test-token',
+    })
+    store.set('organizations/o1/specialistServices/online', { name: 'Онлайн', isOnline: true })
+    const res = await app.inject({
+      method: 'POST',
+      url: '/marketplace/organizations/o1/bookings',
+      payload: { specialistId: 's1', serviceId: 'online', childId: 'c1', ...slot },
+    })
+    const bookingId = res.json().bookingId as string
+    await settle()
+
+    await setStatus(bookingId, { status: 'confirmed' })
+
+    expect(ofType('booking_confirmed')).toEqual([
+      expect.objectContaining({ meetingUrl: 'https://meet.google.com/abc-defg-hij' }),
+    ])
+
+    await app.inject({
+      method: 'PUT',
+      url: `/marketplace/organizations/o1/bookings/${bookingId}/cancel`,
+      payload: {},
+    })
+    await settle()
+
+    expect(removeEvent).toHaveBeenCalledWith('test-token', 'event1')
+    expect(store.get(`userBookings/p1/items/${bookingId}`)).toMatchObject({ meetingUrl: null })
   })
 
   it('tells the parent when the centre cancels, with the reason', async () => {

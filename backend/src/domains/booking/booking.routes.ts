@@ -6,6 +6,7 @@ import { canTransition, buildStatusUpdate, validateBookingInput } from './bookin
 import type { BookingDoc, Slot } from './types.js'
 import { eventDispatcher } from '../../modules/notifications/event.dispatcher.js'
 import { orgTimeZone } from '../../shared/time/orgTimeZone.js'
+import { syncSpecialistCalendar } from './booking.calendar.js'
 import { notifyBookingCreated, notifyBookingDecided } from './booking.notifications.js'
 import { writeAudit } from '../../infrastructure/audit/audit.js'
 import { chargeForBooking, cancelBookingInvoice } from './bookingPayment.service.js'
@@ -530,6 +531,7 @@ export const bookingRoute: FastifyPluginAsync = async (fastify) => {
 
       // An unpaid booking takes its invoice with it, so no one is left a link to pay for it.
       void cancelBookingInvoice(db, orgId, bookingId, booking)
+      void syncSpecialistCalendar(db, orgId, bookingId)
 
       // Notify parent of cancellation (fire-and-forget)
       void (async () => {
@@ -694,10 +696,14 @@ export const bookingRoute: FastifyPluginAsync = async (fastify) => {
       if (parse.data.status === 'cancelled')
         void cancelBookingInvoice(db, orgId, bookingId, booking)
 
-      if (parse.data.status === 'confirmed' || parse.data.status === 'cancelled') {
-        const { status, cancelReason } = parse.data
-        void notifyBookingDecided(db, orgId, bookingId, booking, status, cancelReason)
-      }
+      // the calendar goes first: the confirmation carries the Meet link it creates
+      const { status, cancelReason } = parse.data
+      void (async () => {
+        const meetingUrl = await syncSpecialistCalendar(db, orgId, bookingId)
+        if (status !== 'confirmed' && status !== 'cancelled') return
+        const decided = { ...booking, meetingUrl }
+        await notifyBookingDecided(db, orgId, bookingId, decided, status, cancelReason)
+      })()
 
       writeAudit({
         db,

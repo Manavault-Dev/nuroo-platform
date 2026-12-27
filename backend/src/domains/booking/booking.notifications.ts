@@ -63,6 +63,7 @@ export async function bookingDetails(db: Firestore, orgId: string, booking: Book
     date: booking.date,
     startTime: booking.startTime,
     endTime: booking.endTime,
+    meetingUrl: booking.meetingUrl ?? null,
   }
 }
 
