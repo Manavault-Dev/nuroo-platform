@@ -648,6 +648,30 @@
           "paid4": "Full management of the centre"
         }
       },
+      "faq": {
+        "label": "Questions",
+        "title": "Common questions",
+        "q1": "What does it cost to start?",
+        "a1": "Sign-up and a profile in the catalogue are free. The paid plan for a centre is $50 a month for up to 50 children and +$1 for each child over that, with the first 30 days free. We give the price for a specialist on request.",
+        "q2": "Does Nuroo suit a centre with several specialists?",
+        "a2": "Yes. The Business plan has staff and roles, a shared schedule, groups and analytics for the centre.",
+        "q3": "How do reminders work?",
+        "a3": "The client gets a reminder 24 hours and an hour before the visit. For an online lesson the second message carries the Google Meet link.",
+        "q4": "Does the check-in give a diagnosis?",
+        "a4": "No. It is a guide for the parent and a reason to talk to a specialist. The diagnosis is yours to make.",
+        "q5": "Where do parents see my profile?",
+        "a5": "In the Nuroo app: in the matches after a check-in and in the catalogue of specialists nearby.",
+        "q6": "Will the staff see the centre’s money?",
+        "a6": "No. Only the administrator sees payments and finances; a specialist works with children and the schedule.",
+        "q7": "Our list of children is in Excel. Do we type it all again?",
+        "a7": "No. The administrator uploads an .xlsx, .xls or .csv file, checks the rows and saves. Invitation links for parents are ready at once."
+      },
+      "parents": {
+        "label": "For parents",
+        "title": "Looking for a specialist for your child?",
+        "text": "Take the check-in, find a speech therapist, a psychologist or a centre and book online.",
+        "open": "Go to the page for parents"
+      },
       "family": {
         "match": {
           "title": "Matches for Alex",
