@@ -22,6 +22,7 @@ import {
   updateCalendarEvent,
   upsertCalendarEvent,
 } from '../../infrastructure/calendar/calendarSync.service.js'
+import { notifyBookingCreated } from './booking.notifications.js'
 
 const RATE = { max: 30, timeWindow: '1 minute' }
 
@@ -372,6 +373,16 @@ export const bookingRescheduleRoute: FastifyPluginAsync = async (fastify) => {
           return reply.code(409).send({ error: 'This slot is no longer available' })
         throw err
       }
+
+      void notifyBookingCreated(db, orgId, newRef.id, {
+        parentId,
+        specialistId: original.specialistId,
+        serviceId: original.serviceId ?? null,
+        branchId: original.branchId ?? null,
+        date,
+        startTime,
+        endTime,
+      } as BookingDoc)
 
       // Sync the new booking to the parent's calendar (fire-and-forget)
       void (async () => {
