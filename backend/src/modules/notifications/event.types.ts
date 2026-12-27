@@ -15,6 +15,23 @@ export interface BookingConfirmedEvent {
   meetingUrl?: string | null
 }
 
+/** A parent booked: nothing is confirmed until the centre says so. */
+export interface BookingRequestedEvent {
+  type: 'booking_requested'
+  bookingId: string
+  orgId: string
+  orgName: string
+  parentId: string
+  parentName: string
+  parentEmail?: string
+  parentPhone?: string | null
+  specialistName: string
+  serviceName?: string | null
+  date: string
+  startTime: string
+  endTime: string
+}
+
 export interface BookingCancelledEvent {
   type: 'booking_cancelled'
   bookingId: string
@@ -87,6 +104,7 @@ export interface WelcomeEvent {
 }
 
 export type DomainEvent =
+  | BookingRequestedEvent
   | BookingConfirmedEvent
   | BookingCancelledEvent
   | BookingReminderEvent

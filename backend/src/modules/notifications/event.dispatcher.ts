@@ -2,6 +2,7 @@ import { dispatch as pushDispatch } from './notification.service.js'
 import { getEmailProvider } from '../email/resend.provider.js'
 import { getWhatsAppNotificationProvider } from '../whatsapp/whatsappNotification.provider.js'
 import {
+  bookingRequestedTemplate,
   bookingConfirmedTemplate,
   bookingCancelledTemplate,
   bookingReminderTemplate,
@@ -12,6 +13,7 @@ import {
 } from '../email/email.templates.js'
 
 export type {
+  BookingRequestedEvent,
   BookingConfirmedEvent,
   BookingCancelledEvent,
   BookingReminderEvent,
@@ -23,6 +25,7 @@ export type {
 } from './event.types.js'
 import type {
   DomainEvent,
+  BookingRequestedEvent,
   BookingConfirmedEvent,
   BookingCancelledEvent,
   BookingReminderEvent,
@@ -31,6 +34,9 @@ import type {
   PaymentSucceededEvent,
   WelcomeEvent,
 } from './event.types.js'
+
+/** 2099-12-05 → 05.12 */
+const shortDate = (date: string) => date.split('-').reverse().slice(0, 2).join('.')
 
 class EventDispatcher {
   // Fire-and-forget: errors are logged, never thrown to caller
@@ -43,6 +49,9 @@ class EventDispatcher {
 
   private async _handle(event: DomainEvent): Promise<void> {
     switch (event.type) {
+      case 'booking_requested':
+        await this._bookingRequested(event)
+        break
       case 'booking_confirmed':
         await this._bookingConfirmed(event)
         break
@@ -66,6 +75,40 @@ class EventDispatcher {
         await this._welcome(event)
         break
     }
+  }
+
+  private async _bookingRequested(e: BookingRequestedEvent): Promise<void> {
+    await Promise.allSettled([
+      pushDispatch({
+        userId: e.parentId,
+        orgId: e.orgId,
+        role: 'parent',
+        type: 'booking_requested',
+        category: 'reminders',
+        title: 'Заявка отправлена',
+        body: `${e.specialistName} · ${shortDate(e.date)} ${e.startTime}. Ждите подтверждения`,
+        metadata: { orgId: e.orgId, deepLink: `/bookings/${e.bookingId}` },
+        channel: 'both',
+        dedupKey: `booking_requested:${e.bookingId}`,
+      }),
+      e.parentEmail
+        ? this._sendEmail(async () => {
+            const { subject, html } = bookingRequestedTemplate(e)
+            await getEmailProvider().send({ to: e.parentEmail!, subject, html })
+          })
+        : Promise.resolve(),
+      e.parentPhone
+        ? this._sendWhatsApp(async () => {
+            await getWhatsAppNotificationProvider().sendBookingUpdate(e.parentPhone!, {
+              parentName: e.parentName,
+              specialistName: e.specialistName,
+              date: e.date,
+              time: e.startTime,
+              statusText: 'ожидает подтверждения',
+            })
+          })
+        : Promise.resolve(),
+    ])
   }
 
   private async _bookingConfirmed(e: BookingConfirmedEvent): Promise<void> {

@@ -1,0 +1,80 @@
+/**
+ * Who hears about a booking, and when.
+ *
+ * A new booking is only a request until the centre confirms it: the parent is told it was
+ * sent, and the people who can act on it are told it arrived. The parent hears again when
+ * the centre confirms or cancels.
+ *
+ * Call these without awaiting: they run after the answer is decided and never throw.
+ */
+import type { Firestore } from 'firebase-admin/firestore'
+import { getAuth } from '../../infrastructure/database/firebase.js'
+import { eventDispatcher } from '../../modules/notifications/event.dispatcher.js'
+import type { BookingDoc } from './types.js'
+
+interface Account {
+  name: string | null
+  email: string | undefined
+  phone: string | null
+}
+
+async function accountOf(db: Firestore, uid: string): Promise<Account> {
+  const [userSnap, specialistSnap] = await Promise.all([
+    db.doc(`users/${uid}`).get(),
+    db.doc(`specialists/${uid}`).get(),
+  ])
+  const user = userSnap.data() as
+    | { email?: string; fullName?: string; phoneNumber?: string }
+    | undefined
+  const specialist = specialistSnap.data() as { email?: string; fullName?: string } | undefined
+  let email = user?.email || specialist?.email
+  if (!email) {
+    email = await getAuth()
+      .getUser(uid)
+      .then((record) => record.email)
+      .catch(() => undefined)
+  }
+  return {
+    name: user?.fullName || specialist?.fullName || null,
+    email,
+    phone: user?.phoneNumber ?? null,
+  }
+}
+
+/** What every message about one booking says. */
+async function detailsOf(db: Firestore, orgId: string, booking: BookingDoc) {
+  const [parent, specialist, orgSnap, serviceSnap] = await Promise.all([
+    accountOf(db, booking.parentId),
+    accountOf(db, booking.specialistId),
+    db.doc(`organizations/${orgId}`).get(),
+    booking.serviceId
+      ? db.doc(`organizations/${orgId}/specialistServices/${booking.serviceId}`).get()
+      : null,
+  ])
+  return {
+    parentId: booking.parentId,
+    parentName: parent.name ?? 'Родитель',
+    parentEmail: parent.email,
+    parentPhone: parent.phone,
+    specialistName: specialist.name ?? 'Специалист',
+    orgName: (orgSnap.data() as { name?: string } | undefined)?.name ?? orgId,
+    serviceName: (serviceSnap?.data() as { name?: string } | undefined)?.name ?? null,
+    date: booking.date,
+    startTime: booking.startTime,
+    endTime: booking.endTime,
+  }
+}
+
+export async function notifyBookingCreated(
+  db: Firestore,
+  orgId: string,
+  bookingId: string,
+  booking: BookingDoc
+): Promise<void> {
+  try {
+    const details = await detailsOf(db, orgId, booking)
+    eventDispatcher.dispatch({ type: 'booking_requested', bookingId, orgId, ...details })
+  } catch (err) {
+    console.error('[Booking] New booking notification failed:', err)
+  }
+}

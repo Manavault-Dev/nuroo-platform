@@ -46,6 +46,11 @@ const T = {
     booking_confirmed_subject: (name: string, time: string) =>
       `Запись подтверждена: ${name} · ${time}`,
     booking_confirmed_h1: 'Запись подтверждена ✅',
+    booking_requested_subject: (name: string, time: string) =>
+      `Заявка отправлена: ${name} · ${time}`,
+    booking_requested_h1: 'Заявка отправлена',
+    booking_requested_body: (name: string) =>
+      `${name}, мы передали вашу заявку. Запись ещё не подтверждена: напишем, когда центр ответит.`,
     booking_confirmed_body: (name: string) => `${name}, ваша запись успешно оформлена.`,
 
     reminder_subject: (label: string, time: string) => `Напоминание: занятие ${label} · ${time}`,
@@ -132,6 +137,10 @@ const T = {
     booking_confirmed_subject: (name: string, time: string) =>
       `Booking confirmed: ${name} · ${time}`,
     booking_confirmed_h1: 'Booking confirmed ✅',
+    booking_requested_subject: (name: string, time: string) => `Request sent: ${name} · ${time}`,
+    booking_requested_h1: 'Request sent',
+    booking_requested_body: (name: string) =>
+      `${name}, we passed your request on. It is not confirmed yet: we will write when the centre answers.`,
     booking_confirmed_body: (name: string) => `${name}, your booking has been confirmed.`,
 
     reminder_subject: (label: string, time: string) => `Reminder: session ${label} · ${time}`,
@@ -220,6 +229,11 @@ const T = {
     booking_confirmed_subject: (name: string, time: string) =>
       `Жазылуу ырасталды: ${name} · ${time}`,
     booking_confirmed_h1: 'Жазылуу ырасталды ✅',
+    booking_requested_subject: (name: string, time: string) =>
+      `Өтүнмө жөнөтүлдү: ${name} · ${time}`,
+    booking_requested_h1: 'Өтүнмө жөнөтүлдү',
+    booking_requested_body: (name: string) =>
+      `${name}, өтүнмөңүз жөнөтүлдү. Жазылуу азырынча ырастала элек: борбор жооп бергенде жазабыз.`,
     booking_confirmed_body: (name: string) => `${name}, жазылуунуз ырасталды.`,
 
     reminder_subject: (label: string, time: string) => `Эскертүү: сабак ${label} · ${time}`,
@@ -332,6 +346,15 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 }
 
+function longDate(date: string, lang: EmailLang = 'ru'): string {
+  const locale = lang === 'en' ? 'en-US' : lang === 'ky' ? 'ky-KG' : 'ru-RU'
+  return new Date(date + 'T12:00:00Z').toLocaleDateString(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  })
+}
+
 function h1(text: string): string {
   return `<h1 style="margin:0 0 8px;font-size:22px;font-weight:700;color:${TEXT};">${text}</h1>`
 }
@@ -439,6 +462,26 @@ export function bookingConfirmedTemplate(data: BookingConfirmedTemplateData): {
   `
   const subject = t.booking_confirmed_subject(data.specialistName, data.startTime)
   return { subject, html: layout(subject, body, data.lang) }
+}
+
+export function bookingRequestedTemplate(
+  data: Omit<BookingConfirmedTemplateData, 'bookingId' | 'meetingUrl'>
+): { subject: string; html: string } {
+  const t = T[data.lang ?? 'ru']
+  const rows = [
+    infoRow(t.specialist, escapeHtml(data.specialistName)),
+    data.serviceName ? infoRow(t.service, escapeHtml(data.serviceName)) : '',
+    infoRow(t.date, longDate(data.date, data.lang)),
+    infoRow(t.time, `${data.startTime} – ${data.endTime}`),
+    data.orgName ? infoRow(t.org, escapeHtml(data.orgName)) : '',
+  ].join('')
+  const body = `
+    ${h1(t.booking_requested_h1)}
+    ${p(t.booking_requested_body(escapeHtml(data.parentName)))}
+    ${infoTable(rows)}
+  `
+  const subject = t.booking_requested_subject(data.specialistName, data.startTime)
+  return { subject, html: layout(t.booking_requested_h1, body, data.lang) }
 }
 
 export interface BookingReminderTemplateData {
