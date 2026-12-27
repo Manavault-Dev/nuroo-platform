@@ -5,6 +5,7 @@ import { config } from '../../config/index.js'
 import { getFirestore } from '../../infrastructure/database/firebase.js'
 import { runDailyBilling } from './billingDaily.js'
 import { releaseAllExpiredHolds } from '../booking/bookingPayment.service.js'
+import { sendDueBookingReminders } from '../booking/bookingReminders.service.js'
 
 /** Compares secrets without leaking, through timing, how much of one was right. */
 function sameSecret(given: string | undefined, expected: string): boolean {
@@ -54,6 +55,40 @@ export const billingCronRoutes: FastifyPluginAsync = async (fastify) => {
       }
       fastify.log.info({ event: 'billing_daily_run', ...result })
       return { ok: true, ...result }
+    }
+  )
+
+  // Every ten minutes: the reminders before a visit (see bookingReminders.service).
+  fastify.post<{ Querystring: { secret?: string; dryRun?: string } }>(
+    '/internal/cron/booking-reminders',
+    {
+      config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+      schema: {
+        tags: ['System'],
+        summary: 'Send the reminders due 24 hours and 1 hour before a confirmed booking',
+        security: [],
+      },
+    },
+    async (request, reply) => {
+      const expected = config.CRON_SECRET
+      if (!expected) {
+        fastify.log.error('CRON_SECRET is not set — rejecting booking-reminders cron call')
+        return reply.code(503).send({ error: 'Cron endpoint not configured' })
+      }
+      const given = (request.headers['x-cron-secret'] as string | undefined) ?? request.query.secret
+      if (!sameSecret(given, expected)) {
+        return reply.code(401).send({ error: 'Unauthorized' })
+      }
+      const dryRun = request.query.dryRun === '1' || request.query.dryRun === 'true'
+      const result = await sendDueBookingReminders(getFirestore(), { dryRun })
+      if (result.errors > 0) {
+        Sentry.captureMessage('booking_reminders_run_had_errors', {
+          level: 'warning',
+          extra: { ...result },
+        })
+      }
+      fastify.log.info({ event: 'booking_reminders_run', ...result, dryRun })
+      return { ok: true, ...result, dryRun }
     }
   )
 
