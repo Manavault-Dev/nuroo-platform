@@ -1,0 +1,138 @@
+/*
+ * Animations of the landing pages, after the designer's "Motion spec" frames: one curve for every
+ * appearance, plain `ease` for short responses. All of it is off when the visitor asks the system
+ * to reduce motion.
+ */
+
+.nm-progress {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nm-progress {
+    display: block;
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 60;
+    height: 3px;
+    background: linear-gradient(90deg, #8ec7b6, #d8a66a);
+    transform: scaleX(0);
+    transform-origin: left;
+    pointer-events: none;
+  }
+
+  /* The first screen assembles once, as the page opens. */
+  .nm-load {
+    animation: nm-load 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) var(--nm-delay, 0s) both;
+  }
+  .nm-load-side {
+    animation: nm-load-side 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s both;
+  }
+
+  /* Follows the scroll: ScrollMotion sets --p from 0 to 1. */
+  [data-motion='rise'] {
+    opacity: var(--p, 1);
+    transform: translate3d(0, calc((1 - var(--p, 1)) * 70px), 0);
+  }
+  [data-motion='side'] {
+    opacity: var(--p, 1);
+    transform: translate3d(calc((1 - var(--p, 1)) * var(--from, 70px)), 0, 0)
+      rotate(calc((1 - var(--p, 1)) * var(--tilt, 0deg)));
+  }
+  [data-motion='dark'][data-motion] {
+    transform: scale(calc(0.92 + 0.08 * var(--p, 1)));
+    border-radius: calc(var(--nm-radius) + (90px - var(--nm-radius)) * (1 - var(--p, 1)));
+  }
+  [data-motion='peek'] {
+    transform: translate3d(0, calc((1 - var(--p, 1)) * 100%), 0)
+      rotate(calc((1 - var(--p, 1)) * -8deg));
+  }
+
+  /* Something newly chosen or opened arrives from just below. */
+  .nm-swap,
+  details[open] > .nm-answer {
+    animation: nm-swap 0.35s ease both;
+  }
+
+  .nm-fade {
+    transition: opacity 0.4s ease;
+  }
+
+  /* The mascot and its hint float. */
+  .nm-bob {
+    animation: nm-bob 4.5s ease-in-out infinite;
+  }
+
+  /* The screens of the app go round; a pointer stops them and lifts the one under it. */
+  .nm-ribbon {
+    animation: nm-ribbon 60s linear infinite;
+  }
+  .nm-screen {
+    transition: transform 0.25s ease;
+  }
+}
+
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  [data-motion='parallax'] {
+    transform: translate3d(0, var(--y, 0px), 0);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .nm-btn {
+    transition:
+      transform 0.2s ease,
+      opacity 0.2s ease,
+      background-color 0.2s ease,
+      border-color 0.2s ease;
+  }
+  .nm-btn:hover {
+    transform: translateY(-1px);
+    opacity: 0.92;
+  }
+  .nm-card {
+    transition:
+      transform 0.25s ease,
+      box-shadow 0.25s ease;
+  }
+  .nm-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 30px 50px -30px rgba(15, 22, 20, 0.35);
+  }
+  .nm-ribbon-wrap:hover .nm-ribbon {
+    animation-play-state: paused;
+  }
+  .nm-screen:hover {
+    transform: translateY(-10px) scale(1.03);
+  }
+}
+
+@keyframes nm-load {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 40px, 0);
+  }
+}
+@keyframes nm-load-side {
+  from {
+    opacity: 0;
+    transform: translate3d(60px, 0, 0) scale(0.96);
+  }
+}
+@keyframes nm-swap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes nm-bob {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes nm-ribbon {
+  to {
+    /* one of the three copies of the screens */
+    transform: translate3d(calc(-100% / 3), 0, 0);
+  }
+}
