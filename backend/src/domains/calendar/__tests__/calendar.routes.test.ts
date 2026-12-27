@@ -99,7 +99,7 @@ describe('GET /calendar/callback', () => {
     })
 
     expect(res.statusCode).toBe(302)
-    expect(res.headers.location).toContain('/b2b/integrations?success=1')
+    expect(res.headers.location).toBe('https://usenuroo.com/b2b/integrations?success=1')
     expect(store.get('specialists/spec_uid/integrations/google_calendar')).toMatchObject({
       connected: true,
       googleEmail: 'spec@example.com',

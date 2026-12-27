@@ -23,6 +23,9 @@ const RATE = { max: 30, timeWindow: '1 minute' }
 
 type CalendarRole = 'parent' | 'specialist'
 
+// the public website; the fallback matters because production does not set the variable
+const webUrl = () => (process.env.NEXT_PUBLIC_B2B_URL || 'https://usenuroo.com').replace(/\/+$/, '')
+
 const toRole = (value: unknown): CalendarRole => (value === 'parent' ? 'parent' : 'specialist')
 
 /** Firestore path: specialists/{uid}/integrations/google_calendar, or users/{uid}/... for parents */
@@ -132,7 +135,7 @@ export const calendarRoutes: FastifyPluginAsync = async (fastify) => {
       const errorRedirect = (reason: string, role: CalendarRole) =>
         role === 'parent'
           ? `${process.env.NEXT_PUBLIC_APP_URL ?? 'https://usenuroo.com'}/calendar-connected?error=${reason}`
-          : `${process.env.NEXT_PUBLIC_B2B_URL ?? ''}/b2b/integrations?error=${reason}`
+          : `${webUrl()}/b2b/integrations?error=${reason}`
 
       if (error) {
         return reply.redirect(errorRedirect('access_denied', roleFromState()))
@@ -162,7 +165,7 @@ export const calendarRoutes: FastifyPluginAsync = async (fastify) => {
       const successRedirect =
         role === 'parent'
           ? `${process.env.NEXT_PUBLIC_APP_URL ?? 'https://usenuroo.com'}/calendar-connected?success=1`
-          : `${process.env.NEXT_PUBLIC_B2B_URL ?? ''}/b2b/integrations?success=1`
+          : `${webUrl()}/b2b/integrations?success=1`
 
       try {
         const { refreshToken, email } = await exchangeCodeForTokens(code)
