@@ -117,6 +117,18 @@ describe('requireOrgAdmin — real Fastify reply, not mocked', () => {
     expect(res.statusCode).toBe(200)
     expect(res.json()).toEqual({ ok: true, role: 'org_admin' })
   })
+
+  it('lets a solo owner administer the organization they created', async () => {
+    mockMemberSnap = {
+      exists: true,
+      data: () => ({ role: 'independent_specialist', status: 'active' }),
+    }
+    app = await buildApp({ uid: 'uid_owner' })
+    const res = await app.inject({ method: 'GET', url: '/test/org1' })
+
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toEqual({ ok: true, role: 'org_admin' })
+  })
 })
 
 describe('requireChildAccess — a child in the archive', () => {
