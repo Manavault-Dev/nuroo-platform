@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { detectCountry } from '@/lib/b2b/countries'
 import {
   aboutErrors,
   currencyFor,
@@ -182,5 +183,34 @@ describe('coming back from Google', () => {
     rememberCalendarReturn('https://elsewhere.test/')
     expect(takeCalendarReturn()).toBeNull()
     vi.unstubAllGlobals()
+  })
+})
+
+describe('the country nobody is asked for', () => {
+  it.each([
+    ['Asia/Bishkek', 'KG'],
+    ['Asia/Tashkent', 'UZ'],
+    ['Asia/Almaty', 'KZ'],
+    ['Asia/Yekaterinburg', 'RU'],
+    ['Europe/Moscow', 'RU'],
+    ['America/Chicago', 'US'],
+    ['America/Indiana/Indianapolis', 'US'],
+  ])('is read from the device time zone %s', (timeZone, country) => {
+    expect(detectCountry({ timeZone })).toBe(country)
+  })
+
+  it('falls back to the phone code', () => {
+    expect(detectCountry({ phone: '+998901234567' })).toBe('UZ')
+    expect(detectCountry({ phone: '+77011234567' })).toBe('KZ')
+    expect(detectCountry({ timeZone: 'Asia/Tokyo', phone: '+79161234567' })).toBe('RU')
+  })
+
+  it('believes the device over a foreign SIM card', () => {
+    expect(detectCountry({ timeZone: 'Asia/Tashkent', phone: '+996700000000' })).toBe('UZ')
+  })
+
+  it('does not guess when nothing says', () => {
+    expect(detectCountry({ timeZone: 'Asia/Tokyo', phone: null })).toBe('')
+    expect(detectCountry({})).toBe('')
   })
 })
