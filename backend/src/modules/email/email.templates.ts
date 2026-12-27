@@ -51,6 +51,12 @@ const T = {
     booking_requested_h1: 'Заявка отправлена',
     booking_requested_body: (name: string) =>
       `${name}, мы передали вашу заявку. Запись ещё не подтверждена: напишем, когда центр ответит.`,
+    staff_booking_subject: (date: string, time: string) => `Новая запись: ${date}, ${time}`,
+    staff_booking_h1: 'Новая запись',
+    staff_booking_body: 'Родитель записался и ждёт ответа. Подтвердите или отмените запись.',
+    staff_booking_wait: 'К вам записались. Администратор подтвердит или отменит запись.',
+    staff_booking_button: 'Открыть записи',
+    parent: 'Родитель',
     booking_confirmed_body: (name: string) => `${name}, ваша запись успешно оформлена.`,
 
     reminder_subject: (label: string, time: string) => `Напоминание: занятие ${label} · ${time}`,
@@ -141,6 +147,13 @@ const T = {
     booking_requested_h1: 'Request sent',
     booking_requested_body: (name: string) =>
       `${name}, we passed your request on. It is not confirmed yet: we will write when the centre answers.`,
+    staff_booking_subject: (date: string, time: string) => `New booking: ${date}, ${time}`,
+    staff_booking_h1: 'New booking',
+    staff_booking_body:
+      'A parent booked and is waiting for an answer. Confirm or cancel the booking.',
+    staff_booking_wait: 'A parent booked you. An admin will confirm or cancel the booking.',
+    staff_booking_button: 'Open bookings',
+    parent: 'Parent',
     booking_confirmed_body: (name: string) => `${name}, your booking has been confirmed.`,
 
     reminder_subject: (label: string, time: string) => `Reminder: session ${label} · ${time}`,
@@ -234,6 +247,13 @@ const T = {
     booking_requested_h1: 'Өтүнмө жөнөтүлдү',
     booking_requested_body: (name: string) =>
       `${name}, өтүнмөңүз жөнөтүлдү. Жазылуу азырынча ырастала элек: борбор жооп бергенде жазабыз.`,
+    staff_booking_subject: (date: string, time: string) => `Жаңы жазылуу: ${date}, ${time}`,
+    staff_booking_h1: 'Жаңы жазылуу',
+    staff_booking_body:
+      'Ата-эне жазылды жана жооп күтүп жатат. Жазылууну ырастаңыз же жокко чыгарыңыз.',
+    staff_booking_wait: 'Сизге жазылышты. Администратор жазылууну ырастайт же жокко чыгарат.',
+    staff_booking_button: 'Жазылууларды ачуу',
+    parent: 'Ата-эне',
     booking_confirmed_body: (name: string) => `${name}, жазылуунуз ырасталды.`,
 
     reminder_subject: (label: string, time: string) => `Эскертүү: сабак ${label} · ${time}`,
@@ -482,6 +502,39 @@ export function bookingRequestedTemplate(
   `
   const subject = t.booking_requested_subject(data.specialistName, data.startTime)
   return { subject, html: layout(t.booking_requested_h1, body, data.lang) }
+}
+
+export interface StaffNewBookingTemplateData {
+  orgId: string
+  parentName: string
+  serviceName?: string | null
+  date: string
+  startTime: string
+  endTime: string
+  canDecide: boolean
+  lang?: EmailLang
+}
+
+export function staffNewBookingTemplate(data: StaffNewBookingTemplateData): {
+  subject: string
+  html: string
+} {
+  const t = T[data.lang ?? 'ru']
+  const rows = [
+    infoRow(t.parent, escapeHtml(data.parentName)),
+    data.serviceName ? infoRow(t.service, escapeHtml(data.serviceName)) : '',
+    infoRow(t.date, longDate(data.date, data.lang)),
+    infoRow(t.time, `${data.startTime} – ${data.endTime}`),
+  ].join('')
+  const link = `${APP_URL}/b2b/bookings?orgId=${encodeURIComponent(data.orgId)}`
+  const body = `
+    ${h1(t.staff_booking_h1)}
+    ${p(data.canDecide ? t.staff_booking_body : t.staff_booking_wait)}
+    ${infoTable(rows)}
+    ${data.canDecide ? button(t.staff_booking_button, link) : ''}
+  `
+  const subject = t.staff_booking_subject(longDate(data.date, data.lang), data.startTime)
+  return { subject, html: layout(t.staff_booking_h1, body, data.lang) }
 }
 
 export interface BookingReminderTemplateData {

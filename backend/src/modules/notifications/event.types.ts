@@ -32,6 +32,20 @@ export interface BookingRequestedEvent {
   endTime: string
 }
 
+/** The same booking, as the specialist and the admins hear about it. */
+export interface BookingNewEvent {
+  type: 'booking_new'
+  bookingId: string
+  orgId: string
+  /** canDecide: an admin, who can confirm or cancel. A specialist can only be told. */
+  recipients: { userId: string; email?: string; canDecide: boolean }[]
+  parentName: string
+  serviceName?: string | null
+  date: string
+  startTime: string
+  endTime: string
+}
+
 export interface BookingCancelledEvent {
   type: 'booking_cancelled'
   bookingId: string
@@ -105,6 +119,7 @@ export interface WelcomeEvent {
 
 export type DomainEvent =
   | BookingRequestedEvent
+  | BookingNewEvent
   | BookingConfirmedEvent
   | BookingCancelledEvent
   | BookingReminderEvent

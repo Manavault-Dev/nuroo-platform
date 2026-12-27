@@ -10,6 +10,7 @@
 import type { Firestore } from 'firebase-admin/firestore'
 import { getAuth } from '../../infrastructure/database/firebase.js'
 import { eventDispatcher } from '../../modules/notifications/event.dispatcher.js'
+import { adminIds, staffToNotify } from '../orgPosts/orgPosts.replies.js'
 import type { BookingDoc } from './types.js'
 
 interface Account {
@@ -74,6 +75,28 @@ export async function notifyBookingCreated(
   try {
     const details = await detailsOf(db, orgId, booking)
     eventDispatcher.dispatch({ type: 'booking_requested', bookingId, orgId, ...details })
+
+    const branchId = booking.branchId ?? null
+    const staff = await staffToNotify(db, orgId, booking.specialistId, branchId)
+    const admins = new Set(await adminIds(db, orgId, branchId))
+    const recipients = await Promise.all(
+      staff.map(async (userId) => ({
+        userId,
+        email: (await accountOf(db, userId)).email,
+        canDecide: admins.has(userId),
+      }))
+    )
+    eventDispatcher.dispatch({
+      type: 'booking_new',
+      bookingId,
+      orgId,
+      recipients,
+      parentName: details.parentName,
+      serviceName: details.serviceName,
+      date: details.date,
+      startTime: details.startTime,
+      endTime: details.endTime,
+    })
   } catch (err) {
     console.error('[Booking] New booking notification failed:', err)
   }

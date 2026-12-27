@@ -3,6 +3,7 @@ import { getEmailProvider } from '../email/resend.provider.js'
 import { getWhatsAppNotificationProvider } from '../whatsapp/whatsappNotification.provider.js'
 import {
   bookingRequestedTemplate,
+  staffNewBookingTemplate,
   bookingConfirmedTemplate,
   bookingCancelledTemplate,
   bookingReminderTemplate,
@@ -14,6 +15,7 @@ import {
 
 export type {
   BookingRequestedEvent,
+  BookingNewEvent,
   BookingConfirmedEvent,
   BookingCancelledEvent,
   BookingReminderEvent,
@@ -26,6 +28,7 @@ export type {
 import type {
   DomainEvent,
   BookingRequestedEvent,
+  BookingNewEvent,
   BookingConfirmedEvent,
   BookingCancelledEvent,
   BookingReminderEvent,
@@ -51,6 +54,9 @@ class EventDispatcher {
     switch (event.type) {
       case 'booking_requested':
         await this._bookingRequested(event)
+        break
+      case 'booking_new':
+        await this._bookingNew(event)
         break
       case 'booking_confirmed':
         await this._bookingConfirmed(event)
@@ -109,6 +115,31 @@ class EventDispatcher {
           })
         : Promise.resolve(),
     ])
+  }
+
+  private async _bookingNew(e: BookingNewEvent): Promise<void> {
+    await Promise.allSettled(
+      e.recipients.flatMap(({ userId, email, canDecide }) => [
+        pushDispatch({
+          userId,
+          orgId: e.orgId,
+          role: 'specialist',
+          type: 'booking_new',
+          category: 'organizationUpdates',
+          title: 'Новая запись',
+          body: `${e.parentName} · ${shortDate(e.date)} ${e.startTime}${canDecide ? '. Подтвердите запись' : ''}`,
+          metadata: { orgId: e.orgId, deepLink: `/b2b/bookings?orgId=${e.orgId}` },
+          channel: 'both',
+          dedupKey: `booking_new:${e.bookingId}`,
+        }),
+        email
+          ? this._sendEmail(async () => {
+              const { subject, html } = staffNewBookingTemplate({ ...e, canDecide })
+              await getEmailProvider().send({ to: email, subject, html })
+            })
+          : Promise.resolve(),
+      ])
+    )
   }
 
   private async _bookingConfirmed(e: BookingConfirmedEvent): Promise<void> {

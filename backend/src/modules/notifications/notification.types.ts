@@ -19,6 +19,7 @@ export type NotificationType =
   | 'payment_received' // parent ← the center recorded a payment for their child
   // ── Booking & Cohort ──────────────────────────────────────────────────────
   | 'booking_requested' // parent ← request sent, waiting for the centre
+  | 'booking_new' // staff ← a parent booked and needs an answer
   | 'booking_confirmed' // parent ← booking confirmed (push + email)
   | 'booking_cancelled' // parent ← booking cancelled by specialist/admin
   | 'booking_reminder_24h' // parent ← reminder 24h before session
@@ -134,6 +135,7 @@ export const TYPE_TO_CATEGORY: Record<NotificationType, NotificationCategory> = 
   payment_received: 'billingUpdates',
   // Booking & Cohort
   booking_requested: 'reminders',
+  booking_new: 'organizationUpdates',
   booking_confirmed: 'reminders',
   booking_cancelled: 'reminders',
   booking_reminder_24h: 'reminders',

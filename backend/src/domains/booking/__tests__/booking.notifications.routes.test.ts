@@ -106,6 +106,23 @@ describe('booking notifications', () => {
     ])
   })
 
+  it('tells the specialist and the admins who can act on it, once each', async () => {
+    const bookingId = await book()
+
+    const [event] = ofType('booking_new')
+    expect(event).toMatchObject({ bookingId, orgId: 'o1', parentName: 'Айгуль' })
+    expect(event.recipients!.map((r) => r.userId).sort()).toEqual(['northAdmin', 'owner', 's1'])
+    expect(event.recipients![0].email).toMatch(/@example\.com$/)
+  })
+
+  it('asks only those who can confirm to confirm', async () => {
+    await book()
+
+    const [event] = ofType('booking_new')
+    const can = Object.fromEntries(event.recipients!.map((r) => [r.userId, r.canDecide]))
+    expect(can).toEqual({ owner: true, northAdmin: true, s1: false })
+  })
+
   it('treats booking the same specialist again as a new booking', async () => {
     const first = await book()
     vi.mocked(eventDispatcher.dispatch).mockClear()
@@ -122,6 +139,6 @@ describe('booking notifications', () => {
       sent()
         .map((e) => e.type)
         .sort()
-    ).toEqual(['booking_requested'])
+    ).toEqual(['booking_new', 'booking_requested'])
   })
 })
