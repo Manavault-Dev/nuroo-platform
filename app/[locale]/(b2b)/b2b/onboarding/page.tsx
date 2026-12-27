@@ -31,13 +31,14 @@ import {
   type HoursError,
 } from '@/lib/b2b/onboarding'
 import { saveRegistrationName } from '@/lib/b2b/registrationName'
+import { detectCountry } from '@/lib/b2b/countries'
 import { readSignupKind, saveSignupKind } from '@/lib/b2b/signupKind'
 import { getWorkspacePath, type B2bOrgMembership } from '@/src/config/routes'
 
 const EMPTY_ABOUT: About = {
   kind: 'specialist',
   name: '',
-  country: 'KG',
+  country: '',
   centreType: 'development_center',
   photo: null,
   specialties: [],
@@ -88,6 +89,15 @@ function Onboarding() {
     const kind = readSignupKind()
     if (kind) setAbout((current) => ({ ...current, kind }))
   }, [])
+
+  // Nobody is asked where they are; it can be corrected later in the organization settings.
+  useEffect(() => {
+    const country = detectCountry({
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      phone: user?.phoneNumber,
+    })
+    if (country) setAbout((current) => ({ ...current, country }))
+  }, [user?.phoneNumber])
 
   const accountName = user?.displayName || user?.email || ''
   useEffect(() => {
