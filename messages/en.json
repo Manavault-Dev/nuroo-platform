@@ -831,6 +831,28 @@
           "more": "See all programmes",
           "example": "Example programmes"
         },
+        "how": {
+          "label": "How it works",
+          "title": "Four steps\nfrom search\nto progress",
+          "step": "Step {n}",
+          "title1": "Find",
+          "title2": "Choose",
+          "title3": "Book",
+          "title4": "Carry on",
+          "text1": "By category and schedule, or through the check-in.",
+          "text2": "Prices, free times and reviews.",
+          "text3": "Online, confirmed at once.",
+          "text4": "Reminders, progress and the next booking."
+        },
+        "nuri": {
+          "label": "Nuri, the helper",
+          "title": "Your helper\nat every stage",
+          "text": "Nuri answers questions about development and suggests who to go to.",
+          "point1": "Clear answers without medical jargon",
+          "point2": "A specialist picked for your question",
+          "point3": "Reminders and homework",
+          "note": "Nuri can be wrong and does not replace a specialist."
+        },
         "closing": {
           "titleStart": "Find what your child needs,",
           "titleAccent": "today",
