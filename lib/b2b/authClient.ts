@@ -6,6 +6,7 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   setPersistence,
+  updateProfile,
   indexedDBLocalPersistence,
   browserSessionPersistence,
   User,
@@ -60,13 +61,18 @@ export async function signIn(email: string, password: string): Promise<UserCrede
 export async function register(
   email: string,
   password: string,
-  _name: string
+  name: string
 ): Promise<UserCredential> {
   if (!auth) {
     throw new Error('Firebase Auth is not initialized. Please configure Firebase in .env.local')
   }
   const authInstance = auth
-  return createUserWithEmailAndPassword(authInstance, email, password)
+  const credential = await createUserWithEmailAndPassword(authInstance, email, password)
+  // Kept on the account until there is an organization to put it on: see saveRegistrationName.
+  if (name.trim()) {
+    await updateProfile(credential.user, { displayName: name.trim() }).catch(() => undefined)
+  }
+  return credential
 }
 
 export async function signInWithGoogle(): Promise<UserCredential> {
