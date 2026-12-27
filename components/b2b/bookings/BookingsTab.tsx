@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { apiClient, type Branch } from '@/lib/b2b/api'
-import { Calendar, Clock, Loader2, CalendarDays, Eye, X, GitBranch } from 'lucide-react'
+import { Calendar, Clock, Loader2, CalendarDays, Eye, X, GitBranch, Video } from 'lucide-react'
 import clsx from 'clsx'
 import { EmptyState, SoftPill } from '@/components/ui/soft'
 import { buttonClass } from '@/components/ui/Button'
@@ -308,6 +308,17 @@ export function BookingsTab({
                         />
                       )}
                   </div>
+                  {b.meetingUrl && b.status === 'confirmed' && (
+                    <a
+                      href={b.meetingUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 hover:underline"
+                    >
+                      <Video className="w-4 h-4" />
+                      {t('joinMeet')}
+                    </a>
+                  )}
                   {b.notes && <p className="text-sm text-gray-600 truncate">{b.notes}</p>}
                   {b.cancelReason && (
                     <p className="text-sm text-red-600">
